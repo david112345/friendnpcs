@@ -5,10 +5,10 @@ Server-side only: players join with a normal client.
 
 ## Install
 
-On the server's machine (or VM):
+On the server's machine (or VM), as root (or put `sudo` before `bash` if you're not root):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | bash
 ```
 
 It finds the Paper server folder and drops `dist/FriendNPCs.jar` into `plugins/`. If the server
@@ -16,7 +16,7 @@ runs as a systemd service, it warns players over RCON (if RCON is on) and restar
 If it finds the wrong folder or several, give it the right one:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | sudo SERVER_DIR=/path/to/server bash
+curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | SERVER_DIR=/path/to/server bash
 ```
 
 Run the same line again to update.

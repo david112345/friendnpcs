@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Installs (or updates) FriendNPCs on a Paper server.
 #
-#   curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | bash
 #
 # Finds the server folder by itself. If it picks wrong, or finds several, point it at the
 # right one:
 #
-#   curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | sudo SERVER_DIR=/opt/minecraft bash
+#   curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | SERVER_DIR=/opt/minecraft bash
 #
 # If the server runs as a systemd service, it warns players over RCON (when RCON is on)
 # and restarts the service. Otherwise it tells you to restart the server yourself.
