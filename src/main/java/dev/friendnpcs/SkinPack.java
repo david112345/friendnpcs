@@ -1,0 +1,234 @@
+package dev.friendnpcs;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.resource.ResourcePackInfo;
+import net.kyori.adventure.resource.ResourcePackRequest;
+import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import java.util.logging.Level;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * The friends' drawn skins live in a tiny resource pack, offered to players when they join
+ * (alongside any server pack you already use).
+ *
+ * No extra port: the pack is served from the Minecraft port itself. Every new connection gets
+ * a look at its first bytes; a Minecraft client's handshake goes straight through untouched,
+ * and an HTTP "GET" (the client downloading the pack) gets the zip back.
+ */
+final class SkinPack implements Listener {
+
+    static final List<String> SKINS = List.of("luke", "alex", "derek", "cooper", "landon", "landon_bf");
+    private static final UUID PACK_ID = UUID.nameUUIDFromBytes("friendnpcs:skins".getBytes(StandardCharsets.UTF_8));
+    private static final Key HOOK = Key.key("friendnpcs", "skin_pack");
+    private static final byte[] GET = "GET ".getBytes(StandardCharsets.US_ASCII);
+
+    private final FriendNPCsPlugin plugin;
+    private byte[] zip;
+    private String sha1;
+    private boolean hooked;
+
+    SkinPack(FriendNPCsPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    void start() {
+        if (!plugin.getConfig().getBoolean("skin-pack.enabled", true)) return;
+        try {
+            zip = build();
+            sha1 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(zip));
+            Files.createDirectories(plugin.getDataFolder().toPath());
+            Files.write(plugin.getDataFolder().toPath().resolve("FriendNPCs-skins.zip"), zip);
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.WARNING, "Couldn't build the skin pack. Friends will use default skins.", e);
+            return;
+        }
+        if (customUrl() == null) {
+            try {
+                hook();
+                hooked = true;
+                plugin.getLogger().info("Serving the skin pack on the Minecraft port. No extra port needed.");
+            } catch (Throwable t) {
+                plugin.getLogger().log(Level.WARNING, "Couldn't serve the skin pack on the Minecraft port. Upload "
+                        + "plugins/FriendNPCs/FriendNPCs-skins.zip somewhere public and put its link in skin-pack.public-url.", t);
+                return;
+            }
+        }
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+    }
+
+    void stop() {
+        if (!hooked) return;
+        try {
+            Class.forName("io.papermc.paper.network.ChannelInitializeListenerHolder")
+                    .getMethod("removeListener", Key.class).invoke(null, HOOK);
+        } catch (Throwable ignored) {
+            // server is shutting down anyway
+        }
+    }
+
+    // ---------------------------------------------------------------- the pack
+
+    private byte[] build() throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(bytes)) {
+            add(z, "pack/pack.mcmeta", "pack.mcmeta");
+            for (String s : SKINS) {
+                String path = "assets/friendnpcs/textures/entity/friends/" + s + ".png";
+                add(z, "pack/" + path, path);
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    private void add(ZipOutputStream z, String resource, String entry) throws IOException {
+        try (InputStream in = plugin.getResource(resource)) {
+            if (in == null) throw new IOException("missing " + resource);
+            ZipEntry e = new ZipEntry(entry);
+            e.setTime(0);
+            z.putNextEntry(e);
+            in.transferTo(z);
+            z.closeEntry();
+        }
+    }
+
+    // ---------------------------------------------------------------- sending it
+
+    private String customUrl() {
+        String u = plugin.getConfig().getString("skin-pack.public-url", "");
+        return u == null || u.isBlank() ? null : u.trim();
+    }
+
+    private String url(Player p) {
+        String custom = customUrl();
+        if (custom != null) return custom;
+        // The same address and port the player typed to join.
+        InetSocketAddress host = p.getVirtualHost();
+        String h = host != null ? host.getHostString() : plugin.getServer().getIp();
+        int port = host != null && host.getPort() > 0 ? host.getPort() : plugin.getServer().getPort();
+        if (h == null || h.isBlank()) h = "localhost";
+        if (h.contains(":") && !h.startsWith("[")) h = "[" + h + "]";
+        return "http://" + h + ":" + port + "/friendnpcs-" + sha1.substring(0, 10) + ".zip";
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        try {
+            ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(PACK_ID, URI.create(url(p)), sha1);
+            p.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
+                    .packs(info)
+                    .replace(false)
+                    .required(plugin.getConfig().getBoolean("skin-pack.required", false))
+                    .prompt(Component.text("Skins for the boys. (Without it they look like Steve.)"))
+                    .build());
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Couldn't send the skin pack to " + p.getName() + ": " + ex.getMessage());
+        }
+    }
+
+    // ---------------------------------------------------------------- same-port HTTP
+
+    /** Registers with Paper's hook for new connections (by reflection: it isn't part of the stable API). */
+    private void hook() throws Exception {
+        Class<?> holder = Class.forName("io.papermc.paper.network.ChannelInitializeListenerHolder");
+        Class<?> listener = Class.forName("io.papermc.paper.network.ChannelInitializeListener");
+        Object proxy = Proxy.newProxyInstance(listener.getClassLoader(), new Class<?>[]{listener}, (obj, method, args) -> {
+            if (method.getName().equals("afterInitChannel")) {
+                Channel ch = (Channel) args[0];
+                ch.pipeline().addFirst("friendnpcs_skin_pack", new Sniffer());
+                return null;
+            }
+            return switch (method.getName()) {
+                case "hashCode" -> System.identityHashCode(obj);
+                case "equals" -> obj == args[0];
+                case "toString" -> "FriendNPCs skin pack";
+                default -> null;
+            };
+        });
+        Method add = holder.getMethod("addListener", Key.class, listener);
+        add.invoke(null, HOOK, proxy);
+    }
+
+    /** Looks at the first bytes of a connection once, then gets out of the way. */
+    private final class Sniffer extends ChannelInboundHandlerAdapter {
+        private ByteBuf head;
+
+        @Override
+        public void channelRead(ChannelHandlerContext ctx, Object msg) {
+            if (!(msg instanceof ByteBuf buf)) {
+                passThrough(ctx, msg);
+                return;
+            }
+            if (head == null) head = buf;
+            else {
+                head = Unpooled.wrappedBuffer(head, buf);
+            }
+            int n = Math.min(head.readableBytes(), GET.length);
+            for (int i = 0; i < n; i++) {
+                if (head.getByte(head.readerIndex() + i) != GET[i]) {
+                    passThrough(ctx, null);
+                    return;
+                }
+            }
+            if (head.readableBytes() < GET.length) return; // wait for more
+            // It's HTTP. Wait for the whole request line before answering.
+            String text = head.toString(head.readerIndex(), Math.min(head.readableBytes(), 2048), StandardCharsets.US_ASCII);
+            int eol = text.indexOf("\r\n");
+            if (eol < 0 && head.readableBytes() < 2048) return;
+            String path = text.substring(4, eol < 0 ? text.length() : eol).split(" ")[0];
+            head.release();
+            head = null;
+            ByteBuf out;
+            if (path.endsWith(".zip")) {
+                String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: " + zip.length
+                        + "\r\nConnection: close\r\n\r\n";
+                out = Unpooled.wrappedBuffer(headers.getBytes(StandardCharsets.US_ASCII), zip);
+            } else {
+                out = Unpooled.wrappedBuffer(("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+            }
+            ctx.writeAndFlush(out).addListener(ChannelFutureListener.CLOSE);
+        }
+
+        private void passThrough(ChannelHandlerContext ctx, Object extra) {
+            ByteBuf h = head;
+            head = null; // so handlerRemoved doesn't release it
+            ctx.pipeline().remove(this);
+            if (h != null) ctx.fireChannelRead(h);
+            if (extra != null) ctx.fireChannelRead(extra);
+        }
+
+        @Override
+        public void handlerRemoved(ChannelHandlerContext ctx) {
+            if (head != null) {
+                head.release();
+                head = null;
+            }
+        }
+    }
+}

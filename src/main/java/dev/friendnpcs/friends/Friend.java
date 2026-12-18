@@ -1,0 +1,457 @@
+package dev.friendnpcs.friends;
+
+import dev.friendnpcs.DataStore;
+import dev.friendnpcs.FriendNPCsPlugin;
+import dev.friendnpcs.Items;
+import dev.friendnpcs.NpcBody;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+/** Everything all four friends share: body, chat, punching/knockouts, friendship, big rewards. */
+public abstract class Friend {
+
+    protected final FriendNPCsPlugin plugin;
+    public final String id;
+    protected final TextColor color;
+    protected NpcBody body;
+
+    private int hits;
+    private long lastHitMs;
+    private long lastHitLineMs;
+    private long respawnAtMs;
+    private long nextIdleLineMs;
+    private final Map<String, Long> giftCooldowns = new HashMap<>();
+
+    protected Friend(FriendNPCsPlugin plugin, String id, TextColor color) {
+        this.plugin = plugin;
+        this.id = id;
+        this.color = color;
+        this.nextIdleLineMs = System.currentTimeMillis() + 20_000;
+    }
+
+    // ---------------------------------------------------------------- config helpers
+
+    protected ConfigurationSection cfg() {
+        ConfigurationSection s = plugin.getConfig().getConfigurationSection("friends." + id);
+        return s != null ? s : plugin.getConfig().createSection("friends." + id);
+    }
+
+    public String name() {
+        return cfg().getString("name", id);
+    }
+
+    protected NpcBody.Skin skin() {
+        return NpcBody.Skin.of(cfg().getString("skin", ""), id);
+    }
+
+    /** The skin, for intro-scene actors. */
+    public NpcBody.Skin look() {
+        return skin();
+    }
+
+    /** Config value for this friend (used by intros). */
+    public ConfigurationSection config() {
+        return cfg();
+    }
+
+    protected List<String> lines(String key) {
+        return cfg().getStringList(key);
+    }
+
+    protected DataStore data() {
+        return plugin.data();
+    }
+
+    protected static ThreadLocalRandom rng() {
+        return ThreadLocalRandom.current();
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    public boolean isSpawned() {
+        return body != null;
+    }
+
+    public boolean canRespawnNow() {
+        return System.currentTimeMillis() >= respawnAtMs;
+    }
+
+    public long respawnInSeconds() {
+        return Math.max(0, (respawnAtMs - System.currentTimeMillis()) / 1000);
+    }
+
+    public void spawn(Location home) {
+        if (body != null) despawn();
+        body = createBody(home);
+        hits = 0;
+        onSpawned();
+    }
+
+    protected abstract NpcBody createBody(Location home);
+
+    protected void onSpawned() {}
+
+    public void despawn() {
+        onDespawning();
+        if (body != null) body.remove();
+        body = null;
+    }
+
+    protected void onDespawning() {}
+
+    /** Called when the chunk unloaded under us; entities are already gone or going. */
+    public void lost() {
+        despawn();
+    }
+
+    public NpcBody body() {
+        return body;
+    }
+
+    public boolean owns(Entity e) {
+        return body != null && body.owns(e);
+    }
+
+    /** Called every tick while spawned. */
+    public void tick(long tick) {
+        body.sync();
+        if (tick % 20 == 0) {
+            secondTick();
+            maybeIdleLine();
+        }
+    }
+
+    protected void secondTick() {}
+
+    private void maybeIdleLine() {
+        long now = System.currentTimeMillis();
+        if (now < nextIdleLineMs) return;
+        nextIdleLineMs = now + rng().nextLong(40_000, 90_000);
+        if (!nearbyPlayers(12).isEmpty()) say(pick(lines("idle-lines")));
+    }
+
+    // ---------------------------------------------------------------- talking
+
+    public Component nameComponent() {
+        return Component.text(name(), color);
+    }
+
+    public void say(String line) {
+        if (line == null || body == null) return;
+        sayAs(nameComponent(), body.location(), line);
+    }
+
+    protected void sayAs(Component speaker, Location where, String line) {
+        if (line == null) return;
+        Component msg = Component.text("<", NamedTextColor.GRAY).append(speaker)
+                .append(Component.text("> ", NamedTextColor.GRAY))
+                .append(Component.text(line, NamedTextColor.WHITE));
+        int r = plugin.getConfig().getInt("chat-radius", 20);
+        for (Player p : where.getNearbyPlayers(r)) p.sendMessage(msg);
+    }
+
+    protected void sayTo(Player p, String line) {
+        if (line == null) return;
+        p.sendMessage(Component.text("<", NamedTextColor.GRAY).append(nameComponent())
+                .append(Component.text("> ", NamedTextColor.GRAY))
+                .append(Component.text(line, NamedTextColor.WHITE)));
+    }
+
+    protected static String pick(List<String> list) {
+        if (list == null || list.isEmpty()) return null;
+        return list.get(rng().nextInt(list.size()));
+    }
+
+    protected List<Player> nearbyPlayers(double radius) {
+        if (body == null) return List.of();
+        return new ArrayList<>(body.location().getNearbyPlayers(radius));
+    }
+
+    protected Player nearestPlayer(double radius) {
+        Location here = body.location();
+        Player best = null;
+        double bestD = radius * radius;
+        for (Player p : here.getNearbyPlayers(radius)) {
+            double d = p.getLocation().distanceSquared(here);
+            if (d <= bestD) {
+                bestD = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    // ---------------------------------------------------------------- interaction
+
+    /** Right-click on one of this friend's entities (Derek routes his girlfriends here). */
+    public void interactWith(Player p, Entity clicked) {
+        interact(p);
+    }
+
+    /** A player punched one of this friend's entities. */
+    public void hitBy(Player p, Entity hitEntity) {
+        hit(p);
+    }
+
+    /** Right-click on this friend. */
+    public final void interact(Player p) {
+        if (body == null) return;
+        body.face(p.getLocation());
+        ItemStack hand = p.getInventory().getItemInMainHand();
+        if (tryBigReward(p, hand)) return;
+        onInteract(p, hand, p.isSneaking());
+    }
+
+    protected abstract void onInteract(Player p, ItemStack hand, boolean sneaking);
+
+    // ---------------------------------------------------------------- dialogue hooks
+
+    /** Opens this friend's conversation (dialogue.yml), if they have one. */
+    protected boolean openDialogue(Player p) {
+        if (!plugin.dialogue().has(this)) return false;
+        plugin.dialogue().open(p, this);
+        return true;
+    }
+
+    /** Values for {placeholders} in dialogue text. */
+    public Map<String, String> placeholders(Player p) {
+        Map<String, String> m = new HashMap<>();
+        m.put("friendship", String.valueOf(data().friendship(p.getUniqueId(), id)));
+        m.put("name", name());
+        return m;
+    }
+
+    /** Friend-specific dialogue conditions. Unknown ones are false. */
+    public boolean dialogueCondition(Player p, String condition) {
+        plugin.getLogger().warning("dialogue.yml: unknown condition '" + condition + "' for " + id);
+        return false;
+    }
+
+    /** "action <name>" from dialogue.yml: hooks into this friend's mechanics. */
+    public void dialogueAction(Player p, String action) {
+        if (action.equals("friendship")) {
+            showFriendship(p);
+            return;
+        }
+        plugin.getLogger().warning("dialogue.yml: unknown action '" + action + "' for " + id);
+    }
+
+    public void changeFriendship(Player p, int delta) {
+        data().addFriendship(p.getUniqueId(), id, delta);
+        showFriendship(p);
+        if (delta > 0) hearts();
+        else if (delta < 0 && body != null) {
+            Location l = body.location().add(0, 2.1, 0);
+            l.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, l, 3, 0.3, 0.2, 0.3);
+        }
+    }
+
+    /** Shows the player's friendship with this friend in the action bar. */
+    protected void showFriendship(Player p) {
+        int f = data().friendship(p.getUniqueId(), id);
+        p.sendActionBar(Component.text("Friendship with " + name() + ": ", NamedTextColor.GRAY)
+                .append(Component.text(f + "/100", f >= 60 ? NamedTextColor.GREEN : NamedTextColor.YELLOW)));
+    }
+
+    /** Adds friendship, but only once per cooldown for a given source (stops gift spam). */
+    protected boolean gainFriendship(Player p, int amount, String source, long cooldownMs) {
+        String k = p.getUniqueId() + "|" + source;
+        long now = System.currentTimeMillis();
+        Long until = giftCooldowns.get(k);
+        if (until != null && now < until) {
+            showFriendship(p);
+            return false;
+        }
+        giftCooldowns.put(k, now + cooldownMs);
+        data().addFriendship(p.getUniqueId(), id, amount);
+        showFriendship(p);
+        hearts();
+        return true;
+    }
+
+    protected void hearts() {
+        if (body == null) return;
+        Location l = body.location().add(0, 2.1, 0);
+        l.getWorld().spawnParticle(Particle.HEART, l, 3, 0.3, 0.2, 0.3);
+    }
+
+    // ---------------------------------------------------------------- big reward (3 tokens + friendship)
+
+    protected abstract Items.Kind token();
+
+    /** The friend's big reward. Return a description for the chat, or null if it was handled differently. */
+    protected abstract void giveBigReward(Player p);
+
+    private boolean tryBigReward(Player p, ItemStack hand) {
+        if (!Items.is(hand, token())) return false;
+        int need = plugin.getConfig().getInt("big-reward.tokens-needed", 3);
+        int needFriend = plugin.getConfig().getInt("big-reward.friendship-needed", 60);
+        int have = countItems(p.getInventory(), token());
+        int f = data().friendship(p.getUniqueId(), id);
+        if (have < need || f < needFriend) {
+            sayTo(p, "bring me " + need + " of those (you have " + have + ") and get our friendship to "
+                    + needFriend + " (it's " + f + ") and I'll hook you up");
+            showFriendship(p);
+            return true;
+        }
+        removeItems(p.getInventory(), token(), need);
+        giveBigReward(p);
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+        hearts();
+        return true;
+    }
+
+    // ---------------------------------------------------------------- punching / knockouts
+
+    public void hit(Player p) {
+        if (body == null) return;
+        long now = System.currentTimeMillis();
+        int resetMs = plugin.getConfig().getInt("knockout.hit-reset-seconds", 15) * 1000;
+        if (now - lastHitMs > resetMs) hits = 0;
+        lastHitMs = now;
+        hits++;
+        body.hurtAnimation();
+        Location l = body.location();
+        l.getWorld().playSound(l, Sound.ENTITY_PLAYER_HURT, 1f, 1f);
+        body.face(p.getLocation());
+
+        int needed = plugin.getConfig().getInt("knockout.hits-to-knockout", 6);
+        if (hits >= needed) {
+            knockout(p);
+            return;
+        }
+        if (now - lastHitLineMs > 2500) {
+            lastHitLineMs = now;
+            say(pick(lines("hit-lines")));
+            onHitReaction(p);
+        }
+    }
+
+    protected void onHitReaction(Player p) {}
+
+    private void knockout(Player p) {
+        Location l = body.location();
+        say(pick(lines("knockout-lines")));
+        l.getWorld().spawnParticle(Particle.POOF, l.clone().add(0, 1, 0), 30, 0.4, 0.6, 0.4, 0.02);
+        l.getWorld().playSound(l, Sound.ENTITY_PLAYER_DEATH, 1f, 1f);
+        for (ItemStack drop : knockoutLoot()) {
+            if (drop != null && !drop.getType().isAir()) l.getWorld().dropItemNaturally(l, drop);
+        }
+        int penalty = plugin.getConfig().getInt("knockout.friendship-penalty", 10);
+        data().addFriendship(p.getUniqueId(), id, -penalty);
+        showFriendship(p);
+        onKnockedOut(p);
+        despawn();
+        hits = 0;
+        respawnAtMs = System.currentTimeMillis() + plugin.getConfig().getInt("knockout.respawn-seconds", 300) * 1000L;
+    }
+
+    protected void onKnockedOut(Player p) {}
+
+    protected abstract List<ItemStack> knockoutLoot();
+
+    // ---------------------------------------------------------------- inventory helpers
+
+    protected static ItemStack chance(double p, ItemStack item) {
+        return rng().nextDouble() < p ? item : null;
+    }
+
+    protected static ItemStack some(Material m, int min, int max) {
+        return new ItemStack(m, rng().nextInt(min, max + 1));
+    }
+
+    public static int countItems(PlayerInventory inv, Items.Kind kind) {
+        int n = 0;
+        for (ItemStack s : inv.getStorageContents()) if (Items.is(s, kind)) n += s.getAmount();
+        ItemStack off = inv.getItemInOffHand();
+        if (Items.is(off, kind)) n += off.getAmount();
+        return n;
+    }
+
+    public static void removeItems(PlayerInventory inv, Items.Kind kind, int amount) {
+        ItemStack[] contents = inv.getStorageContents();
+        for (int i = 0; i < contents.length && amount > 0; i++) {
+            ItemStack s = contents[i];
+            if (!Items.is(s, kind)) continue;
+            int take = Math.min(amount, s.getAmount());
+            s.setAmount(s.getAmount() - take);
+            amount -= take;
+            contents[i] = s.getAmount() <= 0 ? null : s;
+        }
+        inv.setStorageContents(contents);
+    }
+
+    /** Counts plain vanilla items (ignores any of our custom tagged items). */
+    public static int countPlain(PlayerInventory inv, Material m) {
+        int n = 0;
+        for (ItemStack s : inv.getStorageContents()) {
+            if (s != null && s.getType() == m && Items.kindOf(s) == null) n += s.getAmount();
+        }
+        return n;
+    }
+
+    public static void removePlain(PlayerInventory inv, Material m, int amount) {
+        ItemStack[] contents = inv.getStorageContents();
+        for (int i = 0; i < contents.length && amount > 0; i++) {
+            ItemStack s = contents[i];
+            if (s == null || s.getType() != m || Items.kindOf(s) != null) continue;
+            int take = Math.min(amount, s.getAmount());
+            s.setAmount(s.getAmount() - take);
+            amount -= take;
+            contents[i] = s.getAmount() <= 0 ? null : s;
+        }
+        inv.setStorageContents(contents);
+    }
+
+    /** Gives items, dropping whatever doesn't fit at the player's feet. */
+    public static void give(Player p, ItemStack... items) {
+        for (ItemStack s : items) {
+            if (s == null) continue;
+            for (ItemStack left : p.getInventory().addItem(s).values()) {
+                p.getWorld().dropItemNaturally(p.getLocation(), left);
+            }
+        }
+    }
+
+    /** A "MATERIAL:amount:text" request line from the config. */
+    public record Request(Material material, int amount, String text) {
+        public static Request parse(String line) {
+            if (line == null) return null;
+            String[] parts = line.split(":", 3);
+            Material m = Material.matchMaterial(parts[0].trim());
+            if (m == null) return null;
+            int amount = parts.length > 1 ? Integer.parseInt(parts[1].trim()) : 1;
+            String text = parts.length > 2 ? parts[2].trim() : "";
+            return new Request(m, amount, text);
+        }
+
+        public String serialize() {
+            return material.name() + ":" + amount + ":" + text;
+        }
+
+        public String itemName() {
+            return amount + " " + material.name().toLowerCase().replace('_', ' ');
+        }
+    }
+
+    protected static UUID uuid(Player p) {
+        return p.getUniqueId();
+    }
+}

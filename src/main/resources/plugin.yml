@@ -1,0 +1,16 @@
+name: FriendNPCs
+version: ${project.version}
+main: dev.friendnpcs.FriendNPCsPlugin
+api-version: '26.4'
+description: Your friends, as NPCs. With mechanics. And loot.
+commands:
+  friends:
+    description: FriendNPCs commands
+    usage: /friends help
+  faith:
+    description: Your faith, its rules, and changing it
+    usage: /faith
+permissions:
+  friendnpcs.admin:
+    description: Set homes, spawn/despawn friends, give items, reload
+    default: op

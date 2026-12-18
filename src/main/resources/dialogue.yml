@@ -1,0 +1,349 @@
+# FriendNPCs dialogue. Right-click a friend to open their conversation.
+# (Holding a gift still hands it over instantly. Sneak + right-click = quick action.)
+# Edit, then /friends reload.
+#
+# OPTION FIELDS
+#   label: button text            goto: node to open next
+#   if:   conditions (all must be true)     do: effects (run in order)
+#   once: true  -> button disappears for that player after they pick it
+#
+# CONDITIONS                       EFFECTS
+#   friendship >= 40                 friendship +5   /  friendship -5
+#   flag some_flag / !flag x         flag some_flag  /  unflag some_flag
+#   has DIAMOND 2 / !has DIAMOND 2   take DIAMOND 2  /  give EMERALD 3
+#   has item:CIVIC_KEY 1             give item:MUSTANG_KEY 1   (custom items)
+#                                    effect SPEED 30 1   (type, seconds, level-1)
+#                                    say <line>  (friend says it out loud)
+#                                    tell <line> (only you see it)
+#                                    sound entity.player.levelup
+#                                    action <name>  (hooks into mechanics, closes menu)
+#                                    close
+#
+# PLACEHOLDERS: {player} {friendship} {name}, plus per-friend ones listed below.
+
+luke:
+  # placeholders: {bank} {carry_cost}   conditions: boosted / !boosted
+  # actions: collect, carry, friendship
+  start: root
+  nodes:
+    root:
+      text:
+        - "what. I'm in a match."
+        - "can't pause, it's online. talk fast."
+        - "oh it's you. grab me an energy drink while you're up"
+      options:
+        - label: "Collect XP bottles ({bank} ready)"
+          do: ["action collect"]
+        - label: "Bro when did you last go outside"
+          goto: outside
+        - label: "Can I play?"
+          goto: play
+        - label: "Carry me ({carry_cost} diamonds)"
+          if: ["friendship >= 40"]
+          do: ["action carry"]
+        - label: "Move your setup closer to us?"
+          if: ["friendship >= 30", "!flag luke_chair_given"]
+          goto: move
+        - label: "[Quest] You look like you haven't eaten"
+          if: ["!flag luke_meal_started", "!flag luke_meal_done"]
+          goto: meal_start
+        - label: "[Quest] Here's your meal (golden carrot x4, cake)"
+          if: ["flag luke_meal_started", "has GOLDEN_CARROT 4", "has CAKE 1"]
+          goto: meal_done
+        - label: "Leave"
+          do: ["close"]
+    outside:
+      text: ["outside? like the lobby?"]
+      options:
+        - label: "Touch grass, Luke"
+          do: ["friendship -2", "tell I have a grass block in my inventory. checkmate.", "close"]
+        - label: "Fair. Respect the grind"
+          once: true
+          do: ["friendship +4", "tell finally someone gets it"]
+          goto: root
+    play:
+      text: ["you can watch. don't talk. don't breathe loud."]
+      options:
+        - label: "Watch silently"
+          once: true
+          do: ["friendship +3", "tell ...ok you're actually a good spectator"]
+          goto: root
+        - label: "Backseat game him"
+          do: ["friendship -3", "say BRO. I KNOW. I SEE HIM.", "close"]
+    move:
+      text: ["...you want me to move? like, physically? out of the basement?"]
+      options:
+        - label: "We miss you bro"
+          do: ["flag luke_chair_given", "give item:GAMING_CHAIR 1", "friendship +5",
+               "tell fine. take my chair. put it next to a redstone lamp and I'll rejoin there. it better have good wifi."]
+        - label: "Never mind, the basement suits you"
+          do: ["tell correct"]
+          goto: root
+    meal_start:
+      text: ["I had a gamer fuel for breakfast. and lunch. what's your point"]
+      options:
+        - label: "I'll bring you real food (4 golden carrots + a cake)"
+          do: ["flag luke_meal_started", "tell ...fine. if you insist.", "close"]
+        - label: "Never mind"
+          goto: root
+    meal_done:
+      text: ["is this... a vegetable?"]
+      options:
+        - label: "Eat up"
+          do: ["take GOLDEN_CARROT 4", "take CAKE 1", "unflag luke_meal_started", "flag luke_meal_done",
+               "friendship +15", "give item:CONTROLLER 1", "give EXPERIENCE_BOTTLE 16",
+               "tell ok I feel like a new man. take this. I'm getting a new one anyway", "close"]
+
+alex:
+  # placeholders: {civic_problem} {civic_part} {pod_cost}
+  # actions: casino, civic, free_spin, friendship
+  start: root
+  nodes:
+    root:
+      text:
+        - "yo. you feeling lucky?"
+        - "I'm one leg away. ONE LEG."
+        - "*hits pod* what's good"
+      options:
+        - label: "Open the casino"
+          do: ["action casino"]
+        - label: "What's wrong with the Civic?"
+          goto: civic
+        - label: "You still on the pod?"
+          goto: pod
+        - label: "How's the parlay looking?"
+          goto: parlay
+        - label: "Leave"
+          do: ["close"]
+    civic:
+      text: ["{civic_problem}. I need {civic_part}. just hand it to me if you got it"]
+      options:
+        - label: "Why not just buy a new car"
+          do: ["friendship -5", "say a NEW car? the Civic is FOREVER. get out of my face.", "close"]
+        - label: "The Civic is the GOAT"
+          once: true
+          do: ["friendship +5", "tell finally someone with taste"]
+          goto: root
+        - label: "Back"
+          goto: root
+    pod:
+      text: ["I'm quitting. next week. this is my last one. (he says every time)"]
+      options:
+        - label: "Proud of you bro"
+          once: true
+          do: ["friendship +3", "tell thanks man. you want a hit? jk jk"]
+          goto: root
+        - label: "Sell me one ({pod_cost} emeralds)"
+          do: ["action casino"]
+        - label: "Back"
+          goto: root
+    parlay:
+      text: ["12 leg parlay. 11 hit. the twelfth is a kicker in the CFL. we're so back."]
+      options:
+        - label: "[Bet] 5 emeralds it hits"
+          if: ["has EMERALD 5"]
+          goto: parlay_bet
+        - label: "That's not gonna hit"
+          do: ["friendship -2", "tell hater. HATER.", "close"]
+        - label: "Back"
+          goto: root
+    parlay_bet:
+      text: ["you're riding with me? say less."]
+      options:
+        - label: "Lock it in"
+          do: ["take EMERALD 5", "friendship +4", "action free_spin",
+               "tell it's locked. here's a free spin while we wait. (it did not hit)"]
+
+derek:
+  # placeholders: {girlfriends} {gf1} {gf2} {gf_count}   conditions: single / taken
+  # actions: girlfriends, breakup, friendship
+  start: root
+  nodes:
+    root:
+      text:
+        - "bro help me out here"
+        - "you hear that? that's a V8. that's freedom."
+        - "{gf1} is mad at me. I don't know why. I never know why."
+      options:
+        - label: "What do they want from you?"
+          if: ["taken"]
+          do: ["action girlfriends"]
+        - label: "How many girlfriends do you have right now"
+          goto: count
+        - label: "Talk about the Mustang"
+          goto: mustang
+        - label: "[Quest] Help me pick who to text back"
+          if: ["taken", "!flag derek_text_done"]
+          goto: text_quest
+        - label: "Leave"
+          do: ["close"]
+    count:
+      text: ["{gf_count}. currently. it fluctuates."]
+      options:
+        - label: "Bro that's a lot"
+          do: ["tell is it though"]
+          goto: root
+        - label: "You should break up with one"
+          if: ["taken"]
+          do: ["friendship +2", "action breakup", "tell ...yeah. yeah you're right."]
+    mustang:
+      text: ["she's not a car. she's a lifestyle."]
+      options:
+        - label: "Mustangs crash leaving car meets"
+          do: ["friendship -6", "say THAT'S A STEREOTYPE AND YOU KNOW IT", "close"]
+        - label: "Rev it"
+          once: true
+          do: ["friendship +5", "sound entity.horse.angry", "say *VROOOOM*"]
+          goto: root
+        - label: "Back"
+          goto: root
+    text_quest:
+      text: ["{gf1} texted 'k.' and {gf2} texted 'we need to talk'. who do I answer first"]
+      options:
+        - label: "{gf1}. 'k.' is a war crime"
+          do: ["flag derek_text_done", "friendship +8", "give item:MUSTANG_KEY 1",
+               "tell you're right. you saved my life. take a key."]
+        - label: "{gf2}. rip the band-aid off"
+          do: ["flag derek_text_done", "friendship +8", "give item:COLOGNE 1",
+               "tell bold. I respect it. wear this, you'll need it."]
+        - label: "Neither. Block both."
+          do: ["flag derek_text_done", "friendship -5", "action breakup",
+               "say BLOCKED? OK THAT'S ACTUALLY INSANE"]
+
+cooper:
+  # placeholders: {chore} {chore_item} {dad}
+  # actions: chore, dad, friendship
+  start: root
+  nodes:
+    root:
+      text:
+        - "oh hey!! wanna help? please help."
+        - "I've been up since 4. dad said 4 is 'sleeping in'."
+        - "do you think cows know they're cows"
+      options:
+        - label: "What chore are you on?"
+          do: ["action chore"]
+        - label: "Why do you do all this?"
+          goto: why
+        - label: "Ask a deep question"
+          goto: deep
+        - label: "Cooper, are you racist?"
+          goto: racist
+        - label: "[Quest] Find dad's lost tractor key"
+          if: ["!flag cooper_key_done"]
+          goto: key_quest
+        - label: "Leave"
+          do: ["close"]
+    why:
+      text: ["dad says hard work builds character. I have SO much character."]
+      options:
+        - label: "You're the hardest worker I know"
+          once: true
+          do: ["friendship +5", "tell really?? nobody's ever said that. except the chickens."]
+          goto: root
+        - label: "Your dad uses you as free labor"
+          do: ["friendship -3", "tell what's labor"]
+          goto: root
+    deep:
+      text: ["ok. if a cow drinks milk is that cannibalism"]
+      options:
+        - label: "...yes"
+          do: ["tell I KNEW IT", "friendship +1"]
+          goto: root
+        - label: "Cooper no"
+          do: ["tell cooper YES"]
+          goto: root
+    racist:
+      text: ["WHAT. no. I just don't trust Endermen. they look at you and then they're BEHIND you."]
+      options:
+        - label: "That's speciesist, Cooper"
+          do: ["tell is that worse?? that sounds worse"]
+          goto: racist2
+        - label: "Valid. Endermen are sketchy"
+          once: true
+          do: ["friendship +3", "tell THANK you. finally."]
+          goto: root
+    racist2:
+      text: ["ok and the villagers? they all have the same face. that's just facts. they're like, cousins."]
+      options:
+        - label: "Cooper..."
+          do: ["tell I'm gonna go do chores now", "close"]
+        - label: "He's got a point"
+          do: ["friendship +2", "tell see? Alex gets it too. sometimes."]
+          goto: root
+    key_quest:
+      text: ["dad lost the tractor key. it's iron. it's like... an iron ingot shaped like a key. bring me 3 iron and I'll make a new one before he notices"]
+      options:
+        - label: "Here's 3 iron"
+          if: ["has IRON_INGOT 3"]
+          do: ["take IRON_INGOT 3", "flag cooper_key_done", "friendship +10", "give item:PITCHFORK 1",
+               "give HAY_BLOCK 4", "say DAD I FOUND IT", "action dad"]
+        - label: "I'll come back"
+          goto: root
+
+landon:
+  # placeholders: {bf} {film_problem} {film_item}
+  # actions: scroll, film, bf, friendship
+  start: root
+  nodes:
+    root:
+      text:
+        - "heyyy. sit. scroll with us."
+        - "shh. this one's good."
+        - "*doesn't look up from phone* hi"
+      options:
+        - label: "Scroll TikTok with you"
+          do: ["action scroll"]
+        - label: "What are you filming next?"
+          do: ["action film"]
+        - label: "What's in these brownies?"
+          goto: brownies
+        - label: "How'd you two meet?"
+          goto: met
+        - label: "What's your boyfriend's name?"
+          goto: bf_name
+        - label: "Rate our latest TikTok"
+          if: ["friendship >= 20"]
+          goto: rate
+        - label: "Leave"
+          do: ["close"]
+    brownies:
+      text: ["love. and herbs. bring me some grass and I'll make you a batch. 16 of it. don't ask why."]
+      options:
+        - label: "Grass. Like the plant."
+          do: ["tell yes. the plant. obviously. what else would I mean."]
+          goto: root
+        - label: "Say no more"
+          once: true
+          do: ["friendship +3", "tell you get it"]
+          goto: root
+    met:
+      text: ["we just... met. you know how it is. around."]
+      options:
+        - label: "Around where?"
+          do: ["tell around."]
+          goto: root
+        - label: "That's cute. Not asking further."
+          once: true
+          do: ["friendship +5", "tell thank you. respect."]
+          goto: root
+    bf_name:
+      text: ["why do you need to know that"]
+      options:
+        - label: "Just curious"
+          do: ["tell he's from Canada. you wouldn't know him."]
+          goto: root
+        - label: "Is he even real?"
+          do: ["friendship -2", "tell he's LITERALLY sitting right here", "action bf"]
+          goto: root
+        - label: "Never mind"
+          goto: root
+    rate:
+      text: ["be honest. it got 12 views. one of them was my mom."]
+      options:
+        - label: "10/10, iconic"
+          once: true
+          do: ["friendship +5", "say SEE?? I TOLD you it was good"]
+          goto: root
+        - label: "Mid"
+          do: ["friendship -3", "say MID?? the TRANSITION alone", "close"]

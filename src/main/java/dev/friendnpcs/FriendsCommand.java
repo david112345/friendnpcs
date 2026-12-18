@@ -1,0 +1,217 @@
+package dev.friendnpcs;
+
+import dev.friendnpcs.friends.Friend;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+/**
+ * /friends                      your friendship levels + where everyone is
+ * /friends sethome <id>         (admin) set a friend's home where you stand
+ * /friends sethome <id> <world> <x> <y> <z> [yaw]   (admin, works from RCON)
+ * /friends spawn|despawn <id>   (admin)
+ * /friends give <player> <item> [amount]   (admin)
+ * /friends reload               (admin)
+ */
+final class FriendsCommand implements TabExecutor {
+
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset");
+
+    private final FriendNPCsPlugin plugin;
+
+    FriendsCommand(FriendNPCsPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    private static void msg(CommandSender s, String text, NamedTextColor c) {
+        s.sendMessage(Component.text(text, c));
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0) {
+            status(sender);
+            return true;
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (!sub.equals("help") && !sender.hasPermission("friendnpcs.admin")) {
+            msg(sender, "You don't have permission.", NamedTextColor.RED);
+            return true;
+        }
+        switch (sub) {
+            case "sethome" -> setHome(sender, args);
+            case "spawn" -> {
+                Friend f = friendArg(sender, args);
+                if (f == null) return true;
+                Location home = plugin.data().home(f.id);
+                if (home == null) {
+                    msg(sender, f.name() + " has no home yet. Use /friends sethome " + f.id, NamedTextColor.RED);
+                    return true;
+                }
+                f.spawn(home);
+                msg(sender, "Spawned " + f.name() + ".", NamedTextColor.GREEN);
+            }
+            case "despawn" -> {
+                Friend f = friendArg(sender, args);
+                if (f == null) return true;
+                f.despawn();
+                msg(sender, "Despawned " + f.name() + ". They'll come back when their home chunk reloads, or use /friends spawn.", NamedTextColor.YELLOW);
+            }
+            case "give" -> give(sender, args);
+            case "intro" -> {
+                Friend f = friendArg(sender, args);
+                if (f == null) return true;
+                Player p = sender instanceof Player pl ? pl : null;
+                Location where = p != null ? p.getLocation() : null;
+                if (args.length >= 6) {
+                    World w = Bukkit.getWorld(args[2]);
+                    if (w == null) {
+                        msg(sender, "Unknown world " + args[2], NamedTextColor.RED);
+                        return true;
+                    }
+                    where = new Location(w, Double.parseDouble(args[3]), Double.parseDouble(args[4]), Double.parseDouble(args[5]));
+                }
+                if (where == null) {
+                    msg(sender, "From console/RCON: /friends intro <id> <world> <x> <y> <z>", NamedTextColor.RED);
+                    return true;
+                }
+                msg(sender, plugin.intros().forceIntro(f.id, where, p), NamedTextColor.YELLOW);
+            }
+            case "reset" -> {
+                Friend f = friendArg(sender, args);
+                if (f == null) return true;
+                plugin.intros().reset(f.id);
+                msg(sender, f.name() + " is reset: their intro will happen again.", NamedTextColor.YELLOW);
+            }
+            case "reload" -> {
+                plugin.reloadConfig();
+                plugin.dialogue().reload();
+                msg(sender, "FriendNPCs config and dialogue reloaded.", NamedTextColor.GREEN);
+            }
+            default -> help(sender);
+        }
+        return true;
+    }
+
+    private void status(CommandSender sender) {
+        msg(sender, "--- The Boys ---", NamedTextColor.LIGHT_PURPLE);
+        for (Friend f : plugin.friends().all()) {
+            Component line = Component.text(f.name() + ": ", NamedTextColor.WHITE);
+            if (sender instanceof Player p) {
+                int fr = plugin.data().friendship(p.getUniqueId(), f.id);
+                line = line.append(Component.text("friendship " + fr + "/100  ", fr >= 60 ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+            }
+            Location home = plugin.data().home(f.id);
+            String where;
+            if (!plugin.intros().movedIn(f.id)) {
+                sender.sendMessage(Component.text("??? ", NamedTextColor.WHITE)
+                        .append(Component.text(plugin.intros().hint(f.id).replace("???", "").trim(), NamedTextColor.GRAY)));
+                continue;
+            }
+            if (home == null) where = "no home set";
+            else if (f.isSpawned()) where = "around " + home.getBlockX() + ", " + home.getBlockY() + ", " + home.getBlockZ();
+            else if (!f.canRespawnNow()) where = "knocked out (" + f.respawnInSeconds() + "s)";
+            else where = "home at " + home.getBlockX() + ", " + home.getBlockY() + ", " + home.getBlockZ() + " (area not loaded)";
+            sender.sendMessage(line.append(Component.text(where, NamedTextColor.GRAY)));
+        }
+        if (sender.hasPermission("friendnpcs.admin")) msg(sender, "/friends help for admin commands", NamedTextColor.DARK_GRAY);
+    }
+
+    private void help(CommandSender s) {
+        msg(s, "/friends - friendship + status", NamedTextColor.GRAY);
+        msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
+        msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
+        msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
+                .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);
+        msg(s, "/friends intro <id> - play a friend's intro around you (cooper's spawns a real Wither!)", NamedTextColor.GRAY);
+        msg(s, "/friends reset <id> - forget a friend so their intro happens again", NamedTextColor.GRAY);
+        msg(s, "/friends reload", NamedTextColor.GRAY);
+    }
+
+    private Friend friendArg(CommandSender sender, String[] args) {
+        Friend f = args.length > 1 ? plugin.friends().get(args[1]) : null;
+        if (f == null) msg(sender, "Which friend? luke, alex, derek, cooper or landon", NamedTextColor.RED);
+        return f;
+    }
+
+    private void setHome(CommandSender sender, String[] args) {
+        Friend f = friendArg(sender, args);
+        if (f == null) return;
+        Location loc;
+        if (args.length >= 6) {
+            World w = Bukkit.getWorld(args[2]);
+            if (w == null) {
+                msg(sender, "Unknown world " + args[2], NamedTextColor.RED);
+                return;
+            }
+            try {
+                loc = new Location(w, Double.parseDouble(args[3]), Double.parseDouble(args[4]), Double.parseDouble(args[5]),
+                        args.length > 6 ? Float.parseFloat(args[6]) : 0f, 0f);
+            } catch (NumberFormatException ex) {
+                msg(sender, "Coordinates must be numbers.", NamedTextColor.RED);
+                return;
+            }
+        } else if (sender instanceof Player p) {
+            loc = p.getLocation();
+        } else {
+            msg(sender, "From console/RCON: /friends sethome <id> <world> <x> <y> <z> [yaw]", NamedTextColor.RED);
+            return;
+        }
+        plugin.data().setHome(f.id, loc);
+        if (f.id.equals("landon")) plugin.data().set("landon.bf.world", null); // boyfriend sits to his right
+        plugin.data().save();
+        f.despawn();
+        msg(sender, f.name() + "'s home set. They'll show up in a second.", NamedTextColor.GREEN);
+    }
+
+    private void give(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            msg(sender, "/friends give <player> <item> [amount]", NamedTextColor.RED);
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        Items.Kind kind = Items.parse(args[2]);
+        if (target == null || kind == null) {
+            msg(sender, "Unknown player or item.", NamedTextColor.RED);
+            return;
+        }
+        int amount = 1;
+        if (args.length > 3) {
+            try {
+                amount = Integer.parseInt(args[3]);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        Friend.give(target, Items.create(kind, amount));
+        msg(sender, "Gave " + target.getName() + " " + amount + " " + kind.name().toLowerCase(Locale.ROOT), NamedTextColor.GREEN);
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> out = new ArrayList<>();
+        if (!sender.hasPermission("friendnpcs.admin")) return out;
+        if (args.length == 1) out.addAll(SUBS);
+        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset").contains(args[0].toLowerCase(Locale.ROOT))) {
+            for (Friend f : plugin.friends().all()) out.add(f.id);
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
+            for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
+            for (Items.Kind k : Items.Kind.values()) out.add(k.name().toLowerCase(Locale.ROOT));
+        }
+        String last = args[args.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(s -> !s.toLowerCase(Locale.ROOT).startsWith(last));
+        return out;
+    }
+}

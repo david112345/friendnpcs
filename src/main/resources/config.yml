@@ -1,0 +1,352 @@
+# FriendNPCs config
+# After editing: /friends reload
+#
+# skin: leave "" to use the skin drawn for them (sent to players in a small resource pack).
+#       Or put a Minecraft username here to use that account's skin instead.
+# Homes are set in-game with /friends sethome <id> (stand where you want them).
+
+# The drawn skins ride in a tiny resource pack. The plugin serves it from the Minecraft port
+# itself, so there's nothing to forward: players download it from the same address they join with.
+# public-url: only if you'd rather host plugins/FriendNPCs/FriendNPCs-skins.zip yourself
+#             (a direct download link to the zip). Leave "" otherwise.
+skin-pack:
+  enabled: true
+  public-url: ""
+  required: false
+
+knockout:
+  hits-to-knockout: 6        # punches before a friend gets knocked out
+  hit-reset-seconds: 15      # hit counter resets if nobody punches them for this long
+  respawn-seconds: 300       # how long a knocked-out friend stays gone
+  friendship-penalty: 10     # friendship lost with the friend you knock out
+
+big-reward:
+  tokens-needed: 3
+  friendship-needed: 60
+
+chat-radius: 20
+
+# How each friend first shows up. Friends whose home you set with /friends sethome skip this.
+intros:
+  retry-minutes: 10              # if someone loses the revival item, the intro can happen again after this
+  alex-found-in: ["minecraft:trial_chambers"]
+  luke-basement-min-distance: 250
+  luke-basement-max-distance: 600
+  luke-hint-minutes: 20
+  luke-discord-lines:
+    - "bro come over I'm at my place. it's around {x} {z}. bring snacks"
+    - "is anyone gonna come visit or what. {x} {z}. I'm not getting up."
+    - "my basement is like {x} {z} if anyone wants to watch me play. don't talk though."
+    - "who keeps turning off the wifi. anyway I'm at {x} {z}"
+  hints:
+    luke: "??? (keep an eye on the chat)"
+    alex: "??? (lost somewhere underground, losing to a vault)"
+    derek: "??? (can't resist a nice ride)"
+    cooper: "??? (someone's gotta deal with the pest problem. a BIG pest.)"
+    landon: "??? (play some music. he'll hear it.)"
+
+friends:
+  luke:
+    name: "Luke"
+    skin: ""
+    # Luke sits. Stand on his chair (a stair works well) and run /friends sethome luke.
+    # Raise/lower this if he floats or sinks into the chair.
+    sit-y-offset: 0.0
+    xp-bottle-every-seconds: 120
+    boosted-xp-bottle-every-seconds: 30
+    energy-drink-boost-seconds: 600
+    max-banked-bottles: 16
+    carry-cost-diamonds: 3
+    carry-seconds: 180
+    carry-friendship-needed: 40
+    idle-lines:
+      - "one more game"
+      - "bro I'm in a match, don't talk to me"
+      - "who turned off the wifi"
+      - "I've been awake for 31 hours. it's fine."
+      - "I'm not addicted, I'm grinding. different thing."
+      - "touch grass? I have a grass block in my inventory"
+      - "if you're not gonna play, you can't watch"
+      - "my k/d is down bad today"
+      - "did Cooper say the Enderman 'started it' again"
+    greet-lines:
+      - "what. I'm busy."
+      - "can't pause, it's online"
+      - "oh hey. hand me that energy drink"
+    hit-lines:
+      - "BRO I'M IN A MATCH"
+      - "stop that's lag"
+      - "you're actually throwing"
+      - "reported."
+    knockout-lines:
+      - "RAGE QUIT. I'M DONE. UNINSTALLING."
+      - "that was lag and you know it"
+    collect-lines:
+      - "here, I farmed these while you were outside like a loser"
+      - "take your xp and leave me alone"
+    empty-lines:
+      - "nothing yet. bring me an energy drink and I'll grind faster"
+      - "still grinding. check back later"
+    food-lines:
+      - "oh yeah I forgot to eat today. thanks"
+      - "is this... food? real food?"
+    drink-lines:
+      - "GAMER FUEL. let's GO"
+      - "oh it's so over for these kids now"
+
+  alex:
+    name: "Alex"
+    skin: ""
+    wander-radius: 10
+    pod-cost-emeralds: 2
+    pod-hits: 10
+    idle-lines:
+      - "anyone got a charger for my pod"
+      - "I'm one leg away from hitting this parlay"
+      - "the Civic is lowkey the best car ever made"
+      - "bet."
+      - "you wanna flip for it?"
+      - "my Civic gets better mileage than your whole personality"
+      - "I'm not down bad, I'm investing"
+      - "VTEC just kicked in yo"
+    greet-lines:
+      - "yo. you feeling lucky?"
+      - "spin it. you know you want to."
+      - "my Civic needs parts, you got any?"
+    hit-lines:
+      - "yo watch the hoodie"
+      - "you're lucky I'm a lover not a fighter"
+      - "bro I just hit my pod"
+    knockout-lines:
+      - "I'm cashing out. I'm DONE."
+      - "this is worse than the Bengals parlay"
+    win-lines:
+      - "WE'RE SO BACK"
+      - "I told you, the machine was due"
+    lose-lines:
+      - "run it back"
+      - "it's literally rigged. spin again."
+      - "next one hits, trust"
+    jackpot-lines:
+      - "NO WAY. NO WAY. YOU HIT THE CIVIC."
+    pod-gift-lines:
+      - "you're the goat. next spin's on me"
+      - "MANGO? you know me so well"
+    civic-done-lines:
+      - "she's purring now. here, take a key, you earned it"
+      - "the Civic thanks you. so do I."
+    civic-requests:
+      - "IRON_INGOT:8:the Civic needs a new exhaust"
+      - "REDSTONE:16:check engine light is on again"
+      - "DRIED_KELP:12:need new tires (don't ask)"
+      - "GLASS_PANE:6:someone cracked the windshield"
+      - "COPPER_INGOT:10:wiring is cooked"
+      - "LEATHER:6:seats are torn up"
+      - "GOLD_INGOT:4:I need chrome rims. gold counts."
+      - "BLACK_DYE:4:repaint. matte black. trust."
+
+  derek:
+    name: "Derek"
+    skin: ""
+    wander-radius: 12
+    girlfriend-count: 2
+    breakup-every-seconds: 1200
+    girlfriend-names: ["Kayleigh", "Brianna", "Madison", "Ashlynn", "Brooklyn", "Jaycee", "Savannah", "Kendall", "Peyton", "Mackenzie", "Harper", "Destiny"]
+    # Usernames to borrow skins from for the girlfriends. Leave empty for built-in default skins.
+    girlfriend-skins: []
+    idle-lines:
+      - "nothing sounds better than a V8"
+      - "I swear this one's different"
+      - "babe I said I'm with the boys"
+      - "Mustang > everything. fact."
+      - "she's texting me again. which one? good question."
+      - "you ever just rev it in the parking lot for no reason"
+      - "I can't be tied down. I have a car."
+      - "don't bring Cooper to the village again. last time got weird."
+    greet-lines:
+      - "yo. help me out with these two, I'm begging"
+      - "you seen my keys? the Mustang keys?"
+    hit-lines:
+      - "not the face, I got a date"
+      - "bro relax"
+      - "my girlfriend is RIGHT there"
+    knockout-lines:
+      - "tell her... tell all of them... I'm sorry"
+      - "I'm going for a drive. alone."
+    breakup-derek-lines:
+      - "it's fine. I'm fine. guys, it's fine."
+      - "honestly? relieved."
+    new-girlfriend-lines:
+      - "guys this is {name}. she's different."
+      - "everybody say hi to {name}"
+    mustang-lines:
+      - "take care of her. she's all I've got. besides them."
+
+  girlfriend:
+    nag-lines:
+      - "Derek where were you last night"
+      - "are you even listening to me"
+      - "why does he care about that car more than me"
+      - "you're his friend right? tell him to text me back"
+      - "I'm literally standing right here"
+      - "ok but who's {other}"
+      - "I want {want}. Just saying."
+    happy-lines:
+      - "FINALLY someone listens to me"
+      - "omg you're so sweet. Derek could never"
+    hit-lines:
+      - "ew? don't touch me"
+      - "DEREK. your friend is being weird"
+    breakup-lines:
+      - "it's not you, Derek. actually yeah it is."
+      - "I'm keeping the hoodie."
+      - "lose my number."
+    scold-lines:
+      - "you're literally insane"
+      - "I'm telling everyone about this"
+    wants:
+      # MATERIAL:amount:Mustang key chance (0-1)
+      - "POPPY:12:0.3"
+      - "CAKE:1:0.5"
+      - "DIAMOND:2:1.0"
+      - "GOLD_INGOT:6:1.0"
+      - "EMERALD:4:0.8"
+      - "PINK_TULIP:6:0.3"
+      - "AMETHYST_SHARD:8:0.6"
+      - "HONEY_BOTTLE:3:0.5"
+
+  cooper:
+    name: "Cooper"
+    skin: ""
+    dad-name: "Cooper's Dad"
+    work-radius: 12
+    chore-every-seconds: 8
+    trample-chance: 0.05
+    dad-call-chance: 0.04
+    eat-crop-chance: 0.10
+    idle-lines:
+      - "dad says I gotta finish the north field before dinner"
+      - "do cows know they're cows"
+      - "I planted carrots upside down once. they still grew. I think."
+      - "is a tomato a vegetable or a fruit or a guy"
+      - "I've been up since 4am. on purpose? no."
+      - "dad says hard work builds character. I have so much character."
+      - "I named that chicken Kevin. we ate Kevin."
+      - "I'm not racist I just don't trust Endermen. they won't look you in the eye. and when they DO..."
+      - "all villagers look the same. that's not racist, they literally have the same face."
+      - "I said ONE thing about piglins and now everyone's on me"
+      - "some of my best friends have been blown up by creepers"
+      - "dad says never trust a pillager. dad's been right about everything except the tractor."
+    greet-lines:
+      - "oh hey! wanna help? please help."
+      - "hi!! dad's got me doing chores again"
+    hit-lines:
+      - "ow! what was that for"
+      - "dad! DAD! they're hitting me!"
+      - "I'll tell my dad"
+    knockout-lines:
+      - "I'm gonna... take a nap in the hay"
+      - "tell dad I finished the chores"
+    harvest-lines:
+      - "harvest time!!"
+      - "got 'em"
+    plant-lines:
+      - "seeds go in the ground, right?"
+      - "growing stuff is my passion. dad's passion. same thing."
+    eat-lines:
+      - "...I ate it. don't tell dad."
+    trample-lines:
+      - "oops. that was farmland."
+      - "uh oh"
+    dad-lines:
+      - "COOOOOOOOPER!"
+      - "COOPER! THE COWS ARE OUT!"
+      - "COOPER GET OVER HERE AND HELP ME WITH THE TRACTOR"
+    dad-reply-lines:
+      - "COMING DAD"
+      - "I DIDN'T DO IT"
+    chore-done-lines:
+      - "you're the best! dad's gonna think I did this"
+      - "thank you thank you thank you. here, take this"
+    chores:
+      # MATERIAL:amount:what dad said
+      - "WHEAT:32:dad says get the wheat in"
+      - "EGG:16:dad needs eggs for the farmers market"
+      - "BONE_MEAL:12:dad says the field needs fertilizer"
+      - "MILK_BUCKET:1:I was supposed to milk the cow and I forgot"
+      - "CARROT:24:dad wants carrots for the horses"
+      - "HAY_BLOCK:4:barn's out of hay"
+      - "LEAD:2:the goats got loose again"
+      - "PUMPKIN:6:pumpkin patch order came in"
+
+  landon:
+    name: "Landon"
+    skin: ""
+    boyfriend-name: "???"   # no name, on purpose. Landon is vague about him.
+    boyfriend-skin: ""
+    # They sit on a couch (two stairs). Raise/lower if they float or sink.
+    sit-y-offset: 0.0
+    scroll-cooldown-seconds: 300
+    grass-per-batch: 16
+    brownies-per-batch: 2
+    idle-lines:
+      - "wait this guy built a whole mansion in minecraft in like 4 minutes"
+      - "the algorithm knows me too well. it's honestly scary."
+      - "I've been scrolling for three hours. it feels like ten minutes."
+      - "no because why is this so real"
+      - "we're not lazy, we're resting. there's a difference."
+      - "*takes a hit* ...ok what were we talking about"
+      - "babe look at this dog. LOOK at him."
+      - "my boyfriend? he's around."
+      - "he goes to a different school. you wouldn't know him."
+      - "he's real. he's just busy. he's literally right here actually."
+    greet-lines:
+      - "heyyy. sit. scroll with us."
+      - "oh hi. you're blocking the wifi"
+    hit-lines:
+      - "ow?? I'm literally sitting down"
+      - "this is a no violence couch"
+      - "you're killing the vibe"
+    knockout-lines:
+      - "ok. nap time. permanently. for like five minutes."
+      - "I'm gonna go lay down. somewhere else. far away."
+    grass-lines:
+      - "perfect. it's for a project. don't worry about it."
+      - "oh this is the good stuff. here, take some brownies."
+    film-done-lines:
+      - "OMG yes. this is exactly the aesthetic."
+      - "you're literally our favorite person. after each other."
+    boyfriend-lines:
+      - "{name} look at this one"
+      - "I already sent it to you"
+      - "ok one more video and then we go to bed"
+      - "..."
+      - "*nods*"
+    boyfriend-greet-lines:
+      - "hey."
+      - "*waves without looking up*"
+    boyfriend-hit-lines:
+      - "excuse me??"
+      - "{name}. they hit me. do something."
+    boyfriend-scold-lines:
+      - "you're blocked. like actually."
+      - "I'm posting about this"
+    # EFFECT:seconds:level-1:what the TikTok was
+    trends:
+      - "jump_boost:120:1:the jump challenge"
+      - "speed:120:1:a 'day in my life' speedrun"
+      - "haste:120:1:a satisfying mining compilation"
+      - "luck:300:0:a lucky girl syndrome video"
+      - "dolphins_grace:120:0:that ocean core video"
+      - "night_vision:300:0:a 3am cave lore deep dive"
+      - "slow_falling:120:0:a parachute fail compilation"
+      - "water_breathing:180:0:mermaid core"
+      - "fire_resistance:180:0:a 'nether is actually cozy' video"
+    film-requests:
+      - "PINK_PETALS:16:we need a pink aesthetic for the background"
+      - "GLOW_INK_SAC:8:the ring light died"
+      - "JUKEBOX:1:the audio sounds like a potato"
+      - "CHERRY_LEAVES:16:cherry blossom transition. trust."
+      - "CANDLE:12:candlelit get ready with us"
+      - "AMETHYST_SHARD:10:we're in our crystal era"
+      - "WHITE_WOOL:16:new couch blanket for the background"
