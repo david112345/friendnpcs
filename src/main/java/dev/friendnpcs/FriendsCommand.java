@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "vote", "enable", "disable");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "vote", "enable", "disable");
 
     private final FriendNPCsPlugin plugin;
 
@@ -68,6 +68,26 @@ final class FriendsCommand implements TabExecutor {
                 if (f != null) setCar(sender, f.id, Arrays.copyOfRange(args, 1, args.length));
             }
             case "setmustang" -> setCar(sender, "derek", args);
+            case "checkhouse" -> {
+                Friend f = friendArg(sender, args);
+                if (f == null) return true;
+                org.bukkit.block.Block door;
+                if (args.length >= 6 && Bukkit.getWorld(args[2]) != null) {
+                    try {
+                        door = Bukkit.getWorld(args[2]).getBlockAt(Integer.parseInt(args[3]), Integer.parseInt(args[4]),
+                                Integer.parseInt(args[5]));
+                    } catch (NumberFormatException ex) {
+                        msg(sender, "Coordinates must be whole numbers.", NamedTextColor.RED);
+                        return true;
+                    }
+                } else if (sender instanceof Player p && p.getTargetBlockExact(6) != null) {
+                    door = p.getTargetBlockExact(6);
+                } else {
+                    msg(sender, "/friends checkhouse <id> [world x y z]  (or look at the door)", NamedTextColor.RED);
+                    return true;
+                }
+                plugin.houses().report(sender, f, door);
+            }
             case "enable", "disable" -> {
                 boolean off = sub.equals("disable");
                 plugin.vote().reset();
@@ -165,6 +185,7 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends intro <id> - play a friend's intro around you (cooper's spawns a real Wither!)", NamedTextColor.GRAY);
         msg(s, "/friends reset <id> - forget a friend so their intro happens again", NamedTextColor.GRAY);
         msg(s, "/friends setcar <id> [world x y z yaw] - park a friend's car here", NamedTextColor.GRAY);
+        msg(s, "/friends checkhouse <id> [world x y z] - a friend's house checklist for a door", NamedTextColor.GRAY);
         msg(s, "/friends reload", NamedTextColor.GRAY);
         msg(s, "/friends vote off|on|status - everyone can vote the whole plugin off or back on", NamedTextColor.GRAY);
         msg(s, "/friends enable|disable - switch it without a vote", NamedTextColor.GRAY);
@@ -276,7 +297,7 @@ final class FriendsCommand implements TabExecutor {
         else if (!sender.hasPermission("friendnpcs.admin")) {
             if (args.length == 1) out.addAll(List.of("help", "vote"));
         } else if (args.length == 1) out.addAll(SUBS);
-        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar").contains(args[0].toLowerCase(Locale.ROOT))) {
+        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "checkhouse").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());

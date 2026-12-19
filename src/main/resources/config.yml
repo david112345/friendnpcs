@@ -393,3 +393,13 @@ poker:
   starting-chips: 1000
   hands-per-level: 5          # blinds go up every this many hands
   alex-read-chance: 0.35      # how often Alex just knows your cards. He's good.
+
+# Build a friend a house: craft a Lease (paper + any bed + emerald block), right-click the door of
+# a closed house with a roof, pick the friend. They check it against their list of needs and
+# move in if it's all there. You get move-in-friendship once, then friendship-per-check every
+# check-minutes while you're online and the house still has everything.
+houses:
+  min-floor: 24
+  move-in-friendship: 15
+  friendship-per-check: 1
+  check-minutes: 5

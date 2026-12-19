@@ -42,6 +42,14 @@ keys: buy in with 3 Civic Keys and 32 emeralds (60 friendship needed), take all 
 get the keys plus your buy-in back. Lose and the buy-in's gone. Alex is very good: he simulates
 the odds, bets hard, bluffs, and sometimes just knows what you're holding.
 
+**Houses.** Craft a Lease (paper + any bed + emerald block), build one of the boys a house, and
+right-click its door with the Lease. Pick who it's for and they check it over: it has to be closed
+off with a roof, have 24+ blocks of floor, a light, and the things they want. Luke wants his setup
+and absolutely no windows, Alex wants a slot machine and windows to watch his car, Derek wants
+three beds (don't ask), Cooper wants a farm outside, Landon wants a couch and two beds. You get a
+checklist of what's missing. Once they move in you get +15 friendship, then a bit more every few
+minutes while the house still has everything.
+
 **Skins.** Drawn skins ship in a small resource pack that players are offered on join. It's served
 from the Minecraft port itself, so there's nothing to forward. Put a Minecraft username in a
 friend's `skin:` in `config.yml` to use that account's skin instead.
@@ -65,6 +73,7 @@ are all still there when it comes back.
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
 | `/friends setcar <id>` | op | park a friend's car where you stand (or `<id> <world> <x> <y> <z> [yaw]`) |
+| `/friends checkhouse <id> [world x y z]` | op | print a friend's house checklist for a door |
 | `/faith` | everyone | your faith, piety, rules, changing faith |
 | `/faith calendar` | everyone | what's on today |
 | `/faith build <faith>` | op | build a place of worship (entrance where you stand) with its clergy |

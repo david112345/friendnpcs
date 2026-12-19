@@ -34,6 +34,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private dev.friendnpcs.faith.FaithCommand faithCmd;
     private boolean running;
     private Cars cars;
+    private Houses houses;
 
     public static FriendNPCsPlugin get() {
         return instance;
@@ -53,6 +54,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     public dev.friendnpcs.faith.FaithManager faiths() {
         return faiths;
+    }
+
+    public Houses houses() {
+        return houses;
     }
 
     public Cars cars() {
@@ -145,6 +150,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         registerRecipes();
 
         getServer().getPluginManager().registerEvents(Poker.listener(), this);
+        houses = new Houses(this);
+        getServer().getPluginManager().registerEvents(houses, this);
         cars = new Cars(this);
         getServer().getPluginManager().registerEvents(cars, this);
 
@@ -155,6 +162,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, friends::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, cars::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
+        Bukkit.getScheduler().runTaskTimer(this, houses::tick, 600L, 20L * 60 * getConfig().getLong("houses.check-minutes", 5));
     }
 
     private void stopFeatures() {
@@ -171,6 +179,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(vote, this);
         Bukkit.removeRecipe(new NamespacedKey(this, "gamer_fuel"));
         Bukkit.removeRecipe(new NamespacedKey(this, "group_chat"));
+        Bukkit.removeRecipe(new NamespacedKey(this, "lease"));
         faithCmd = null;
         removeOurEntities();
     }
@@ -204,6 +213,13 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         }
         chat.addIngredient(Material.GOLD_BLOCK);
         addRecipe(chat);
+
+        // Lease: paper + any bed + an emerald block
+        ShapelessRecipe lease = new ShapelessRecipe(new NamespacedKey(this, "lease"), Items.create(Items.Kind.LEASE));
+        lease.addIngredient(Material.PAPER);
+        lease.addIngredient(new RecipeChoice.MaterialChoice(org.bukkit.Tag.BEDS));
+        lease.addIngredient(Material.EMERALD_BLOCK);
+        addRecipe(lease);
     }
 
     private void addRecipe(ShapelessRecipe r) {

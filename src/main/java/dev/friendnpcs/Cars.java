@@ -71,6 +71,11 @@ public final class Cars implements Listener {
         for (Car c : cars.values()) c.despawn();
     }
 
+    public void despawnOne(String friend) {
+        Car c = cars.get(friend);
+        if (c != null) c.despawn();
+    }
+
     public void setParking(String friend, org.bukkit.Location l) {
         Car c = cars.get(friend);
         if (c == null) return;

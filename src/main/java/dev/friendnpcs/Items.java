@@ -31,7 +31,9 @@ public final class Items {
         GAMING_CHAIR, ALEX_IOU, DEREK_PHONE, COOPER_TOTEM, COUCH_CUSHION,
         SPECIAL_BROWNIE, HOODIE_PINK, HOODIE_BLUE,
         // Car keys (hard to get): drive the friend's car, right-click to call it.
-        MUSTANG_FOB, CIVIC_FOB, CRV_KEY, TRUCK_KEY, SOUL_KEY
+        MUSTANG_FOB, CIVIC_FOB, CRV_KEY, TRUCK_KEY, SOUL_KEY,
+        // Crafted: hand a friend a house you built.
+        LEASE
     }
 
     private static NamespacedKey ITEM_KEY;
@@ -128,6 +130,13 @@ public final class Items {
                     "Technically his dad's. Don't tell his dad.", "Cooper's Truck");
             case SOUL_KEY -> carKey(Kind.SOUL_KEY, "Landon's Car Keys", NamedTextColor.LIGHT_PURPLE,
                     "Smells like a dispensary. Air freshener did not help.", "Landon's Soul");
+            case LEASE -> revival(Kind.LEASE, "Lease", NamedTextColor.GOLD, "minecraft:writable_book", List.of(
+                    "Build one of the boys a house and they'll move in.",
+                    "Every friend wants different things in it.",
+                    "",
+                    "1. Build a closed house with a roof and a door",
+                    "2. Right-click its door with this",
+                    "3. Pick who it's for and see their checklist"));
             case COOPER_TOTEM -> revival(Kind.COOPER_TOTEM, "Totem of Cooper", NamedTextColor.GOLD,
                     "minecraft:totem_of_undying", List.of(
                             "Cooper died doing what he loved:",
