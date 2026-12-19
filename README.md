@@ -43,11 +43,19 @@ Each faith has a daily practice, rules and blessings that roughly balance out, f
 28-day cycle, and its own path to convert. Leaving religion means an ordeal in the Nether.
 Pray by crouching with an empty hand and holding still.
 
+**Vote it off.** Tired of it? `/friends vote off`. When 3 players vote, everything switches off:
+friends, faith, the Mustang and skins. It stays off across restarts until 3 players
+`/friends vote on` (or an op runs `/friends enable`). Nothing is lost: friendship, faiths and homes
+are all still there when it comes back.
+
 ## Commands
 
 | Command | Who | What |
 |---|---|---|
 | `/friends` | everyone | status and hints |
+| `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
+| `/friends vote status` | everyone | is it on, and how's the vote going |
+| `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
 | `/friends setmustang` | op | park Derek's Mustang where you stand (or `<world> <x> <y> <z> [yaw]`) |
 | `/faith` | everyone | your faith, piety, rules, changing faith |
 | `/faith calendar` | everyone | what's on today |

@@ -369,3 +369,10 @@ mustang:
   friendship-to-drive: 40
   return-after-minutes: 3     # it goes back to its spot when nobody's used it this long
   key-cooldown-seconds: 30    # how often Derek's Spare Key can call the car
+
+# Anyone can vote to switch the whole plugin off (friends, faith, the Mustang, skins) with
+# /friends vote off, and back on with /friends vote on. Ops can skip the vote:
+# /friends enable | /friends disable. Being off is remembered across restarts.
+vote:
+  votes-needed: 3
+  expire-minutes: 5           # a vote that doesn't reach votes-needed in time is dropped

@@ -3,6 +3,11 @@ package dev.friendnpcs;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.event.HandlerList;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
@@ -25,6 +30,9 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private dev.friendnpcs.intro.Intros intros;
     private dev.friendnpcs.faith.FaithManager faiths;
     private SkinPack skinPack;
+    private ModVote vote;
+    private dev.friendnpcs.faith.FaithCommand faithCmd;
+    private boolean running;
     private Mustang mustang;
 
     public static FriendNPCsPlugin get() {
@@ -60,9 +68,73 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         instance = this;
         saveDefaultConfig();
         Items.init(this);
+        data = new DataStore(this);
+
+        // These stay on even while the plugin is voted off, so it can be voted back on.
+        vote = new ModVote(this);
+        getServer().getPluginManager().registerEvents(vote, this);
+        FriendsCommand cmd = new FriendsCommand(this);
+        var pc = getCommand("friends");
+        if (pc != null) {
+            pc.setExecutor(cmd);
+            pc.setTabCompleter(cmd);
+        }
+        var fc = getCommand("faith");
+        if (fc != null) {
+            fc.setExecutor((sender, command, label, args) -> {
+                if (faithCmd == null) {
+                    sender.sendMessage(Component.text("FriendNPCs is switched off. /friends vote on", NamedTextColor.RED));
+                    return true;
+                }
+                return faithCmd.onCommand(sender, command, label, args);
+            });
+            fc.setTabCompleter((sender, command, alias, args) ->
+                    faithCmd == null ? List.of() : faithCmd.onTabComplete(sender, command, alias, args));
+        }
+
+        if (isOff()) {
+            removeOurEntities();
+            getLogger().info("FriendNPCs is switched off (voted off). /friends vote on, or /friends enable as op.");
+            return;
+        }
+        startFeatures();
+        getLogger().info("The boys are out there somewhere. /friends shows hints.");
+    }
+
+    @Override
+    public void onDisable() {
+        if (running) stopFeatures();
+        if (data != null) data.save();
+    }
+
+    // ---------------------------------------------------------------- on / off
+
+    public ModVote vote() {
+        return vote;
+    }
+
+    /** True when players have voted the whole plugin off. */
+    public boolean isOff() {
+        return data != null && data.getInt("mods-off", 0) == 1;
+    }
+
+    /** True while the friends, faith, Mustang etc. are running. */
+    public boolean running() {
+        return running;
+    }
+
+    /** Switches everything off (or back on) and remembers it across restarts. */
+    public void setOff(boolean off) {
+        data.set("mods-off", off ? 1 : 0);
+        data.save();
+        if (off && running) stopFeatures();
+        else if (!off && !running) startFeatures();
+    }
+
+    private void startFeatures() {
+        running = true;
         skinPack = new SkinPack(this);
         skinPack.start();
-        data = new DataStore(this);
         dialogue = new Dialogue(this);
         friends = new FriendManager(this);
         friends.cleanupStrays();
@@ -70,12 +142,6 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new Listeners(this), this);
         intros = new dev.friendnpcs.intro.Intros(this);
         getServer().getPluginManager().registerEvents(intros, this);
-        FriendsCommand cmd = new FriendsCommand(this);
-        var pc = getCommand("friends");
-        if (pc != null) {
-            pc.setExecutor(cmd);
-            pc.setTabCompleter(cmd);
-        }
         registerRecipes();
 
         mustang = new Mustang(this);
@@ -83,27 +149,37 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
         faiths = new dev.friendnpcs.faith.FaithManager(this);
         faiths.start();
-        var fc = getCommand("faith");
-        if (fc != null) {
-            var faithCmd = new dev.friendnpcs.faith.FaithCommand(faiths);
-            fc.setExecutor(faithCmd);
-            fc.setTabCompleter(faithCmd);
-        }
+        faithCmd = new dev.friendnpcs.faith.FaithCommand(faiths);
 
         Bukkit.getScheduler().runTaskTimer(this, friends::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, mustang::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
-        getLogger().info("The boys are out there somewhere. /friends shows hints.");
     }
 
-    @Override
-    public void onDisable() {
+    private void stopFeatures() {
+        running = false;
         dev.friendnpcs.intro.Scene.stopAll();
         if (faiths != null) faiths.stop();
         if (skinPack != null) skinPack.stop();
         if (mustang != null) mustang.despawn();
         if (friends != null) friends.despawnAll();
-        if (data != null) data.save();
+        data.save();
+        Bukkit.getScheduler().cancelTasks(this);
+        HandlerList.unregisterAll(this);
+        getServer().getPluginManager().registerEvents(vote, this);
+        Bukkit.removeRecipe(new NamespacedKey(this, "gamer_fuel"));
+        Bukkit.removeRecipe(new NamespacedKey(this, "group_chat"));
+        faithCmd = null;
+        removeOurEntities();
+    }
+
+    /** Removes every entity the plugin made (friends, intro actors, clergy, the Mustang) from loaded chunks. */
+    private void removeOurEntities() {
+        for (World w : Bukkit.getWorlds()) {
+            for (Entity e : w.getEntities()) {
+                if (e.getScoreboardTags().contains(NpcBody.ENTITY_TAG)) e.remove();
+            }
+        }
     }
 
     private void registerRecipes() {

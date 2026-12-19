@@ -36,7 +36,7 @@ final class Menus {
             DialogAction action = b.onClick() == null ? null : DialogAction.customClick(
                     (view, audience) -> Bukkit.getScheduler().runTask(FriendNPCsPlugin.get(), () -> {
                         Player pl = Bukkit.getPlayer(pid);
-                        if (pl != null) b.onClick().accept(pl);
+                        if (pl != null && FriendNPCsPlugin.get().running()) b.onClick().accept(pl);
                     }),
                     ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(30)).build());
             actions.add(ActionButton.create(b.label(), null, 280, action));

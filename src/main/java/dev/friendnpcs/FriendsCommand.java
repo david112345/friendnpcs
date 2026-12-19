@@ -24,11 +24,13 @@ import java.util.stream.Collectors;
  * /friends spawn|despawn <id>   (admin)
  * /friends give <player> <item> [amount]   (admin)
  * /friends reload               (admin)
+ * /friends vote off|on|status   everyone: vote to switch the whole plugin off or back on
+ * /friends enable|disable       (admin) switch it without a vote
  * /friends setmustang [world x y z yaw]   (admin) park Derek's Mustang here
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setmustang");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setmustang", "vote", "enable", "disable");
 
     private final FriendNPCsPlugin plugin;
 
@@ -42,11 +44,19 @@ final class FriendsCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        if (sub.equals("vote")) {
+            vote(sender, args);
+            return true;
+        }
+        if (!plugin.running() && !List.of("enable", "disable", "help").contains(sub)) {
+            plugin.vote().status(sender);
+            return true;
+        }
         if (args.length == 0) {
             status(sender);
             return true;
         }
-        String sub = args[0].toLowerCase(Locale.ROOT);
         if (!sub.equals("help") && !sender.hasPermission("friendnpcs.admin")) {
             msg(sender, "You don't have permission.", NamedTextColor.RED);
             return true;
@@ -54,6 +64,17 @@ final class FriendsCommand implements TabExecutor {
         switch (sub) {
             case "sethome" -> setHome(sender, args);
             case "setmustang" -> setMustang(sender, args);
+            case "enable", "disable" -> {
+                boolean off = sub.equals("disable");
+                plugin.vote().reset();
+                if (plugin.isOff() == off) {
+                    msg(sender, "FriendNPCs is already " + (off ? "off" : "on") + ".", NamedTextColor.GRAY);
+                    return true;
+                }
+                plugin.setOff(off);
+                Bukkit.broadcast(Component.text("FriendNPCs was switched " + (off ? "OFF" : "ON") + " by an admin.",
+                        off ? NamedTextColor.RED : NamedTextColor.GREEN));
+            }
             case "spawn" -> {
                 Friend f = friendArg(sender, args);
                 if (f == null) return true;
@@ -141,6 +162,8 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends reset <id> - forget a friend so their intro happens again", NamedTextColor.GRAY);
         msg(s, "/friends setmustang [world x y z yaw] - park Derek's Mustang here", NamedTextColor.GRAY);
         msg(s, "/friends reload", NamedTextColor.GRAY);
+        msg(s, "/friends vote off|on|status - everyone can vote the whole plugin off or back on", NamedTextColor.GRAY);
+        msg(s, "/friends enable|disable - switch it without a vote", NamedTextColor.GRAY);
     }
 
     private Friend friendArg(CommandSender sender, String[] args) {
@@ -177,6 +200,20 @@ final class FriendsCommand implements TabExecutor {
         plugin.data().save();
         f.despawn();
         msg(sender, f.name() + "'s home set. They'll show up in a second.", NamedTextColor.GREEN);
+    }
+
+    private void vote(CommandSender sender, String[] args) {
+        String what = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "status";
+        if (what.equals("status") || !(sender instanceof Player p)) {
+            if (!what.equals("status")) msg(sender, "Only players can vote. Use /friends enable|disable.", NamedTextColor.RED);
+            plugin.vote().status(sender);
+            return;
+        }
+        switch (what) {
+            case "off" -> plugin.vote().vote(p, true);
+            case "on" -> plugin.vote().vote(p, false);
+            default -> msg(sender, "/friends vote off|on|status", NamedTextColor.RED);
+        }
     }
 
     private void setMustang(CommandSender sender, String[] args) {
@@ -231,8 +268,10 @@ final class FriendsCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
-        if (!sender.hasPermission("friendnpcs.admin")) return out;
-        if (args.length == 1) out.addAll(SUBS);
+        if (args.length == 2 && args[0].equalsIgnoreCase("vote")) out.addAll(List.of("off", "on", "status"));
+        else if (!sender.hasPermission("friendnpcs.admin")) {
+            if (args.length == 1) out.addAll(List.of("help", "vote"));
+        } else if (args.length == 1) out.addAll(SUBS);
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
