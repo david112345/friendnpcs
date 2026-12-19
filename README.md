@@ -30,9 +30,12 @@ happens in the world (`/friends` gives hints). Each has their own behaviour, mec
 Right-click to talk (dialogue menus with choices), build friendship for rewards, collect each
 friend's token to craft The Group Chat.
 
-**Derek's Mustang.** A red convertible you can drive, parked next to Derek's home. Right-click it
-to get in (needs 40 friendship with Derek, or a Mustang Key on you), space honks, sneak gets out.
-It runs over mobs. Derek's big reward is his Spare Key, which calls the car to you.
+**Cars.** Everyone has one, parked next to their home: Derek's white Mustang convertible, Alex's
+black Civic (it stalls), Luke's black CR-V (with underglow), Cooper's big white farm truck (the horn
+moos) and Landon's lime Kia Soul (hotboxed). Right-click a car to get in, space honks, sneak gets
+out, and it runs over mobs. You need that car's keys on you to drive it, and they're hard to get:
+90 friendship with the friend, then hand them 6 of their tokens at once. Alex's keys can only be
+won off him at poker.
 
 **Skins.** Drawn skins ship in a small resource pack that players are offered on join. It's served
 from the Minecraft port itself, so there's nothing to forward. Put a Minecraft username in a
@@ -56,7 +59,7 @@ are all still there when it comes back.
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
-| `/friends setmustang` | op | park Derek's Mustang where you stand (or `<world> <x> <y> <z> [yaw]`) |
+| `/friends setcar <id>` | op | park a friend's car where you stand (or `<id> <world> <x> <y> <z> [yaw]`) |
 | `/faith` | everyone | your faith, piety, rules, changing faith |
 | `/faith calendar` | everyone | what's on today |
 | `/faith build <faith>` | op | build a place of worship (entrance where you stand) with its clergy |

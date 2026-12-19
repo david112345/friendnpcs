@@ -33,7 +33,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private ModVote vote;
     private dev.friendnpcs.faith.FaithCommand faithCmd;
     private boolean running;
-    private Mustang mustang;
+    private Cars cars;
 
     public static FriendNPCsPlugin get() {
         return instance;
@@ -55,8 +55,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         return faiths;
     }
 
-    public Mustang mustang() {
-        return mustang;
+    public Cars cars() {
+        return cars;
     }
 
     public Dialogue dialogue() {
@@ -144,15 +144,15 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(intros, this);
         registerRecipes();
 
-        mustang = new Mustang(this);
-        getServer().getPluginManager().registerEvents(mustang, this);
+        cars = new Cars(this);
+        getServer().getPluginManager().registerEvents(cars, this);
 
         faiths = new dev.friendnpcs.faith.FaithManager(this);
         faiths.start();
         faithCmd = new dev.friendnpcs.faith.FaithCommand(faiths);
 
         Bukkit.getScheduler().runTaskTimer(this, friends::tick, 1L, 1L);
-        Bukkit.getScheduler().runTaskTimer(this, mustang::tick, 20L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, cars::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
     }
 
@@ -161,7 +161,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         dev.friendnpcs.intro.Scene.stopAll();
         if (faiths != null) faiths.stop();
         if (skinPack != null) skinPack.stop();
-        if (mustang != null) mustang.despawn();
+        if (cars != null) cars.despawn();
         if (friends != null) friends.despawnAll();
         data.save();
         Bukkit.getScheduler().cancelTasks(this);

@@ -359,16 +359,23 @@ faith:
   punishment-multiplier: 2.0
   smite: true
 
-# Derek's Mustang: a drivable car parked next to Derek's home.
-# Anyone with friendship >= friendship-to-drive with Derek, or carrying a Mustang Key or
-# Derek's Spare Key, can get in (right-click the car). Space honks, sneak gets out.
-# Set the parking spot with /friends setmustang (where you stand).
-mustang:
+# Everyone's car. Each one parks next to its friend's home, and only someone carrying that car's
+# keys can drive it (right-click the car). Space honks, sneak gets out.
+# Getting the keys is hard on purpose: friendship-needed with the friend, then hand them
+# tokens-needed of their tokens in one go. Alex's keys can only be won at his poker table.
+# /friends setcar <id> moves a car's parking spot to where you stand.
+cars:
   enabled: true
-  speed: 0.42                 # a normal horse tops out around 0.34
-  friendship-to-drive: 40
-  return-after-minutes: 3     # it goes back to its spot when nobody's used it this long
-  key-cooldown-seconds: 30    # how often Derek's Spare Key can call the car
+  friendship-needed: 90
+  tokens-needed: 6
+  return-after-minutes: 3     # a car goes back to its spot when nobody's used it this long
+  key-cooldown-seconds: 30    # how often keys can call the car to you
+  # Per car: speed (a fast horse is ~0.34) and body colour (any block, e.g. RED_CONCRETE).
+  derek:  { speed: 0.42, color: WHITE_CONCRETE }   # Mustang convertible
+  alex:   { speed: 0.37, color: BLACK_CONCRETE }   # Civic. It stalls.
+  luke:   { speed: 0.36, color: BLACK_CONCRETE }   # CR-V, with underglow
+  cooper: { speed: 0.34, color: WHITE_CONCRETE }   # big farm truck
+  landon: { speed: 0.35, color: LIME_CONCRETE }    # Kia Soul
 
 # Anyone can vote to switch the whole plugin off (friends, faith, the Mustang, skins) with
 # /friends vote off, and back on with /friends vote on. Ops can skip the vote:

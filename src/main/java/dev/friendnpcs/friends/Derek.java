@@ -24,7 +24,7 @@ import java.util.Map;
  *  - Give a girlfriend what she wants: friendship with Derek, and usually a Mustang Key.
  *  - Every so often one dumps him and a new one shows up.
  *  - Sneak/right-click Derek: what everyone wants.
- *  - Big reward: Derek's Spare Key, which calls his drivable Mustang (see Mustang.java).
+ *  - Big reward: cologne. The car keys are a tier above (see Friend.tryCarKeys and Car.java).
  */
 public final class Derek extends WalkingFriend {
 
@@ -272,10 +272,13 @@ public final class Derek extends WalkingFriend {
 
     @Override
     protected void giveBigReward(Player p) {
-        say(pick(lines("mustang-lines")));
-        if (body != null) body.location().getWorld().playSound(body.location(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1.5f, 1.4f);
-        give(p, Items.create(Items.Kind.MUSTANG_FOB), Items.create(Items.Kind.COLOGNE));
-        p.sendMessage(Component.text("Derek tossed you his spare key. Right-click it to call the Mustang.", NamedTextColor.RED));
+        say("you want the Mustang? lol. no. take this instead. maybe one day.");
+        give(p, Items.create(Items.Kind.COLOGNE, 3), new ItemStack(Material.EMERALD, 24), new ItemStack(Material.SADDLE));
+    }
+
+    @Override
+    protected String carKeyLine() {
+        return "okay. OKAY. the spare key. if she sees you in it you tell her it's yours. not mine.";
     }
 
     @Override

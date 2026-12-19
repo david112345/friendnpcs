@@ -253,6 +253,11 @@ public final class Cooper extends WalkingFriend {
     }
 
     @Override
+    protected String carKeyLine() {
+        return "okay here's the truck keys. dad doesn't know. if he asks, you found them.";
+    }
+
+    @Override
     protected void giveBigReward(Player p) {
         give(p, Items.create(Items.Kind.DADS_HOE));
         say("this was dad's. he's gonna kill me. take it before he notices.");

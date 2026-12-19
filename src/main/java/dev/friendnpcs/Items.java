@@ -30,8 +30,8 @@ public final class Items {
         // Left behind by each friend's intro scene; used to revive them.
         GAMING_CHAIR, ALEX_IOU, DEREK_PHONE, COOPER_TOTEM, COUCH_CUSHION,
         SPECIAL_BROWNIE, HOODIE_PINK, HOODIE_BLUE,
-        // Derek's big reward: calls his car.
-        MUSTANG_FOB
+        // Car keys (hard to get): drive the friend's car, right-click to call it.
+        MUSTANG_FOB, CIVIC_FOB, CRV_KEY, TRUCK_KEY, SOUL_KEY
     }
 
     private static NamespacedKey ITEM_KEY;
@@ -118,14 +118,16 @@ public final class Items {
                             "",
                             "Derek can't resist a nice ride:",
                             "Right-click a horse you've tamed while holding this"));
-            case MUSTANG_FOB -> revival(Kind.MUSTANG_FOB, "Derek's Spare Key", NamedTextColor.RED,
-                    "minecraft:tripwire_hook", List.of(
-                            "\"Don't scratch it. Don't let her drive it.\"",
-                            "Lets you drive Derek's Mustang.",
-                            "",
-                            "1. Right-click to call the Mustang to you",
-                            "2. Right-click the car to get in",
-                            "3. Space honks. Sneak to get out"));
+            case MUSTANG_FOB -> carKey(Kind.MUSTANG_FOB, "Derek's Spare Key", NamedTextColor.WHITE,
+                    "\"Don't scratch it. Don't let her drive it.\"", "Derek's Mustang");
+            case CIVIC_FOB -> carKey(Kind.CIVIC_FOB, "Alex's Car Keys", NamedTextColor.GREEN,
+                    "Won fair and square. Alex says otherwise.", "Alex's Civic");
+            case CRV_KEY -> carKey(Kind.CRV_KEY, "Luke's Car Keys", NamedTextColor.AQUA,
+                    "There's a Discord Nitro gift card on the keychain.", "Luke's CR-V");
+            case TRUCK_KEY -> carKey(Kind.TRUCK_KEY, "Cooper's Truck Keys", NamedTextColor.GOLD,
+                    "Technically his dad's. Don't tell his dad.", "Cooper's Truck");
+            case SOUL_KEY -> carKey(Kind.SOUL_KEY, "Landon's Car Keys", NamedTextColor.LIGHT_PURPLE,
+                    "Smells like a dispensary. Air freshener did not help.", "Landon's Soul");
             case COOPER_TOTEM -> revival(Kind.COOPER_TOTEM, "Totem of Cooper", NamedTextColor.GOLD,
                     "minecraft:totem_of_undying", List.of(
                             "Cooper died doing what he loved:",
@@ -296,6 +298,16 @@ public final class Items {
         tag(meta, kind);
         stack.setItemMeta(meta);
         return stack;
+    }
+
+    private static ItemStack carKey(Kind kind, String name, TextColor color, String flavor, String car) {
+        return revival(kind, name, color, "minecraft:tripwire_hook", List.of(
+                flavor,
+                "Lets you drive " + car + ".",
+                "",
+                "1. Right-click to call the car to you",
+                "2. Right-click the car to get in",
+                "3. Space honks. Sneak to get out"));
     }
 
     /** Paper-based custom items must never be used as plain paper in vanilla recipes. */

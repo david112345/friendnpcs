@@ -164,6 +164,11 @@ public final class Luke extends Friend {
     }
 
     @Override
+    protected String carKeyLine() {
+        return "ugh. fine. here are the CR-V keys. don't touch my seat settings. or the RGB.";
+    }
+
+    @Override
     protected void giveBigReward(Player p) {
         give(p, Items.create(Items.Kind.GAMER_HEADSET));
         say("here. my old headset. you've earned it. don't touch the mic settings.");

@@ -26,11 +26,11 @@ import java.util.stream.Collectors;
  * /friends reload               (admin)
  * /friends vote off|on|status   everyone: vote to switch the whole plugin off or back on
  * /friends enable|disable       (admin) switch it without a vote
- * /friends setmustang [world x y z yaw]   (admin) park Derek's Mustang here
+ * /friends setcar <id> [world x y z yaw]   (admin) park a friend's car here
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setmustang", "vote", "enable", "disable");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "vote", "enable", "disable");
 
     private final FriendNPCsPlugin plugin;
 
@@ -63,7 +63,11 @@ final class FriendsCommand implements TabExecutor {
         }
         switch (sub) {
             case "sethome" -> setHome(sender, args);
-            case "setmustang" -> setMustang(sender, args);
+            case "setcar" -> {
+                Friend f = friendArg(sender, args);
+                if (f != null) setCar(sender, f.id, Arrays.copyOfRange(args, 1, args.length));
+            }
+            case "setmustang" -> setCar(sender, "derek", args);
             case "enable", "disable" -> {
                 boolean off = sub.equals("disable");
                 plugin.vote().reset();
@@ -160,7 +164,7 @@ final class FriendsCommand implements TabExecutor {
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);
         msg(s, "/friends intro <id> - play a friend's intro around you (cooper's spawns a real Wither!)", NamedTextColor.GRAY);
         msg(s, "/friends reset <id> - forget a friend so their intro happens again", NamedTextColor.GRAY);
-        msg(s, "/friends setmustang [world x y z yaw] - park Derek's Mustang here", NamedTextColor.GRAY);
+        msg(s, "/friends setcar <id> [world x y z yaw] - park a friend's car here", NamedTextColor.GRAY);
         msg(s, "/friends reload", NamedTextColor.GRAY);
         msg(s, "/friends vote off|on|status - everyone can vote the whole plugin off or back on", NamedTextColor.GRAY);
         msg(s, "/friends enable|disable - switch it without a vote", NamedTextColor.GRAY);
@@ -216,7 +220,8 @@ final class FriendsCommand implements TabExecutor {
         }
     }
 
-    private void setMustang(CommandSender sender, String[] args) {
+    /** args[0] is ignored (the subcommand or friend id); world x y z yaw follow. */
+    private void setCar(CommandSender sender, String friend, String[] args) {
         Location loc;
         if (args.length >= 5) {
             World w = Bukkit.getWorld(args[1]);
@@ -234,13 +239,12 @@ final class FriendsCommand implements TabExecutor {
         } else if (sender instanceof Player p) {
             loc = p.getLocation();
         } else {
-            msg(sender, "From console/RCON: /friends setmustang <world> <x> <y> <z> [yaw]", NamedTextColor.RED);
+            msg(sender, "From console/RCON: /friends setcar <id> <world> <x> <y> <z> [yaw]", NamedTextColor.RED);
             return;
         }
         loc.setPitch(0f);
-        plugin.mustang().setParking(loc);
-        plugin.mustang().respawnAtParking();
-        msg(sender, "Derek's Mustang is parked there now. It'll show up in a few seconds.", NamedTextColor.GREEN);
+        plugin.cars().setParking(friend, loc);
+        msg(sender, plugin.cars().carName(friend) + " is parked there now.", NamedTextColor.GREEN);
     }
 
     private void give(CommandSender sender, String[] args) {
@@ -272,7 +276,7 @@ final class FriendsCommand implements TabExecutor {
         else if (!sender.hasPermission("friendnpcs.admin")) {
             if (args.length == 1) out.addAll(List.of("help", "vote"));
         } else if (args.length == 1) out.addAll(SUBS);
-        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset").contains(args[0].toLowerCase(Locale.ROOT))) {
+        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());

@@ -253,6 +253,11 @@ public final class Landon extends Friend {
     }
 
     @Override
+    protected String carKeyLine() {
+        return "okay you're officially in the group chat now. here. the keys. don't be weird about the smell.";
+    }
+
+    @Override
     protected void giveBigReward(Player p) {
         give(p, Items.create(Items.Kind.HOODIE_PINK), Items.create(Items.Kind.HOODIE_BLUE));
         say("matching hoodies. one for you, one for your person. don't be weird about it.");

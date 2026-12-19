@@ -305,6 +305,7 @@ public abstract class Friend {
         int needFriend = plugin.getConfig().getInt("big-reward.friendship-needed", 60);
         int have = countItems(p.getInventory(), token());
         int f = data().friendship(p.getUniqueId(), id);
+        if (tryCarKeys(p, have, f)) return true;
         if (have < need || f < needFriend) {
             sayTo(p, "bring me " + need + " of those (you have " + have + ") and get our friendship to "
                     + needFriend + " (it's " + f + ") and I'll hook you up");
@@ -316,6 +317,39 @@ public abstract class Friend {
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         hearts();
         return true;
+    }
+
+    /**
+     * The top tier: the friend's car keys. Way more than the big reward: cars.friendship-needed
+     * friendship and cars.tokens-needed tokens handed over at once. Alex's keys are poker only.
+     */
+    private boolean tryCarKeys(Player p, int haveTokens, int friendship) {
+        var cars = plugin.cars();
+        if (cars == null || !cars.has(id) || id.equals("alex")) return false;
+        Items.Kind key = cars.keyOf(id);
+        if (countItems(p.getInventory(), key) > 0) return false;
+        int needF = plugin.getConfig().getInt("cars.friendship-needed", 90);
+        int needT = plugin.getConfig().getInt("cars.tokens-needed", 6);
+        if (friendship < needF || haveTokens < needT) {
+            if (friendship >= needF - 20 && rng().nextInt(3) == 0) {
+                sayTo(p, "you know what, if you ever bring me " + needT + " of these I might let you borrow the "
+                        + cars.carName(id).replaceFirst("^[^']*'s ", "") + ". MIGHT.");
+            }
+            return false;
+        }
+        removeItems(p.getInventory(), token(), needT);
+        give(p, Items.create(key));
+        say(carKeyLine());
+        p.sendMessage(Component.text(name() + " handed you the keys to " + cars.carName(id)
+                + ". Right-click them to call it.", color));
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
+        hearts();
+        return true;
+    }
+
+    /** What the friend says when they hand over their car keys. */
+    protected String carKeyLine() {
+        return "fine. the keys. if there's one scratch on it I'm taking them back.";
     }
 
     // ---------------------------------------------------------------- punching / knockouts
