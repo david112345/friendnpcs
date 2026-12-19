@@ -42,6 +42,12 @@ keys: buy in with 3 Civic Keys and 32 emeralds (60 friendship needed), take all 
 get the keys plus your buy-in back. Lose and the buy-in's gone. Alex is very good: he simulates
 the odds, bets hard, bluffs, and sometimes just knows what you're holding.
 
+**They fight back.** Hit a friend and you get two warnings. Keep going and they hit back, each in
+their own way: Luke throws his controller and then aimbots you with arrows, Alex blows vape clouds
+and throws pods, Derek sprays cologne and calls his girlfriends on you, Cooper throws his pitchfork
+and yells for his dad, Landon hotboxes you and sends ??? after you. Push it, or come back after
+knocking one out, and they smite you dead. Grudges cool off over time. Nothing breaks blocks.
+
 **Houses.** Craft a Lease (paper + any bed + emerald block), build one of the boys a house, and
 right-click its door with the Lease. Pick who it's for and they check it over: it has to be closed
 off with a roof, have 24+ blocks of floor, a light, and the things they want. Luke wants his setup

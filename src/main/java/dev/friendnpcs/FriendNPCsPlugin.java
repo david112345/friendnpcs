@@ -35,6 +35,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private boolean running;
     private Cars cars;
     private Houses houses;
+    private Retaliation retaliation;
 
     public static FriendNPCsPlugin get() {
         return instance;
@@ -54,6 +55,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     public dev.friendnpcs.faith.FaithManager faiths() {
         return faiths;
+    }
+
+    public Retaliation retaliation() {
+        return retaliation;
     }
 
     public Houses houses() {
@@ -150,6 +155,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         registerRecipes();
 
         getServer().getPluginManager().registerEvents(Poker.listener(), this);
+        retaliation = new Retaliation(this);
+        getServer().getPluginManager().registerEvents(retaliation, this);
         houses = new Houses(this);
         getServer().getPluginManager().registerEvents(houses, this);
         cars = new Cars(this);

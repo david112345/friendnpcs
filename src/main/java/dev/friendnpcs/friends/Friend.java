@@ -361,6 +361,8 @@ public abstract class Friend {
         if (now - lastHitMs > resetMs) hits = 0;
         lastHitMs = now;
         hits++;
+        if (plugin.retaliation() != null) plugin.retaliation().onHit(this, p);
+        if (body == null) return;
         body.hurtAnimation();
         Location l = body.location();
         l.getWorld().playSound(l, Sound.ENTITY_PLAYER_HURT, 1f, 1f);
@@ -392,6 +394,7 @@ public abstract class Friend {
         data().addFriendship(p.getUniqueId(), id, -penalty);
         showFriendship(p);
         onKnockedOut(p);
+        if (plugin.retaliation() != null) plugin.retaliation().onKnockout(this, p);
         despawn();
         hits = 0;
         respawnAtMs = System.currentTimeMillis() + plugin.getConfig().getInt("knockout.respawn-seconds", 300) * 1000L;

@@ -403,3 +403,14 @@ houses:
   move-in-friendship: 15
   friendship-per-check: 1
   check-minutes: 5
+
+# The boys fight back. Each hit on a friend adds a point of grudge. The first `warnings` hits only
+# get a warning; after that they hit back in their own way, harder as it builds. At `smite-at`
+# they smite you (lightning, then dead). Knocking a friend out adds knockout-rage, so going back
+# for seconds is a bad idea. Grudges cool off by one point every cool-off-minutes-per-point.
+retaliation:
+  enabled: true
+  warnings: 2
+  smite-at: 10
+  knockout-rage: 4
+  cool-off-minutes-per-point: 2
