@@ -144,6 +144,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(intros, this);
         registerRecipes();
 
+        getServer().getPluginManager().registerEvents(Poker.listener(), this);
         cars = new Cars(this);
         getServer().getPluginManager().registerEvents(cars, this);
 
@@ -159,6 +160,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private void stopFeatures() {
         running = false;
         dev.friendnpcs.intro.Scene.stopAll();
+        Poker.stopAll();
         if (faiths != null) faiths.stop();
         if (skinPack != null) skinPack.stop();
         if (cars != null) cars.despawn();

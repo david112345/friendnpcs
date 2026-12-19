@@ -27,7 +27,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Casino implements InventoryHolder {
 
     private static final int[] REELS = {12, 13, 14};
-    private static final int BET_1 = 18, BET_5 = 19, BET_16 = 20, SPIN = 22, POD = 26, INFO = 4;
+    private static final int BET_1 = 18, BET_5 = 19, BET_16 = 20, SPIN = 22, POKER = 24, POD = 26, INFO = 4;
 
     enum Symbol {
         CHERRIES(Material.SWEET_BERRIES, null, "Cherries", 40, 3),
@@ -110,6 +110,15 @@ public final class Casino implements InventoryHolder {
         inv.setItem(BET_16, betButton(16));
         inv.setItem(SPIN, button(Material.LEVER, "SPIN (" + bet + " emerald" + (bet == 1 ? "" : "s") + ")",
                 List.of("Alex: \"it's due. trust.\"")));
+        var cfg = FriendNPCsPlugin.get().getConfig();
+        inv.setItem(POKER, button(Material.ENDER_EYE, "High Stakes Poker", List.of(
+                "Heads-up Texas Hold'em vs Alex.",
+                "Win: his Car Keys + your buy-in back.",
+                "Lose: the buy-in is gone.",
+                "Buy-in: " + cfg.getInt("poker.buy-in-civic-keys", 3) + " Civic Keys + "
+                        + cfg.getInt("poker.buy-in-emeralds", 32) + " emeralds",
+                "Needs " + cfg.getInt("poker.friendship-needed", 60) + " friendship",
+                "Alex: \"I don't lose.\"")));
         inv.setItem(POD, button(Material.BLAZE_ROD, "Buy Mango Pod",
                 List.of(alex.podCost() + " emeralds", "Alex: \"don't tell your mom\"")));
     }
@@ -141,6 +150,10 @@ public final class Casino implements InventoryHolder {
             case BET_16 -> setBet(p, 16);
             case SPIN -> spin(p);
             case POD -> buyPod(p);
+            case POKER -> {
+                p.closeInventory();
+                Poker.sitDown(FriendNPCsPlugin.get(), p, alex);
+            }
             default -> { }
         }
     }

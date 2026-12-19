@@ -383,3 +383,13 @@ cars:
 vote:
   votes-needed: 3
   expire-minutes: 5           # a vote that doesn't reach votes-needed in time is dropped
+
+# Alex's High Stakes Poker (button in his casino): heads-up Texas Hold'em, the only way to win his
+# car keys. The buy-in is lost if you lose and returned (plus the keys) if you take all his chips.
+poker:
+  friendship-needed: 60
+  buy-in-civic-keys: 3
+  buy-in-emeralds: 32
+  starting-chips: 1000
+  hands-per-level: 5          # blinds go up every this many hands
+  alex-read-chance: 0.35      # how often Alex just knows your cards. He's good.

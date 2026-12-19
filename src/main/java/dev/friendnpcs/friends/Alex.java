@@ -60,6 +60,10 @@ public final class Alex extends WalkingFriend {
     @Override
     protected void onInteract(Player p, ItemStack hand, boolean sneaking) {
         pause(8000);
+        if (dev.friendnpcs.Poker.seated(p)) {
+            dev.friendnpcs.Poker.reopen(p);
+            return;
+        }
 
         if (Items.is(hand, Items.Kind.MANGO_POD)) {
             hand.setAmount(hand.getAmount() - 1);

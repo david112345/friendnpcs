@@ -37,6 +37,11 @@ out, and it runs over mobs. You need that car's keys on you to drive it, and the
 90 friendship with the friend, then hand them 6 of their tokens at once. Alex's keys can only be
 won off him at poker.
 
+**High Stakes Poker.** A button in Alex's casino. Heads-up Texas Hold'em against Alex for his car
+keys: buy in with 3 Civic Keys and 32 emeralds (60 friendship needed), take all his chips and you
+get the keys plus your buy-in back. Lose and the buy-in's gone. Alex is very good: he simulates
+the odds, bets hard, bluffs, and sometimes just knows what you're holding.
+
 **Skins.** Drawn skins ship in a small resource pack that players are offered on join. It's served
 from the Minecraft port itself, so there's nothing to forward. Put a Minecraft username in a
 friend's `skin:` in `config.yml` to use that account's skin instead.
