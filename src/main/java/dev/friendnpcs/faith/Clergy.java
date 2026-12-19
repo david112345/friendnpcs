@@ -188,7 +188,9 @@ public final class Clergy implements Listener {
             body.add(Component.text("Today: " + faiths.doneToday(p, "prayed").size() + "/" + FaithManager.dailyKeys(f)
                     + (FaithManager.occasion(f).isEmpty() ? "" : "   " + FaithManager.occasion(f)), NamedTextColor.GRAY));
             long last = plugin.data().getLong(FaithManager.path(p.getUniqueId()) + "blessed", -1);
-            if (piety >= 40 && last != FaithManager.day()) {
+            if (faiths.flag(p, "shunned")) {
+                body.add(Component.text("The " + f.clergy + " won't bless you today. Come back tomorrow.", NamedTextColor.RED));
+            } else if (piety >= 40 && last != FaithManager.day()) {
                 buttons.add(Menus.Button.of("Ask for a blessing", pl -> {
                     plugin.data().set(FaithManager.path(pl.getUniqueId()) + "blessed", FaithManager.day());
                     pl.addPotionEffect(new PotionEffect(PotionEffectType.LUCK, 20 * 600, 0));

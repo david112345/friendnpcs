@@ -58,8 +58,10 @@ final class FaithMenus {
         for (String r : f.rules) out.add(Component.text("• " + r, NamedTextColor.GRAY));
         out.add(Component.text("Blessings", NamedTextColor.GREEN));
         for (String b : f.blessings) out.add(Component.text("• " + b, NamedTextColor.GRAY));
-        out.add(Component.text("Piety starts at " + FaithManager.START_PIETY + ". Blessings start at 50. "
-                + "A day with no practice costs 6. Below 10 you're Lapsed and unlucky.", NamedTextColor.DARK_GRAY));
+        out.add(Component.text("Piety starts at " + FaithManager.START_PIETY + ". Blessings start at 50. Breaking a rule costs piety "
+                + "and hurts: slowness, sickness, and lightning for grave sins or a 3rd sin in a day. 5 sins in a day "
+                + "and you're shunned until tomorrow. A day with no practice costs 12. Below 10 you're weak and unlucky; "
+                + "at 0, worse.", NamedTextColor.DARK_GRAY));
         return out;
     }
 

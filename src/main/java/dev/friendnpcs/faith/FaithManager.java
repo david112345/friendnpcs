@@ -179,12 +179,25 @@ public final class FaithManager implements Listener {
         return "Lapsed";
     }
 
+    /** Piety as far as blessings are concerned: zero while shunned for repeated sins. */
+    int grace(Player p) {
+        return flag(p, "shunned") ? 0 : piety(p);
+    }
+
+    private double severity() {
+        return Math.max(0.1, plugin.getConfig().getDouble("faith.punishment-multiplier", 2.0));
+    }
+
+    private boolean smiteOn() {
+        return plugin.getConfig().getBoolean("faith.smite", true);
+    }
+
     boolean devout(Player p, Faith f) {
-        return faith(p) == f && piety(p) >= DEVOUT;
+        return faith(p) == f && grace(p) >= DEVOUT;
     }
 
     boolean exemplary(Player p, Faith f) {
-        return faith(p) == f && piety(p) >= EXEMPLARY;
+        return faith(p) == f && grace(p) >= EXEMPLARY;
     }
 
     // ---------------------------------------------------------------- today's record
@@ -398,8 +411,14 @@ public final class FaithManager implements Listener {
         long t = tod();
         UUID id = p.getUniqueId();
 
-        if (piety(p) < 10) {
+        int pv = piety(p);
+        if (pv < 10) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.UNLUCK, 20 * 4, 0, true, false, false));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 20 * 4, 0, true, false, true));
+        }
+        if (pv == 0) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 20 * 4, 0, true, false, true));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 20 * 4, 0, true, false, true));
         }
 
         switch (f) {
@@ -424,7 +443,7 @@ public final class FaithManager implements Listener {
                         tell(p, "Shabbat shalom. Rest: no mining, building, crafting or fire until sunset tomorrow.",
                                 NamedTextColor.BLUE);
                     }
-                    if (data().getString(base + "violated", null) == null && piety(p) >= 20) {
+                    if (data().getString(base + "violated", null) == null && grace(p) >= 20) {
                         p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20 * 3, 0, true, false, true));
                         p.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 20 * 3, 0, true, false, true));
                     }
@@ -449,7 +468,7 @@ public final class FaithManager implements Listener {
         if (stored >= 0 && f.religious()) {
             int practiced = data().getStringList(today(p) + "prayed").size();
             boolean around = data().getInt(today(p) + "seen", 0) >= 300; // online 5+ minutes that day
-            if (practiced == 0 && around) addPiety(p, -6, "a whole day without practice");
+            if (practiced == 0 && around) addPiety(p, -(int) Math.ceil(6 * severity()), "a whole day without practice");
             if (f == Faith.HINDUISM && data().getString(today(p) + "ateMeat", null) == null
                     && data().getInt(today(p) + "meals", 0) > 0) {
                 addPiety(p, 3, "a vegetarian day");
@@ -652,7 +671,7 @@ public final class FaithManager implements Listener {
     }
 
     private void blessingsOnPrayer(Player p, Faith f) {
-        int piety = piety(p);
+        int piety = grace(p);
         switch (f) {
             case ISLAM -> {
                 if (piety >= EXEMPLARY) p.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20 * 10, 0));
@@ -710,7 +729,7 @@ public final class FaithManager implements Listener {
     }
 
     private void festivalGift(Player p, Faith f) {
-        if (piety(p) < 20) return;
+        if (grace(p) < 20) return;
         int c = cycle();
         String fest = null;
         List<ItemStack> gift = new ArrayList<>();
@@ -806,10 +825,53 @@ public final class FaithManager implements Listener {
         if (last != null && now - last < 20_000) return;
         rateLimit.put(rl, now);
         if (faith(p) == f) {
-            addPiety(p, -amount, msg);
+            addPiety(p, -(int) Math.ceil(amount * severity()), msg);
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.6f);
+            punish(p, amount, reasonKey);
         }
         if (journeys.target(p) == f) journeys.violated(p, msg);
+    }
+
+    /**
+     * What breaking a rule does to you, on top of the piety. Small things slow you down,
+     * bigger ones make you sick, grave ones (pork, beef, killing a cow or a person) bring
+     * lightning. Every sin counts toward the day: the 3rd brings lightning whatever it was,
+     * the 5th gets you shunned (no blessings, no festival gifts) until the next day.
+     */
+    private void punish(Player p, int amount, String reasonKey) {
+        bump(p, "sins");
+        int sins = counter(p, "sins");
+        int t = (int) Math.round(20 * severity() / 2.0); // ticks per "second" at this severity
+        boolean work = reasonKey.equals("shabbat") || reasonKey.equals("sunday");
+        if (amount <= 3) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30 * t, 0));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, (work ? 60 : 30) * t, work ? 1 : 0));
+        } else if (amount < 10) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 8 * t, 0));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 60 * t, 0));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 30 * t, reasonKey.equals("fast") ? 2 : 0));
+        } else {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 10 * t, 0));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 120 * t, 1));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60 * t, 1));
+        }
+        if (amount >= 10 || sins == 3 || (sins > 3 && sins % 2 == 1)) smite(p);
+        if (sins == 3) tell(p, "Three sins today. You're testing it.", NamedTextColor.DARK_RED);
+        if (sins >= 5 && !flag(p, "shunned")) {
+            setFlag(p, "shunned");
+            tell(p, "Five sins in one day. You're shunned until tomorrow: no blessings, no gifts, "
+                    + "and the clergy won't bless you.", NamedTextColor.DARK_RED);
+            p.playSound(p.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_CURSE, 0.8f, 0.8f);
+        }
+    }
+
+    /** Lightning, 3 hearts and a moment on fire. Doesn't start fires in the world. */
+    private void smite(Player p) {
+        if (!smiteOn()) return;
+        p.getWorld().strikeLightningEffect(p.getLocation());
+        p.damage(6.0);
+        p.setFireTicks(Math.max(p.getFireTicks(), 60));
+        tell(p, "Struck down.", NamedTextColor.DARK_RED);
     }
 
     /** Faiths whose rules apply to this player right now: their own, and the one they're converting to. */
@@ -995,7 +1057,7 @@ public final class FaithManager implements Listener {
         if (victim instanceof Player p && e.getDamager() instanceof LivingEntity mob && mob instanceof Enemy) {
             threats.computeIfAbsent(mob.getUniqueId(), k -> new HashMap<>()).put(p.getUniqueId(), System.currentTimeMillis());
             // Karma: Hindu blessing reflects the hit.
-            int piety = faith(p) == Faith.HINDUISM ? piety(p) : 0;
+            int piety = faith(p) == Faith.HINDUISM ? grace(p) : 0;
             double chance = piety >= EXEMPLARY ? 0.35 : piety >= DEVOUT ? 0.20 : 0;
             if (chance > 0 && ThreadLocalRandom.current().nextDouble() < chance) {
                 double dmg = e.getDamage();
@@ -1061,7 +1123,7 @@ public final class FaithManager implements Listener {
         if (!(e.getEntity() instanceof Player p)) return;
         if (e.getFoodLevel() >= p.getFoodLevel()) return;
         if (faith(p) != Faith.ISLAM) return;
-        int piety = piety(p);
+        int piety = grace(p);
         double chance = piety >= EXEMPLARY ? 0.40 : piety >= DEVOUT ? 0.25 : 0;
         if (chance > 0 && ThreadLocalRandom.current().nextDouble() < chance) e.setCancelled(true);
     }
@@ -1094,7 +1156,7 @@ public final class FaithManager implements Listener {
         Player p = e.getEntity();
         journeys.died(p);
         if (e.getKeepLevel() || faith(p) != Faith.BUDDHISM) return;
-        int piety = piety(p);
+        int piety = grace(p);
         if (piety >= EXEMPLARY) {
             e.setKeepLevel(true);
             e.setDroppedExp(0);
@@ -1113,7 +1175,7 @@ public final class FaithManager implements Listener {
         if (faith(p) != Faith.JUDAISM) return;
         Material ore = e.getBlockState().getType();
         if (!ore.name().endsWith("_ORE") && ore != Material.ANCIENT_DEBRIS) return;
-        int piety = piety(p);
+        int piety = grace(p);
         double chance = piety >= EXEMPLARY ? 0.30 : piety >= DEVOUT ? 0.20 : 0;
         if (chance == 0 || ThreadLocalRandom.current().nextDouble() >= chance) return;
         for (Item drop : e.getItems()) {

@@ -350,3 +350,11 @@ friends:
       - "CANDLE:12:candlelit get ready with us"
       - "AMETHYST_SHARD:10:we're in our crystal era"
       - "WHITE_WOOL:16:new couch blanket for the background"
+
+# Religion punishments.
+# punishment-multiplier: how hard rule-breaking hits. Scales piety lost and how long the debuffs last.
+#                        1.0 = the old, mild behaviour; 2.0 = default; 3.0 = brutal.
+# smite: lightning (3 hearts, brief fire) for grave sins and repeat offenders. Never starts fires in the world.
+faith:
+  punishment-multiplier: 2.0
+  smite: true
