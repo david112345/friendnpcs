@@ -6,6 +6,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
+import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -14,7 +15,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityCombustEvent;
+import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
@@ -47,6 +50,31 @@ final class Listeners implements Listener {
 
     private FriendManager friends() {
         return plugin.friends();
+    }
+
+    // ---------------------------------------------------------------- no trampling
+
+    /** True for our entities (friends' brains and skins, intro actors, clergy, the Mustang) and anything riding them. */
+    private static boolean ours(Entity e) {
+        for (Entity x = e; x != null; x = x.getVehicle()) {
+            if (x.getScoreboardTags().contains(NpcBody.ENTITY_TAG)) return true;
+        }
+        return false;
+    }
+
+    private static boolean trampleable(Material m) {
+        return m == Material.FARMLAND || m == Material.TURTLE_EGG || m == Material.SNIFFER_EGG;
+    }
+
+    /** Landing on farmland (or eggs) as a mob tramples it. NPCs walk like they have manners. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onTrample(EntityInteractEvent e) {
+        if (trampleable(e.getBlock().getType()) && ours(e.getEntity())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onTrampleChange(EntityChangeBlockEvent e) {
+        if (trampleable(e.getBlock().getType()) && ours(e.getEntity())) e.setCancelled(true);
     }
 
     // ---------------------------------------------------------------- talking to friends
