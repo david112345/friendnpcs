@@ -49,6 +49,11 @@ public final class NpcBody {
         return e.getPersistentDataContainer().get(ownerKey(), PersistentDataType.STRING);
     }
 
+    /** Tags an entity as ours so it never gets saved and is cleaned up on restart. */
+    public static void markOwned(Entity e, String ownerId) {
+        mark(e, ownerId);
+    }
+
     private static void mark(Entity e, String ownerId) {
         e.setPersistent(false);
         e.addScoreboardTag(ENTITY_TAG);

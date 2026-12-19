@@ -30,6 +30,10 @@ happens in the world (`/friends` gives hints). Each has their own behaviour, mec
 Right-click to talk (dialogue menus with choices), build friendship for rewards, collect each
 friend's token to craft The Group Chat.
 
+**Derek's Mustang.** A red convertible you can drive, parked next to Derek's home. Right-click it
+to get in (needs 40 friendship with Derek, or a Mustang Key on you), space honks, sneak gets out.
+It runs over mobs. Derek's big reward is his Spare Key, which calls the car to you.
+
 **Skins.** Drawn skins ship in a small resource pack that players are offered on join. It's served
 from the Minecraft port itself, so there's nothing to forward. Put a Minecraft username in a
 friend's `skin:` in `config.yml` to use that account's skin instead.
@@ -44,6 +48,7 @@ Pray by crouching with an empty hand and holding still.
 | Command | Who | What |
 |---|---|---|
 | `/friends` | everyone | status and hints |
+| `/friends setmustang` | op | park Derek's Mustang where you stand (or `<world> <x> <y> <z> [yaw]`) |
 | `/faith` | everyone | your faith, piety, rules, changing faith |
 | `/faith calendar` | everyone | what's on today |
 | `/faith build <faith>` | op | build a place of worship (entrance where you stand) with its clergy |

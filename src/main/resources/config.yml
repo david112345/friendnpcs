@@ -358,3 +358,14 @@ friends:
 faith:
   punishment-multiplier: 2.0
   smite: true
+
+# Derek's Mustang: a drivable car parked next to Derek's home.
+# Anyone with friendship >= friendship-to-drive with Derek, or carrying a Mustang Key or
+# Derek's Spare Key, can get in (right-click the car). Space honks, sneak gets out.
+# Set the parking spot with /friends setmustang (where you stand).
+mustang:
+  enabled: true
+  speed: 0.42                 # a normal horse tops out around 0.34
+  friendship-to-drive: 40
+  return-after-minutes: 3     # it goes back to its spot when nobody's used it this long
+  key-cooldown-seconds: 30    # how often Derek's Spare Key can call the car

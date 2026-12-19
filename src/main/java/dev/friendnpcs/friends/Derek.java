@@ -9,9 +9,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.Horse;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -26,7 +24,7 @@ import java.util.Map;
  *  - Give a girlfriend what she wants: friendship with Derek, and usually a Mustang Key.
  *  - Every so often one dumps him and a new one shows up.
  *  - Sneak/right-click Derek: what everyone wants.
- *  - Big reward: "Derek's Mustang", a tamed horse with top speed and jump.
+ *  - Big reward: Derek's Spare Key, which calls his drivable Mustang (see Mustang.java).
  */
 public final class Derek extends WalkingFriend {
 
@@ -274,25 +272,10 @@ public final class Derek extends WalkingFriend {
 
     @Override
     protected void giveBigReward(Player p) {
-        Horse mustang = p.getWorld().spawn(p.getLocation(), Horse.class, h -> {
-            h.customName(Component.text("Derek's Mustang", NamedTextColor.RED));
-            h.setCustomNameVisible(true);
-            h.setTamed(true);
-            h.setOwner(p);
-            h.setAdult();
-            h.setColor(Horse.Color.CHESTNUT);
-            h.setStyle(Horse.Style.WHITE);
-            h.getInventory().setSaddle(new ItemStack(Material.SADDLE));
-            var hp = h.getAttribute(Attribute.MAX_HEALTH);
-            if (hp != null) hp.setBaseValue(30);
-            h.setHealth(30);
-            var speed = h.getAttribute(Attribute.MOVEMENT_SPEED);
-            if (speed != null) speed.setBaseValue(0.3375);
-            h.setJumpStrength(1.0);
-        });
-        mustang.getWorld().playSound(mustang.getLocation(), Sound.ENTITY_HORSE_ANGRY, 1f, 1f);
         say(pick(lines("mustang-lines")));
-        give(p, Items.create(Items.Kind.COLOGNE));
+        if (body != null) body.location().getWorld().playSound(body.location(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 1.5f, 1.4f);
+        give(p, Items.create(Items.Kind.MUSTANG_FOB), Items.create(Items.Kind.COLOGNE));
+        p.sendMessage(Component.text("Derek tossed you his spare key. Right-click it to call the Mustang.", NamedTextColor.RED));
     }
 
     @Override

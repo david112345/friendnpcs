@@ -25,6 +25,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private dev.friendnpcs.intro.Intros intros;
     private dev.friendnpcs.faith.FaithManager faiths;
     private SkinPack skinPack;
+    private Mustang mustang;
 
     public static FriendNPCsPlugin get() {
         return instance;
@@ -44,6 +45,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     public dev.friendnpcs.faith.FaithManager faiths() {
         return faiths;
+    }
+
+    public Mustang mustang() {
+        return mustang;
     }
 
     public Dialogue dialogue() {
@@ -73,6 +78,9 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         }
         registerRecipes();
 
+        mustang = new Mustang(this);
+        getServer().getPluginManager().registerEvents(mustang, this);
+
         faiths = new dev.friendnpcs.faith.FaithManager(this);
         faiths.start();
         var fc = getCommand("faith");
@@ -83,6 +91,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         }
 
         Bukkit.getScheduler().runTaskTimer(this, friends::tick, 1L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, mustang::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
         getLogger().info("The boys are out there somewhere. /friends shows hints.");
     }
@@ -92,6 +101,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         dev.friendnpcs.intro.Scene.stopAll();
         if (faiths != null) faiths.stop();
         if (skinPack != null) skinPack.stop();
+        if (mustang != null) mustang.despawn();
         if (friends != null) friends.despawnAll();
         if (data != null) data.save();
     }

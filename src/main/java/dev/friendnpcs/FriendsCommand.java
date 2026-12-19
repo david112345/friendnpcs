@@ -24,10 +24,11 @@ import java.util.stream.Collectors;
  * /friends spawn|despawn <id>   (admin)
  * /friends give <player> <item> [amount]   (admin)
  * /friends reload               (admin)
+ * /friends setmustang [world x y z yaw]   (admin) park Derek's Mustang here
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setmustang");
 
     private final FriendNPCsPlugin plugin;
 
@@ -52,6 +53,7 @@ final class FriendsCommand implements TabExecutor {
         }
         switch (sub) {
             case "sethome" -> setHome(sender, args);
+            case "setmustang" -> setMustang(sender, args);
             case "spawn" -> {
                 Friend f = friendArg(sender, args);
                 if (f == null) return true;
@@ -137,6 +139,7 @@ final class FriendsCommand implements TabExecutor {
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);
         msg(s, "/friends intro <id> - play a friend's intro around you (cooper's spawns a real Wither!)", NamedTextColor.GRAY);
         msg(s, "/friends reset <id> - forget a friend so their intro happens again", NamedTextColor.GRAY);
+        msg(s, "/friends setmustang [world x y z yaw] - park Derek's Mustang here", NamedTextColor.GRAY);
         msg(s, "/friends reload", NamedTextColor.GRAY);
     }
 
@@ -174,6 +177,33 @@ final class FriendsCommand implements TabExecutor {
         plugin.data().save();
         f.despawn();
         msg(sender, f.name() + "'s home set. They'll show up in a second.", NamedTextColor.GREEN);
+    }
+
+    private void setMustang(CommandSender sender, String[] args) {
+        Location loc;
+        if (args.length >= 5) {
+            World w = Bukkit.getWorld(args[1]);
+            if (w == null) {
+                msg(sender, "Unknown world " + args[1], NamedTextColor.RED);
+                return;
+            }
+            try {
+                loc = new Location(w, Double.parseDouble(args[2]), Double.parseDouble(args[3]), Double.parseDouble(args[4]),
+                        args.length > 5 ? Float.parseFloat(args[5]) : 0f, 0f);
+            } catch (NumberFormatException ex) {
+                msg(sender, "Coordinates must be numbers.", NamedTextColor.RED);
+                return;
+            }
+        } else if (sender instanceof Player p) {
+            loc = p.getLocation();
+        } else {
+            msg(sender, "From console/RCON: /friends setmustang <world> <x> <y> <z> [yaw]", NamedTextColor.RED);
+            return;
+        }
+        loc.setPitch(0f);
+        plugin.mustang().setParking(loc);
+        plugin.mustang().respawnAtParking();
+        msg(sender, "Derek's Mustang is parked there now. It'll show up in a few seconds.", NamedTextColor.GREEN);
     }
 
     private void give(CommandSender sender, String[] args) {

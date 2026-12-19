@@ -29,7 +29,9 @@ public final class Items {
         GAMER_HEADSET, DADS_HOE, GROUP_CHAT,
         // Left behind by each friend's intro scene; used to revive them.
         GAMING_CHAIR, ALEX_IOU, DEREK_PHONE, COOPER_TOTEM, COUCH_CUSHION,
-        SPECIAL_BROWNIE, HOODIE_PINK, HOODIE_BLUE
+        SPECIAL_BROWNIE, HOODIE_PINK, HOODIE_BLUE,
+        // Derek's big reward: calls his car.
+        MUSTANG_FOB
     }
 
     private static NamespacedKey ITEM_KEY;
@@ -116,6 +118,14 @@ public final class Items {
                             "",
                             "Derek can't resist a nice ride:",
                             "Right-click a horse you've tamed while holding this"));
+            case MUSTANG_FOB -> revival(Kind.MUSTANG_FOB, "Derek's Spare Key", NamedTextColor.RED,
+                    "minecraft:tripwire_hook", List.of(
+                            "\"Don't scratch it. Don't let her drive it.\"",
+                            "Lets you drive Derek's Mustang.",
+                            "",
+                            "1. Right-click to call the Mustang to you",
+                            "2. Right-click the car to get in",
+                            "3. Space honks. Sneak to get out"));
             case COOPER_TOTEM -> revival(Kind.COOPER_TOTEM, "Totem of Cooper", NamedTextColor.GOLD,
                     "minecraft:totem_of_undying", List.of(
                             "Cooper died doing what he loved:",

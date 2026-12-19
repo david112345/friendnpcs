@@ -90,6 +90,10 @@ public final class DataStore {
         return yaml.getLong("state." + path, def);
     }
 
+    public double getDouble(String path) {
+        return yaml.getDouble("state." + path, 0);
+    }
+
     public String getString(String path, String def) {
         return yaml.getString("state." + path, def);
     }

@@ -560,6 +560,7 @@ public final class Intros implements Listener {
         ItemStack hand = p.getInventory().getItemInMainHand();
         if (!Items.is(hand, Items.Kind.DEREK_PHONE)) return;
         Entity clicked = e.getRightClicked();
+        if (dev.friendnpcs.Mustang.isCar(clicked)) return;
         e.setCancelled(true);
         if (!(clicked instanceof AbstractHorse h) || h instanceof Llama || !h.isTamed()) {
             p.sendActionBar(Component.text("Right-click a horse you've tamed.", NamedTextColor.RED));
