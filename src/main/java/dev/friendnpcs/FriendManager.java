@@ -79,6 +79,10 @@ public final class FriendManager {
     }
 
     private void tickOne(Friend f) {
+        if (plugin.bosses() != null && plugin.bosses().busy(f.id)) {
+            if (f.isSpawned()) f.despawn(); // they're the boss right now
+            return;
+        }
         if (f.isSpawned()) {
             if (!f.body().isValid()) {
                 f.lost(); // chunk unloaded or something killed it; respawns when loaded again

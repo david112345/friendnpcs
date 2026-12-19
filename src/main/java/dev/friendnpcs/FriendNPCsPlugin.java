@@ -35,6 +35,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private boolean running;
     private Cars cars;
     private Houses houses;
+    private Bosses bosses;
     private Retaliation retaliation;
 
     public static FriendNPCsPlugin get() {
@@ -63,6 +64,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     public Houses houses() {
         return houses;
+    }
+
+    public Bosses bosses() {
+        return bosses;
     }
 
     public Cars cars() {
@@ -161,6 +166,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(houses, this);
         cars = new Cars(this);
         getServer().getPluginManager().registerEvents(cars, this);
+        bosses = new Bosses(this);
+        getServer().getPluginManager().registerEvents(bosses, this);
 
         faiths = new dev.friendnpcs.faith.FaithManager(this);
         faiths.start();
@@ -168,6 +175,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
         Bukkit.getScheduler().runTaskTimer(this, friends::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, cars::tick, 20L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, bosses::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, houses::tick, 600L, 20L * 60 * getConfig().getLong("houses.check-minutes", 5));
     }
@@ -176,6 +184,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         running = false;
         dev.friendnpcs.intro.Scene.stopAll();
         Poker.stopAll();
+        if (bosses != null) bosses.stopAll();
         if (faiths != null) faiths.stop();
         if (skinPack != null) skinPack.stop();
         if (cars != null) cars.despawn();
@@ -187,6 +196,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.removeRecipe(new NamespacedKey(this, "gamer_fuel"));
         Bukkit.removeRecipe(new NamespacedKey(this, "group_chat"));
         Bukkit.removeRecipe(new NamespacedKey(this, "lease"));
+        Bukkit.removeRecipe(new NamespacedKey(this, "fight_contract"));
         faithCmd = null;
         removeOurEntities();
     }
@@ -227,6 +237,13 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         lease.addIngredient(new RecipeChoice.MaterialChoice(org.bukkit.Tag.BEDS));
         lease.addIngredient(Material.EMERALD_BLOCK);
         addRecipe(lease);
+
+        // Fight Contract: paper + netherite ingot + nether star (endgame on purpose)
+        ShapelessRecipe contract = new ShapelessRecipe(new NamespacedKey(this, "fight_contract"), Items.create(Items.Kind.FIGHT_CONTRACT));
+        contract.addIngredient(Material.PAPER);
+        contract.addIngredient(Material.NETHERITE_INGOT);
+        contract.addIngredient(Material.NETHER_STAR);
+        addRecipe(contract);
     }
 
     private void addRecipe(ShapelessRecipe r) {

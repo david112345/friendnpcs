@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "vote", "enable", "disable");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable");
 
     private final FriendNPCsPlugin plugin;
 
@@ -87,6 +87,57 @@ final class FriendsCommand implements TabExecutor {
                     return true;
                 }
                 plugin.houses().report(sender, f, door);
+            }
+            case "arena" -> {
+                Friend f = friendArg(sender, args);
+                if (f == null) return true;
+                org.bukkit.block.Block lode;
+                if (args.length >= 6 && Bukkit.getWorld(args[2]) != null) {
+                    try {
+                        lode = Bukkit.getWorld(args[2]).getBlockAt(Integer.parseInt(args[3]), Integer.parseInt(args[4]),
+                                Integer.parseInt(args[5]));
+                    } catch (NumberFormatException ex) {
+                        msg(sender, "Coordinates must be whole numbers.", NamedTextColor.RED);
+                        return true;
+                    }
+                } else if (sender instanceof Player p && p.getTargetBlockExact(6) != null) {
+                    lode = p.getTargetBlockExact(6);
+                } else {
+                    msg(sender, "/friends arena <id> [world x y z]  (or look at the lodestone)", NamedTextColor.RED);
+                    return true;
+                }
+                plugin.bosses().adminAssign(sender, f, lode);
+            }
+            case "bosstest" -> {
+                Friend f = friendArg(sender, args);
+                if (f == null) return true;
+                int phase = 1;
+                try {
+                    if (args.length >= 3) phase = Math.max(1, Math.min(3, Integer.parseInt(args[2])));
+                } catch (NumberFormatException ignored) {
+                }
+                plugin.bosses().adminTest(sender, f, phase, args.length >= 4 ? args[3] : null);
+            }
+            case "boss" -> {
+                String what = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "status";
+                switch (what) {
+                    case "stop" -> {
+                        plugin.bosses().adminStop();
+                        msg(sender, "Stopped all boss fights.", NamedTextColor.GREEN);
+                    }
+                    case "loot" -> plugin.bosses().adminLoot(sender, args.length >= 3 ? args[2].toLowerCase(Locale.ROOT) : "cooper");
+                    case "move" -> {
+                        if (args.length >= 4) plugin.bosses().adminMove(args[2].toLowerCase(Locale.ROOT), args[3]);
+                    }
+                    case "hit" -> {
+                        if (args.length < 4) {
+                            msg(sender, "/friends boss hit <id> <amount>", NamedTextColor.RED);
+                            return true;
+                        }
+                        plugin.bosses().adminHit(args[2].toLowerCase(Locale.ROOT), Double.parseDouble(args[3]));
+                    }
+                    default -> msg(sender, plugin.bosses().adminStatus(), NamedTextColor.GRAY);
+                }
             }
             case "enable", "disable" -> {
                 boolean off = sub.equals("disable");
@@ -172,8 +223,44 @@ final class FriendsCommand implements TabExecutor {
             else if (!f.canRespawnNow()) where = "knocked out (" + f.respawnInSeconds() + "s)";
             else where = "home at " + home.getBlockX() + ", " + home.getBlockY() + ", " + home.getBlockZ() + " (area not loaded)";
             sender.sendMessage(line.append(Component.text(where, NamedTextColor.GRAY)));
+            if (sender instanceof Player p) {
+                String h = hints(p, f);
+                if (!h.isEmpty()) sender.sendMessage(Component.text("   " + h, NamedTextColor.DARK_GRAY));
+            }
         }
         if (sender.hasPermission("friendnpcs.admin")) msg(sender, "/friends help for admin commands", NamedTextColor.DARK_GRAY);
+    }
+
+    /** What's next with a friend: house, car, boss. Vague until you're close enough to them. */
+    private String hints(Player p, Friend f) {
+        int fr = plugin.data().friendship(p.getUniqueId(), f.id);
+        var cfg = plugin.getConfig();
+        List<String> out = new ArrayList<>();
+        String lives = plugin.houses() == null ? null : plugin.houses().livesWith(f.id);
+        if (lives != null) out.add("lives in " + lives);
+        else if (fr >= 20) out.add("wants a house (Lease: paper + bed + emerald block, right-click your door)");
+        else out.add("house: ???");
+
+        if (plugin.cars() != null && plugin.cars().has(f.id)) {
+            String car = plugin.cars().carName(f.id);
+            Items.Kind key = plugin.cars().keyOf(f.id);
+            if (key != null && Friend.countItems(p.getInventory(), key) > 0) out.add("you have the keys to the " + car);
+            else if (f.id.equals("alex") && fr >= 40) {
+                out.add(car + ": beat him at High Stakes Poker in his casino (friendship " + cfg.getInt("poker.friendship-needed", 60)
+                        + ", buy-in " + cfg.getInt("poker.buy-in-civic-keys", 3) + " Civic Keys + " + cfg.getInt("poker.buy-in-emeralds", 32)
+                        + " emeralds). He's good.");
+            } else if (fr >= 50) {
+                out.add(car + ": friendship " + cfg.getInt("cars.friendship-needed", 90) + ", then give him "
+                        + cfg.getInt("cars.tokens-needed", 6) + " of his tokens at once");
+            } else out.add("car: ???");
+        }
+
+        String arena = plugin.bosses() == null ? null : plugin.bosses().arenaLine(f, p);
+        int bossFr = cfg.getInt("bosses.friendship-needed", 75);
+        if (arena != null) out.add("boss: " + arena);
+        else if (fr >= bossFr) out.add("boss: Fight Contract (paper + netherite ingot + nether star), right-click a Lodestone in an arena");
+        else if (fr >= 50) out.add("boss: ??? (needs " + bossFr + " friendship)");
+        return String.join("  |  ", out);
     }
 
     private void help(CommandSender s) {
@@ -186,6 +273,9 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends reset <id> - forget a friend so their intro happens again", NamedTextColor.GRAY);
         msg(s, "/friends setcar <id> [world x y z yaw] - park a friend's car here", NamedTextColor.GRAY);
         msg(s, "/friends checkhouse <id> [world x y z] - a friend's house checklist for a door", NamedTextColor.GRAY);
+        msg(s, "/friends arena <id> [world x y z] - sign a friend to the arena at a lodestone (no checks)", NamedTextColor.GRAY);
+        msg(s, "/friends bosstest <id> [phase] [move] - run a boss fight against a test dummy", NamedTextColor.GRAY);
+        msg(s, "/friends boss [status|stop|hit <id> <amount>|move <id> <move>|loot <id>] - boss fight controls", NamedTextColor.GRAY);
         msg(s, "/friends reload", NamedTextColor.GRAY);
         msg(s, "/friends vote off|on|status - everyone can vote the whole plugin off or back on", NamedTextColor.GRAY);
         msg(s, "/friends enable|disable - switch it without a vote", NamedTextColor.GRAY);
@@ -297,7 +387,7 @@ final class FriendsCommand implements TabExecutor {
         else if (!sender.hasPermission("friendnpcs.admin")) {
             if (args.length == 1) out.addAll(List.of("help", "vote"));
         } else if (args.length == 1) out.addAll(SUBS);
-        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "checkhouse").contains(args[0].toLowerCase(Locale.ROOT))) {
+        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());

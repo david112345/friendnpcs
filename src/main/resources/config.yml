@@ -414,3 +414,17 @@ retaliation:
   smite-at: 10
   knockout-rage: 4
   cool-off-minutes-per-point: 2
+
+# Endgame boss fights. Build an arena around a Lodestone, sign a friend to it with a Fight Contract
+# (paper + netherite ingot + nether star), then right-click the Lodestone to fight.
+bosses:
+  arena-radius: 14           # the round floor's radius (10-24); the wall goes just outside it
+  friendship-needed: 75      # they only fight people they respect
+  tokens-to-fight: 5         # that friend's tokens, paid each attempt (lost if you lose)
+  health: 2400               # boss health for one player; +70% for each extra player
+  damage-multiplier: 1.0     # scale all boss damage
+  unique-chance: 0.33        # chance of the unique drop after your first win (the first win always drops it)
+  first-win-friendship: 20
+  lucky-pod-dodge: 0.2       # Alex's Lucky Pod: chance a hit misses
+  stash-cooldown-seconds: 120
+  black-book-cooldown-seconds: 90

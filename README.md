@@ -56,6 +56,30 @@ three beds (don't ask), Cooper wants a farm outside, Landon wants a couch and tw
 checklist of what's missing. Once they move in you get +15 friendship, then a bit more every few
 minutes while the house still has everything.
 
+**Boss fights (endgame, optional).** Each friend can be fought as a three-phase boss. Build an
+arena: a Lodestone in the middle of a round floor 29 blocks across, 10 blocks of open space above
+it, a wall at least 4 high all the way round, lit everywhere, and decorated their way (Luke: 4
+redstone lamps and a jukebox; Alex: 4 emerald and 4 gold blocks; Derek: a bell and 6 red flowers;
+Cooper: 8 hay bales and a composter; Landon: 6 pink blocks and a campfire). Craft a Fight Contract
+(paper + netherite ingot + nether star), right-click the Lodestone with it and sign a friend to
+the arena (75 friendship). Then right-click the Lodestone and pay 5 of their tokens to fight.
+Everyone standing in the arena joins, and each extra player adds 70% boss health. Bosses fly,
+dash, fire bullet patterns, telegraph circles on the floor, send shockwaves you have to jump,
+sweep beams and call adds. Their damage mostly ignores enchantments (armor still halves it at
+best), so dodging is what wins. Nothing they do breaks a block. The first win always drops that
+friend's unique item:
+
+| Boss | Unique drop |
+|---|---|
+| Luke, the Tryhard | Luke's Aimbot: Power VI bow whose arrows bend toward monsters and bosses |
+| Alex, the House | Alex's Lucky Pod: in your offhand, 1 in 5 hits miss you |
+| Derek, the Player | Derek's Little Black Book: three of his exes fight for you for 30s |
+| Cooper, the Farmhand | Dad's Pitchfork: 14-damage trident, Loyalty III; crops grow while you hold it |
+| Landon, the Algorithm | Landon's Stash: Regeneration, Absorption and Resistance, never runs out |
+
+Every win also gives 4 tokens, diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
+tokens are gone. `/friends` shows hints as your friendship grows.
+
 **Skins.** Drawn skins ship in a small resource pack that players are offered on join. It's served
 from the Minecraft port itself, so there's nothing to forward. Put a Minecraft username in a
 friend's `skin:` in `config.yml` to use that account's skin instead.
@@ -80,6 +104,9 @@ are all still there when it comes back.
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
 | `/friends setcar <id>` | op | park a friend's car where you stand (or `<id> <world> <x> <y> <z> [yaw]`) |
 | `/friends checkhouse <id> [world x y z]` | op | print a friend's house checklist for a door |
+| `/friends arena <id> [world x y z]` | op | sign a friend to the arena at a lodestone, skipping the checks |
+| `/friends bosstest <id> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
+| `/friends boss status\|stop\|hit\|move\|loot` | op | boss fight controls (`loot` drops all the unique items) |
 | `/faith` | everyone | your faith, piety, rules, changing faith |
 | `/faith calendar` | everyone | what's on today |
 | `/faith build <faith>` | op | build a place of worship (entrance where you stand) with its clergy |

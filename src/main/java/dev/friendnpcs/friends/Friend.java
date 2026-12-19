@@ -266,8 +266,24 @@ public abstract class Friend {
     /** Shows the player's friendship with this friend in the action bar. */
     protected void showFriendship(Player p) {
         int f = data().friendship(p.getUniqueId(), id);
+        hintOnce(p, f);
         p.sendActionBar(Component.text("Friendship with " + name() + ": ", NamedTextColor.GRAY)
                 .append(Component.text(f + "/100", f >= 60 ? NamedTextColor.GREEN : NamedTextColor.YELLOW)));
+    }
+
+    /** Once you're close enough, each friend drops a hint about the next big thing. */
+    private void hintOnce(Player p, int f) {
+        int boss = plugin.getConfig().getInt("bosses.friendship-needed", 75);
+        String key = "hinted." + id + "." + p.getUniqueId();
+        int done = data().getInt(key, 0);
+        if (done < 1 && f >= 20) {
+            data().set(key, 1);
+            sayTo(p, "honestly I need my own place. like a real house. with my stuff in it. (Lease: paper + bed + emerald block)");
+        } else if (done < 2 && f >= boss) {
+            data().set(key, 2);
+            sayTo(p, "you know what? we should fight. for real. build me an arena and bring a Fight Contract."
+                    + " (paper + netherite ingot + nether star, on a Lodestone)");
+        }
     }
 
     /** Adds friendship, but only once per cooldown for a given source (stops gift spam). */
@@ -295,6 +311,11 @@ public abstract class Friend {
     // ---------------------------------------------------------------- big reward (3 tokens + friendship)
 
     protected abstract Items.Kind token();
+
+    /** This friend's collectable token. */
+    public Items.Kind tokenItem() {
+        return token();
+    }
 
     /** The friend's big reward. Return a description for the chat, or null if it was handled differently. */
     protected abstract void giveBigReward(Player p);

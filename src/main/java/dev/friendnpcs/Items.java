@@ -33,7 +33,9 @@ public final class Items {
         // Car keys (hard to get): drive the friend's car, right-click to call it.
         MUSTANG_FOB, CIVIC_FOB, CRV_KEY, TRUCK_KEY, SOUL_KEY,
         // Crafted: hand a friend a house you built.
-        LEASE
+        LEASE,
+        // Endgame: sign a friend to an arena, and what each boss drops.
+        FIGHT_CONTRACT, AIMBOT, LUCKY_POD, BLACK_BOOK, DADS_PITCHFORK, LANDONS_STASH
     }
 
     private static NamespacedKey ITEM_KEY;
@@ -137,6 +139,57 @@ public final class Items {
                     "1. Build a closed house with a roof and a door",
                     "2. Right-click its door with this",
                     "3. Pick who it's for and see their checklist"));
+            case FIGHT_CONTRACT -> revival(Kind.FIGHT_CONTRACT, "Fight Contract", NamedTextColor.RED,
+                    "minecraft:flow_banner_pattern", List.of(
+                            "\"I agree to get absolutely destroyed.\"",
+                            "Endgame. Each friend fights in an arena you build.",
+                            "",
+                            "1. Place a Lodestone in the middle of a big round floor",
+                            "2. Wall it in, light it up, decorate it their way",
+                            "3. Right-click the Lodestone with this, pick a friend",
+                            "4. Fix whatever's red on their checklist"));
+            case AIMBOT -> {
+                ItemStack bow = special(Kind.AIMBOT, Material.BOW, "Luke's Aimbot", NamedTextColor.AQUA, null, List.of(
+                        "\"It's not cheating if it's a gaming chair.\"",
+                        "Arrows bend toward monsters (and bosses)."));
+                bow.addUnsafeEnchantment(Enchantment.POWER, 6);
+                bow.addUnsafeEnchantment(Enchantment.UNBREAKING, 4);
+                bow.addUnsafeEnchantment(Enchantment.INFINITY, 1);
+                bow.addUnsafeEnchantment(Enchantment.FLAME, 1);
+                yield bow;
+            }
+            case LUCKY_POD -> special(Kind.LUCKY_POD, Material.PAPER, "Alex's Lucky Pod", NamedTextColor.GREEN,
+                    "minecraft:blaze_rod", List.of(
+                            "Won it off him. He's still mad.",
+                            "Hold it in your offhand: 1 in 5 hits just miss you."));
+            case BLACK_BOOK -> special(Kind.BLACK_BOOK, Material.PAPER, "Derek's Little Black Book", NamedTextColor.RED,
+                    "minecraft:book", List.of(
+                            "Every page is a different girl. Most pages are angry.",
+                            "Right-click: three of his exes fight for you for 30s.",
+                            "Recharges in 90s."));
+            case DADS_PITCHFORK -> {
+                ItemStack fork = special(Kind.DADS_PITCHFORK, Material.TRIDENT, "Dad's Pitchfork", NamedTextColor.GOLD, null, List.of(
+                        "Cooper's dad says you can borrow it. Bring it back.",
+                        "Hits like a truck. Crops grow around you while you hold it."));
+                ItemMeta m = fork.getItemMeta();
+                m.addAttributeModifier(org.bukkit.attribute.Attribute.ATTACK_DAMAGE, new org.bukkit.attribute.AttributeModifier(
+                        new NamespacedKey("friendnpcs", "pitchfork_damage"), 13, org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER,
+                        org.bukkit.inventory.EquipmentSlotGroup.MAINHAND));
+                m.addAttributeModifier(org.bukkit.attribute.Attribute.ATTACK_SPEED, new org.bukkit.attribute.AttributeModifier(
+                        new NamespacedKey("friendnpcs", "pitchfork_speed"), -2.9, org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER,
+                        org.bukkit.inventory.EquipmentSlotGroup.MAINHAND));
+                fork.setItemMeta(m);
+                fork.addUnsafeEnchantment(Enchantment.LOYALTY, 3);
+                fork.addUnsafeEnchantment(Enchantment.CHANNELING, 1);
+                fork.addUnsafeEnchantment(Enchantment.UNBREAKING, 5);
+                fork.addUnsafeEnchantment(Enchantment.KNOCKBACK, 2);
+                yield fork;
+            }
+            case LANDONS_STASH -> special(Kind.LANDONS_STASH, Material.PAPER, "Landon's Stash", NamedTextColor.LIGHT_PURPLE,
+                    "minecraft:cookie", List.of(
+                            "Never runs out. Don't ask what's in it.",
+                            "Right-click: Regeneration, Absorption and Resistance.",
+                            "Recharges in 2 minutes."));
             case COOPER_TOTEM -> revival(Kind.COOPER_TOTEM, "Totem of Cooper", NamedTextColor.GOLD,
                     "minecraft:totem_of_undying", List.of(
                             "Cooper died doing what he loved:",
@@ -304,6 +357,30 @@ public final class Items {
         if (model != null) meta.setItemModel(NamespacedKey.fromString(model));
         meta.setEnchantmentGlintOverride(true);
         meta.setMaxStackSize(1);
+        tag(meta, kind);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    /** A boss drop: a real item (bow, trident...) or a paper one with a model, tagged and unstackable. */
+    private static ItemStack special(Kind kind, Material mat, String name, TextColor color, String model, List<String> lines) {
+        ItemStack stack = new ItemStack(mat);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(plain(name, color).decorate(TextDecoration.BOLD));
+        List<Component> lore = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            lore.add(Component.text(lines.get(i), i == 0 ? NamedTextColor.GRAY : NamedTextColor.YELLOW)
+                    .decoration(TextDecoration.ITALIC, i == 0));
+        }
+        lore.add(Component.text("Boss drop", NamedTextColor.DARK_RED).decoration(TextDecoration.ITALIC, false));
+        meta.lore(lore);
+        if (model != null) meta.setItemModel(NamespacedKey.fromString(model));
+        if (mat == Material.PAPER) {
+            meta.setEnchantmentGlintOverride(true);
+            meta.setMaxStackSize(1);
+        }
+        meta.setUnbreakable(false);
+        meta.setRarity(org.bukkit.inventory.ItemRarity.EPIC);
         tag(meta, kind);
         stack.setItemMeta(meta);
         return stack;
