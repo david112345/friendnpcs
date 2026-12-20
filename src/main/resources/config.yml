@@ -392,7 +392,6 @@ poker:
   buy-in-emeralds: 32
   starting-chips: 1000
   hands-per-level: 5          # blinds go up every this many hands
-  alex-read-chance: 0.35      # how often Alex just knows your cards. He's good.
 
 # Build a friend a house: craft a Lease (paper + any bed + emerald block), right-click the door of
 # a closed house with a roof, pick the friend. They check it against their list of needs and

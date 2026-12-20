@@ -101,6 +101,12 @@ final class SkinPack implements Listener {
                 String path = "assets/friendnpcs/textures/entity/friends/" + s + ".png";
                 add(z, "pack/" + path, path);
             }
+            // Alex's poker faces: font glyphs shown on the poker screen
+            add(z, "pack/assets/friendnpcs/font/faces.json", "assets/friendnpcs/font/faces.json");
+            for (String m : Poker.FACES) {
+                String path = "assets/friendnpcs/textures/font/alex_" + m + ".png";
+                add(z, "pack/" + path, path);
+            }
         }
         return bytes.toByteArray();
     }

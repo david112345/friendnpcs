@@ -40,7 +40,10 @@ won off him at poker.
 **High Stakes Poker.** A button in Alex's casino. Heads-up Texas Hold'em against Alex for his car
 keys: buy in with 3 Civic Keys and 32 emeralds (60 friendship needed), take all his chips and you
 get the keys plus your buy-in back. Lose and the buy-in's gone. Alex is very good: he simulates
-the odds, bets hard, bluffs, and sometimes just knows what you're holding.
+the odds, bets hard and bluffs. He can't see your cards, but you can watch his face: it reacts to
+his cards, the board and your bets. It's honest most of the time, not always. A grin almost always
+means a monster; sweating usually means he's weak or bluffing. The deck is four-colour: spades
+white, hearts red, diamonds blue, clubs green.
 
 **They fight back.** Hit a friend and you get two warnings. Keep going and they hit back, each in
 their own way: Luke throws his controller and then aimbots you with arrows, Alex blows vape clouds

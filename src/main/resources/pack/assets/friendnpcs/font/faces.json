@@ -1,0 +1,76 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "friendnpcs:font/alex_neutral.png",
+      "ascent": 7,
+      "height": 32,
+      "chars": [
+        "\ue000"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "friendnpcs:font/alex_smirk.png",
+      "ascent": 7,
+      "height": 32,
+      "chars": [
+        "\ue001"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "friendnpcs:font/alex_grin.png",
+      "ascent": 7,
+      "height": 32,
+      "chars": [
+        "\ue002"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "friendnpcs:font/alex_nervous.png",
+      "ascent": 7,
+      "height": 32,
+      "chars": [
+        "\ue003"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "friendnpcs:font/alex_frown.png",
+      "ascent": 7,
+      "height": 32,
+      "chars": [
+        "\ue004"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "friendnpcs:font/alex_shock.png",
+      "ascent": 7,
+      "height": 32,
+      "chars": [
+        "\ue005"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "friendnpcs:font/alex_angry.png",
+      "ascent": 7,
+      "height": 32,
+      "chars": [
+        "\ue006"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "friendnpcs:font/alex_think.png",
+      "ascent": 7,
+      "height": 32,
+      "chars": [
+        "\ue007"
+      ]
+    }
+  ]
+}

@@ -38,7 +38,7 @@ import java.util.function.Consumer;
  * and he has to hand over his keys.
  *
  * Alex is good. He works out his odds by simulating the rest of the hand, bets his strong hands
- * hard, bluffs, and every so often he just knows what you have.
+ * hard and bluffs. He can't see your cards, but his face gives a little away.
  */
 public final class Poker implements Listener {
 
@@ -66,6 +66,24 @@ public final class Poker implements Listener {
     private boolean youNeedAct, heNeedsAct, yourTurn, handOver, matchOver, showCards;
     private final List<Component> log = new ArrayList<>();
     private int version;
+
+    // Alex's face. It follows how good his hand really is, but not reliably: he acts, he fakes.
+    // Roughly: a grin almost always means a monster; sweating usually means weak or bluffing.
+    static final List<String> FACES = List.of("neutral", "smirk", "grin", "nervous", "frown", "shock", "angry", "think");
+    private static final net.kyori.adventure.key.Key FACE_FONT = net.kyori.adventure.key.Key.key("friendnpcs", "faces");
+
+    private enum Mood {
+        NEUTRAL("poker face"), SMIRK("smug"), GRIN("grinning"), NERVOUS("sweating"), FROWN("frowning"),
+        SHOCK("shocked"), ANGRY("fuming"), THINK("thinking hard");
+        final String word;
+
+        Mood(String word) {
+            this.word = word;
+        }
+    }
+
+    private Mood mood = Mood.NEUTRAL;
+    private double lastEq = 0.5;
 
     /** Not a table: the listener that cleans tables up. */
     private Poker() {
@@ -200,6 +218,8 @@ public final class Poker implements Listener {
         note(Component.text("Hand " + hand + ". Blinds " + sb + "/" + bb + ". " + (youDeal ? "You" : "Alex") + " deal.",
                 NamedTextColor.GRAY));
         yourTurn = youDeal;
+        lastEq = equity(his, null, 300);
+        mood = tell(lastEq, false);
         proceed();
     }
 
@@ -233,6 +253,7 @@ public final class Poker implements Listener {
 
     /** raiseTo is the total bet for this street after raising. */
     private void act(boolean player, Act a, int raiseTo) {
+        react(player, a, raiseTo);
         String who = player ? "You" : "Alex";
         TextColor c = player ? NamedTextColor.WHITE : NamedTextColor.GREEN;
         switch (a) {
@@ -323,6 +344,11 @@ public final class Poker implements Listener {
             showCards = true;
         }
         yourTurn = !youDeal; // after the flop the non-dealer goes first
+        double eq = equity(his, null, 300);
+        if (lastEq - eq > 0.2 && ThreadLocalRandom.current().nextDouble() < 0.5) mood = Mood.FROWN;   // the board hurt him
+        else if (eq - lastEq > 0.2 && ThreadLocalRandom.current().nextDouble() < 0.3) mood = Mood.GRIN; // the board loved him
+        else mood = tell(eq, false);
+        lastEq = eq;
         proceed();
     }
 
@@ -335,6 +361,7 @@ public final class Poker implements Listener {
             you += pot / 2;
             him += pot - pot / 2;
             note(Component.text("Split pot.", NamedTextColor.GRAY));
+            mood = Mood.NEUTRAL;
             pot = 0;
             finishHand(null);
         } else {
@@ -349,6 +376,7 @@ public final class Poker implements Listener {
         note(Component.text((youWin ? "You win " : "Alex wins ") + pot + ".", youWin ? NamedTextColor.GOLD : NamedTextColor.GREEN));
         int won = pot;
         pot = 0;
+        mood = youWin ? (won >= bb * 6 ? Mood.ANGRY : Mood.FROWN) : (won >= bb * 6 ? Mood.GRIN : Mood.SMIRK);
         if (!youWin && won >= bb * 4) alex.say(pick("too easy", "read you like a book", "that's what I do",
                 "you should've folded like three streets ago"));
         if (youWin && showdown && won >= bb * 4) alex.say(pick("that's rigged", "river rat behavior honestly",
@@ -402,20 +430,14 @@ public final class Poker implements Listener {
 
     private void alexMoves() {
         ThreadLocalRandom r = ThreadLocalRandom.current();
-        double read = plugin.getConfig().getDouble("poker.alex-read-chance", 0.35);
-        boolean reads = r.nextDouble() < read;
-        double eq = equity(his, reads ? yours : null, reads ? 500 : 350);
+        double eq = equity(his, null, 400);
         int call = toCall(false);
         int potNow = pot + yourBet + hisBet;
         double odds = call == 0 ? 0 : call / (double) (potNow + call);
         int maxBet = Math.max(yourBet, hisBet);
         int minTo = Math.min(hisBet + him, maxBet + Math.max(lastRaise, bb));
         boolean canRaise = him > call && you > 0;
-
-        if (reads && r.nextInt(4) == 0) {
-            alex.say(eq > 0.6 ? pick("you're not gonna like this", "I know exactly what you have")
-                    : pick("hm. you've actually got something", "I'm reading you rn. you're sweating"));
-        }
+        lastEq = eq;
 
         // Monsters: raise big, now and then slow-play.
         if (eq > 0.8 && canRaise) {
@@ -572,16 +594,46 @@ public final class Poker implements Listener {
         return cat << 20 | kick;
     }
 
+    // ================================================================ his face
+
+    /** The face he shows for a hand this good. Honest most of the time, not all of it. */
+    private Mood tell(double eq, boolean bluffing) {
+        double r = ThreadLocalRandom.current().nextDouble();
+        if (bluffing) return r < 0.4 ? Mood.NERVOUS : r < 0.75 ? Mood.SMIRK : Mood.NEUTRAL;
+        if (eq > 0.78) return r < 0.45 ? Mood.NEUTRAL : r < 0.75 ? Mood.SMIRK : r < 0.9 ? Mood.GRIN : Mood.NERVOUS;
+        if (eq > 0.55) return r < 0.45 ? Mood.NEUTRAL : r < 0.7 ? Mood.SMIRK : r < 0.85 ? Mood.THINK : Mood.FROWN;
+        if (eq > 0.4) return r < 0.4 ? Mood.THINK : r < 0.7 ? Mood.NEUTRAL : r < 0.85 ? Mood.FROWN : Mood.NERVOUS;
+        return r < 0.4 ? Mood.FROWN : r < 0.65 ? Mood.NERVOUS : r < 0.85 ? Mood.NEUTRAL : Mood.SMIRK;
+    }
+
+    /** How his face changes when someone acts. */
+    private void react(boolean player, Act a, int raiseTo) {
+        double r = ThreadLocalRandom.current().nextDouble();
+        if (!player) {
+            if (a == Act.FOLD) mood = r < 0.6 ? Mood.FROWN : Mood.ANGRY;
+            else mood = tell(lastEq, a == Act.RAISE && lastEq < 0.5);
+            return;
+        }
+        if (a != Act.RAISE) return;
+        int potNow = pot + yourBet + hisBet;
+        boolean big = raiseTo - yourBet >= you || raiseTo - Math.max(yourBet, hisBet) >= potNow;
+        if (!big) return;
+        // you shoved or bet the pot: does it scare him?
+        if (lastEq < 0.5) mood = r < 0.5 ? Mood.SHOCK : r < 0.8 ? Mood.NERVOUS : Mood.NEUTRAL;
+        else mood = r < 0.4 ? Mood.SMIRK : r < 0.7 ? Mood.NEUTRAL : Mood.SHOCK;
+    }
+
     // ================================================================ the screen
 
     private static final String RANKS = "23456789TJQKA";
     private static final String[] SUITS = {"♠", "♥", "♦", "♣"};
+    // A four-colour deck: spades white, hearts red, diamonds blue, clubs green.
+    private static final TextColor[] SUIT_COLORS = {NamedTextColor.WHITE, NamedTextColor.RED,
+            NamedTextColor.AQUA, NamedTextColor.GREEN};
 
     private static Component card(int c) {
         String rank = RANKS.charAt(c / 4) == 'T' ? "10" : String.valueOf(RANKS.charAt(c / 4));
-        boolean red = c % 4 == 1 || c % 4 == 2;
-        return Component.text("[" + rank + SUITS[c % 4] + "]", red ? NamedTextColor.RED : NamedTextColor.WHITE)
-                .decorate(TextDecoration.BOLD);
+        return Component.text("[" + rank + SUITS[c % 4] + "]", SUIT_COLORS[c % 4]).decorate(TextDecoration.BOLD);
     }
 
     private static Component hidden() {
@@ -604,9 +656,13 @@ public final class Poker implements Listener {
         // One compact block: Alex, the board, you, and the last couple of things that happened.
         var nl = Component.newline();
         var t = Component.text();
+        // the face glyph is 32px tall; the three empty lines after it make room for it
+        t.append(Component.text(String.valueOf((char) (0xE000 + mood.ordinal()))).font(FACE_FONT))
+                .append(nl).append(nl).append(nl).append(nl);
         t.append(Component.text("Alex" + (youDeal ? "" : " (D)") + "  " + him, NamedTextColor.GREEN))
                 .append(Component.text(hisBet > 0 ? "  bet " + hisBet : "", NamedTextColor.YELLOW))
-                .append(Component.text("   ")).append(cards(his, showCards)).append(nl);
+                .append(Component.text("   ")).append(cards(his, showCards))
+                .append(Component.text("   " + mood.word, NamedTextColor.GRAY).decorate(TextDecoration.ITALIC)).append(nl);
         for (int i = 0; i < 5; i++) {
             t.append(i < board.size() ? card(board.get(i)) : Component.text("[  ]", NamedTextColor.DARK_GRAY));
             t.append(Component.text(" "));
