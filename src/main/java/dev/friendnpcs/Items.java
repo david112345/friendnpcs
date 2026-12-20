@@ -122,7 +122,7 @@ public final class Items {
                             "",
                             "Derek can't resist a nice ride:",
                             "Right-click a horse you've tamed while holding this"));
-            case MUSTANG_FOB -> carKey(Kind.MUSTANG_FOB, "Derek's Spare Key", NamedTextColor.WHITE,
+            case MUSTANG_FOB -> carKey(Kind.MUSTANG_FOB, "Derek's Spare Key", NamedTextColor.YELLOW,
                     "\"Don't scratch it. Don't let her drive it.\"", "Derek's Mustang");
             case CIVIC_FOB -> carKey(Kind.CIVIC_FOB, "Alex's Car Keys", NamedTextColor.GREEN,
                     "Won fair and square. Alex says otherwise.", "Alex's Civic");

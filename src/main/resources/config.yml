@@ -371,7 +371,7 @@ cars:
   return-after-minutes: 3     # a car goes back to its spot when nobody's used it this long
   key-cooldown-seconds: 30    # how often keys can call the car to you
   # Per car: speed (a fast horse is ~0.34) and body colour (any block, e.g. RED_CONCRETE).
-  derek:  { speed: 0.42, color: WHITE_CONCRETE }   # Mustang convertible
+  derek:  { speed: 0.42, color: YELLOW_CONCRETE }  # Mustang convertible
   alex:   { speed: 0.37, color: BLUE_CONCRETE }    # Civic. It stalls.
   luke:   { speed: 0.36, color: BLACK_CONCRETE }   # CR-V, with underglow
   cooper: { speed: 0.34, color: WHITE_CONCRETE }   # big farm truck

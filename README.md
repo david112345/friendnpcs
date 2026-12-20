@@ -30,7 +30,7 @@ happens in the world (`/friends` gives hints). Each has their own behaviour, mec
 Right-click to talk (dialogue menus with choices), build friendship for rewards, collect each
 friend's token to craft The Group Chat.
 
-**Cars.** Everyone has one, parked next to their home: Derek's white Mustang convertible, Alex's
+**Cars.** Everyone has one, parked next to their home: Derek's yellow Mustang convertible, Alex's
 blue Civic (it stalls), Luke's black CR-V (with underglow), Cooper's big white farm truck (the horn
 moos) and Landon's lime Kia Soul (hotboxed). Right-click a car to get in, space honks, sneak gets
 out, and it runs over mobs. You need that car's keys on you to drive it, and they're hard to get:

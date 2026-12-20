@@ -48,8 +48,8 @@ final class CarModels {
     private static final Material TAILLIGHT = Material.REDSTONE_BLOCK;
 
     static final List<Spec> ALL = List.of(
-            new Spec("derek", "Derek's Mustang", NamedTextColor.WHITE, Items.Kind.MUSTANG_FOB, 0.42, 1.25,
-                    Material.WHITE_CONCRETE, 1.0, 1.4, 2.2, 0.52, -2.25, Quirk.BACKFIRE, CarModels::mustang),
+            new Spec("derek", "Derek's Mustang", NamedTextColor.YELLOW, Items.Kind.MUSTANG_FOB, 0.42, 1.25,
+                    Material.YELLOW_CONCRETE, 1.0, 1.4, 2.2, 0.52, -2.25, Quirk.BACKFIRE, CarModels::mustang),
             new Spec("alex", "Alex's Civic", NamedTextColor.GREEN, Items.Kind.CIVIC_FOB, 0.37, 1.0,
                     Material.BLUE_CONCRETE, 1.0, 1.9, 2.1, 0.55, -2.25, Quirk.STALLS, CarModels::civic),
             new Spec("luke", "Luke's CR-V", NamedTextColor.AQUA, Items.Kind.CRV_KEY, 0.36, 1.25,
@@ -91,7 +91,7 @@ final class CarModels {
         l.add(Box.of(m, -0.6, 0.8, back, 0.6, 1.3, back + 0.15));
     }
 
-    // ---------------------------------------------------------------- Derek: white convertible Mustang
+    // ---------------------------------------------------------------- Derek: yellow convertible Mustang
 
     static List<Box> mustang(Material body) {
         List<Box> l = new ArrayList<>();
