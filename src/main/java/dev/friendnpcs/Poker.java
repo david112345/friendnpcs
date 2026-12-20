@@ -139,6 +139,10 @@ public final class Poker implements Listener {
             reopen(p);
             return;
         }
+        if (CashTable.seated(p)) {
+            CashTable.reopen(p);
+            return;
+        }
         var cfg = plugin.getConfig();
         int needF = cfg.getInt("poker.friendship-needed", 60);
         int tokens = cfg.getInt("poker.buy-in-civic-keys", 3);
@@ -162,6 +166,7 @@ public final class Poker implements Listener {
         }
         Friend.removeItems(p.getInventory(), Items.Kind.CIVIC_KEY, tokens);
         Friend.removePlain(p.getInventory(), Material.EMERALD, emeralds);
+        plugin.data().set("poker.played." + p.getUniqueId(), 1); // unlocks the cash game
         Poker t = new Poker(plugin, alex, p, tokens, emeralds);
         TABLES.put(p.getUniqueId(), t);
         alex.say(pick("oh you actually want to do this", "sit down. this'll be quick",

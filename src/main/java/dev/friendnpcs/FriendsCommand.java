@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm", "pokertest");
 
     private final FriendNPCsPlugin plugin;
 
@@ -168,6 +168,11 @@ final class FriendsCommand implements TabExecutor {
                 msg(sender, "Despawned " + f.name() + ". They'll come back when their home chunk reloads, or use /friends spawn.", NamedTextColor.YELLOW);
             }
             case "give" -> give(sender, args);
+            case "pokertest" -> {
+                int hands = args.length >= 2 ? Integer.parseInt(args[1]) : 200;
+                msg(sender, "Running " + hands + " bot-only cash game hands...", NamedTextColor.GRAY);
+                CashTable.selfTest(plugin, plugin.friends().get("alex"), sender, hands);
+            }
             case "calm" -> {
                 Player t = args.length >= 2 ? Bukkit.getPlayerExact(args[1])
                         : sender instanceof Player self ? self : null;

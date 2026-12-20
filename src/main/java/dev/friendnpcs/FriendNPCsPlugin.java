@@ -142,6 +142,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         registerRecipes();
 
         getServer().getPluginManager().registerEvents(Poker.listener(), this);
+        getServer().getPluginManager().registerEvents(CashTable.listener(), this);
         retaliation = new Retaliation(this);
         getServer().getPluginManager().registerEvents(retaliation, this);
         houses = new Houses(this);
@@ -162,6 +163,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         running = false;
         dev.friendnpcs.intro.Scene.stopAll();
         Poker.stopAll();
+        CashTable.stopAll();
         if (bosses != null) bosses.stopAll();
         if (skinPack != null) skinPack.stop();
         if (cars != null) cars.despawn();

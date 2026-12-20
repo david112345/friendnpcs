@@ -132,7 +132,7 @@ friends:
     followers:
       enabled: true
       count: 9
-      scale: 0.45                # 1.0 = normal player size
+      scale: 1.0                 # 1.0 = normal player size, 0.5 = half
       group-name: "my 9"
       names: ["Jaylee", "Kenzie", "Ava", "Bella", "Skylar", "Mia", "Aubrey", "Paisley", "Raelynn", "Nevaeh", "Addison", "Remi"]
       skins: []                  # usernames to borrow skins from; empty = the plugin's three drawn ones
@@ -435,6 +435,15 @@ poker:
   buy-in-emeralds: 32
   starting-chips: 1000
   hands-per-level: 5          # blinds go up every this many hands
+  # The cash game: you vs Alex and his girls for emeralds. Unlocks after your first High Stakes game.
+  # Chips are worth buy-in-emeralds / chips each; cash out between hands. The bots rebuy when they bust.
+  cash:
+    buy-in-emeralds: 32
+    chips: 1000
+    small-blind: 5
+    big-blind: 10
+    girls: 9                  # how many of Alex's girls sit in (0-9)
+    girls-skill: 0.8          # 1.0 plays as well as Alex; lower is sloppier
 
 # Build a friend a house: craft a Lease (paper + any bed + emerald block), right-click the door of
 # a closed house with a roof, pick the friend. They check it against their list of needs and

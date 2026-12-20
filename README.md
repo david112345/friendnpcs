@@ -64,6 +64,14 @@ his cards, the board and your bets. It's honest most of the time, not always. A 
 means a monster; sweating usually means he's weak or bluffing. The deck is four-colour: spades
 white, hearts red, diamonds blue, clubs green.
 
+**Cash Game.** After your first High Stakes game, the casino's Cash Game button opens: full-table
+no-limit Hold'em for emeralds, you against Alex and all 9 of his girls, drawn as a real table with
+every seat, stack and the board. Buy in for 32 emeralds (1000 chips), cash out between hands at the
+same rate. This Alex is a lot harder: he reads what your betting says you're holding, and he keeps
+notes on how you play (how often you raise, bluff, or fold to a bet) from game to game and plays
+against it. The girls play the same way, a bit sloppier. Nobody cheats: no bot ever sees anyone
+else's cards. His face is harder to read here too.
+
 **They fight back.** Hit a friend and you get two warnings. Keep going and they hit back, each in
 their own way: Luke throws his controller and then aimbots you with arrows, Alex blows vape clouds
 and throws pods, Derek sprays cologne and calls his girlfriends on you, Cooper throws his pitchfork
@@ -119,6 +127,7 @@ are all still there when it comes back.
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
+| `/friends pokertest [hands]` | op | plays an all-bot cash game and checks no chips appear or vanish |
 | `/friends calm [player]` | op | every friend forgives the player; clears the bad effects and sends their summons home |
 | `/friends setcar <id>` | op | park a friend's car where you stand (or `<id> <world> <x> <y> <z> [yaw]`) |
 | `/friends checkhouse <id> [world x y z]` | op | print a friend's house checklist for a door |

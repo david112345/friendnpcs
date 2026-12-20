@@ -53,6 +53,11 @@ public final class Alex extends WalkingFriend {
         return c != null ? c : new org.bukkit.configuration.MemoryConfiguration();
     }
 
+    /** The followers' names, in seat order. */
+    public List<String> crewNames() {
+        return new ArrayList<>(followerNames);
+    }
+
     /** What Alex calls them, e.g. "the 9". */
     public String crewName() {
         return fcfg().getString("group-name", "the " + followers.size());
@@ -65,7 +70,7 @@ public final class Alex extends WalkingFriend {
         List<String> names = new ArrayList<>(fcfg().getStringList("names"));
         java.util.Collections.shuffle(names);
         List<String> skins = fcfg().getStringList("skins");
-        double scale = fcfg().getDouble("scale", 0.45);
+        double scale = fcfg().getDouble("scale", 1.0);
         Location c = body.location();
         for (int i = 0; i < n; i++) {
             String name = i < names.size() ? names.get(i) : "girl #" + (i + 1);
@@ -197,6 +202,10 @@ public final class Alex extends WalkingFriend {
     @Override
     protected void onInteract(Player p, ItemStack hand, boolean sneaking) {
         pause(8000);
+        if (dev.friendnpcs.CashTable.seated(p)) {
+            dev.friendnpcs.CashTable.reopen(p);
+            return;
+        }
         if (dev.friendnpcs.Poker.seated(p)) {
             dev.friendnpcs.Poker.reopen(p);
             return;

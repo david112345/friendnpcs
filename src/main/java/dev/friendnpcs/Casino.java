@@ -27,7 +27,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Casino implements InventoryHolder {
 
     private static final int[] REELS = {12, 13, 14};
-    private static final int BET_1 = 18, BET_5 = 19, BET_16 = 20, SPIN = 22, POKER = 24, POD = 26, INFO = 4;
+    private static final int BET_1 = 18, BET_5 = 19, BET_16 = 20, SPIN = 22, POKER = 24, CASH = 25, POD = 26, INFO = 4;
 
     enum Symbol {
         CHERRIES(Material.SWEET_BERRIES, null, "Cherries", 40, 3),
@@ -72,19 +72,21 @@ public final class Casino implements InventoryHolder {
     }
 
     private final Alex alex;
+    private final Player viewer;
     private final Inventory inv;
     private int bet = 1;
     private boolean spinning;
 
-    private Casino(Alex alex) {
+    private Casino(Alex alex, Player viewer) {
         this.alex = alex;
+        this.viewer = viewer;
         this.inv = Bukkit.createInventory(this, 27, Component.text("Alex's Casino", NamedTextColor.DARK_GREEN));
         draw();
         for (int i = 0; i < REELS.length; i++) inv.setItem(REELS[i], Symbol.roll().icon());
     }
 
     public static void open(Player p, Alex alex) {
-        p.openInventory(new Casino(alex).inv);
+        p.openInventory(new Casino(alex, p).inv);
     }
 
     @Override
@@ -119,6 +121,12 @@ public final class Casino implements InventoryHolder {
                         + cfg.getInt("poker.buy-in-emeralds", 32) + " emeralds",
                 "Needs " + cfg.getInt("poker.friendship-needed", 60) + " friendship",
                 "Alex: \"I don't lose.\"")));
+        boolean open = viewer != null && CashTable.unlocked(FriendNPCsPlugin.get(), viewer);
+        inv.setItem(CASH, button(open ? Material.EMERALD_BLOCK : Material.GRAY_DYE, "Cash Game: Alex + his 9", open
+                ? List.of("Full-table Hold'em for emeralds.", "You vs Alex and all 9 girls.",
+                        "Buy-in: " + cfg.getInt("poker.cash.buy-in-emeralds", 32) + " emeralds. Cash out any time between hands.",
+                        "They don't cheat. They're just good.")
+                : List.of("Locked.", "Play Alex at the High Stakes table once first.")));
         inv.setItem(POD, button(Material.SNOWBALL, "Buy a Tin of Zyn",
                 List.of(alex.podCost() + " emeralds", "Alex: \"don't tell your mom\"")));
     }
@@ -153,6 +161,10 @@ public final class Casino implements InventoryHolder {
             case POKER -> {
                 p.closeInventory();
                 Poker.sitDown(FriendNPCsPlugin.get(), p, alex);
+            }
+            case CASH -> {
+                p.closeInventory();
+                CashTable.sitDown(FriendNPCsPlugin.get(), p, alex);
             }
             default -> { }
         }
