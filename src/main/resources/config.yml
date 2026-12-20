@@ -143,7 +143,7 @@ friends:
       - "COPPER_INGOT:10:wiring is cooked"
       - "LEATHER:6:seats are torn up"
       - "GOLD_INGOT:4:I need chrome rims. gold counts."
-      - "BLACK_DYE:4:repaint. matte black. trust."
+      - "BLUE_DYE:4:touch-up paint. it HAS to be blue."
 
   derek:
     name: "Derek"
@@ -372,7 +372,7 @@ cars:
   key-cooldown-seconds: 30    # how often keys can call the car to you
   # Per car: speed (a fast horse is ~0.34) and body colour (any block, e.g. RED_CONCRETE).
   derek:  { speed: 0.42, color: WHITE_CONCRETE }   # Mustang convertible
-  alex:   { speed: 0.37, color: BLACK_CONCRETE }   # Civic. It stalls.
+  alex:   { speed: 0.37, color: BLUE_CONCRETE }    # Civic. It stalls.
   luke:   { speed: 0.36, color: BLACK_CONCRETE }   # CR-V, with underglow
   cooper: { speed: 0.34, color: WHITE_CONCRETE }   # big farm truck
   landon: { speed: 0.35, color: LIME_CONCRETE }    # Kia Soul

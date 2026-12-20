@@ -51,7 +51,7 @@ final class CarModels {
             new Spec("derek", "Derek's Mustang", NamedTextColor.WHITE, Items.Kind.MUSTANG_FOB, 0.42, 1.25,
                     Material.WHITE_CONCRETE, 1.0, 1.4, 2.2, 0.52, -2.25, Quirk.BACKFIRE, CarModels::mustang),
             new Spec("alex", "Alex's Civic", NamedTextColor.GREEN, Items.Kind.CIVIC_FOB, 0.37, 1.0,
-                    Material.BLACK_CONCRETE, 1.0, 1.9, 2.1, 0.55, -2.25, Quirk.STALLS, CarModels::civic),
+                    Material.BLUE_CONCRETE, 1.0, 1.9, 2.1, 0.55, -2.25, Quirk.STALLS, CarModels::civic),
             new Spec("luke", "Luke's CR-V", NamedTextColor.AQUA, Items.Kind.CRV_KEY, 0.36, 1.25,
                     Material.BLACK_CONCRETE, 1.05, 2.15, 2.3, 0.6, -2.3, Quirk.UNDERGLOW, CarModels::crv),
             new Spec("cooper", "Cooper's Truck", NamedTextColor.GOLD, Items.Kind.TRUCK_KEY, 0.34, 1.6,
@@ -119,7 +119,7 @@ final class CarModels {
         return l;
     }
 
-    // ---------------------------------------------------------------- Alex: black Civic, 300k miles
+    // ---------------------------------------------------------------- Alex: blue Civic, 300k miles
 
     static List<Box> civic(Material body) {
         List<Box> l = new ArrayList<>();

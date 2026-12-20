@@ -31,7 +31,7 @@ Right-click to talk (dialogue menus with choices), build friendship for rewards,
 friend's token to craft The Group Chat.
 
 **Cars.** Everyone has one, parked next to their home: Derek's white Mustang convertible, Alex's
-black Civic (it stalls), Luke's black CR-V (with underglow), Cooper's big white farm truck (the horn
+blue Civic (it stalls), Luke's black CR-V (with underglow), Cooper's big white farm truck (the horn
 moos) and Landon's lime Kia Soul (hotboxed). Right-click a car to get in, space honks, sneak gets
 out, and it runs over mobs. You need that car's keys on you to drive it, and they're hard to get:
 90 friendship with the friend, then hand them 6 of their tokens at once. Alex's keys can only be
