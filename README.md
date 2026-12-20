@@ -30,8 +30,12 @@ happens in the world. `/friends` gives a hint for each one still missing, and th
 clearer as more of the boys are found. You get one on join too, and the friends you've already
 found sometimes tell you where the others are. Each has their own behaviour, mechanics and loot.
 
-Alex never goes anywhere without his crowd of 9 tiny girls trailing behind him (names, count, size
+Alex never goes anywhere without his crowd of 9 girls trailing behind him (names, count, size
 and what he calls them are under `friends.alex.followers` in config.yml).
+
+Cooper farms the crops around his home. Put a Name Tag renamed "Cooper" in any chest, barrel or
+other storage near his home and he carries the harvest over to it in loads. With no tagged
+storage he just drops it on the ground. He never tramples farmland.
 
 | Friend | How they show up (spoilers) |
 |---|---|
@@ -73,8 +77,8 @@ against it. The girls play the same way, a bit sloppier. Nobody cheats: no bot e
 else's cards. His face is harder to read here too.
 
 **They fight back.** Hit a friend and you get two warnings. Keep going and they hit back, each in
-their own way: Luke throws his controller and then aimbots you with arrows, Alex blows vape clouds
-and throws pods, Derek sprays cologne and calls his girlfriends on you, Cooper throws his pitchfork
+their own way: Luke throws his controller and then aimbots you with arrows, Alex blows Zyn clouds
+and throws tins, Derek sprays cologne and calls his girlfriends on you, Cooper throws his pitchfork
 and yells for his dad, Landon hotboxes you and sends ??? after you. Push it, or come back after
 knocking one out, and they smite you dead. Grudges cool off over time. Nothing breaks blocks.
 

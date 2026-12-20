@@ -271,6 +271,10 @@ friends:
     skin: ""
     dad-name: "Cooper's Dad"
     work-radius: 12
+    # Put a Name Tag named "Cooper" in any chest/barrel/storage near his home and he carries the
+    # harvest there in loads of store-at items. No tagged storage: he drops it on the ground.
+    storage-radius: 16
+    store-at: 24
     chore-every-seconds: 8
     dad-call-chance: 0.04
     eat-crop-chance: 0.10
@@ -297,6 +301,13 @@ friends:
     knockout-lines:
       - "I'm gonna... take a nap in the hay"
       - "tell dad I finished the chores"
+    store-lines:
+      - "put it in the Cooper box. that's my box."
+      - "dad's gonna be so proud of this chest"
+      - "deposit! like a bank. a crop bank."
+    storage-full-lines:
+      - "uh. the box is full. I put it on top."
+      - "the Cooper box is full!! need a bigger box"
     harvest-lines:
       - "harvest time!!"
       - "got 'em"
