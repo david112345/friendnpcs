@@ -1,0 +1,13 @@
+name: WebConsole
+version: ${project.version}
+main: dev.friendnpcs.webconsole.WebConsolePlugin
+api-version: '26.4'
+description: A web page for the server console - live log, who's online, and a box to type commands.
+commands:
+  webconsole:
+    description: Shows the web console's address, or sets a new password.
+    usage: /webconsole [password <new>]
+    permission: webconsole.admin
+permissions:
+  webconsole.admin:
+    default: op

@@ -1,0 +1,27 @@
+# WebConsole: the server console in your browser.
+#
+# Open http://<this machine's Tailscale or LAN IP>:<port>/ and log in with the password below.
+# Anyone who logs in can run any command (it's the console), so keep this on your home network /
+# tailnet. Don't port-forward it.
+
+port: 8123
+bind: "0.0.0.0"
+
+# Leave empty: a random one is made on first start and written here.
+password: ""
+
+# Only these addresses may connect (CIDR). The defaults are this machine, home networks and Tailscale.
+allow:
+  - "127.0.0.0/8"
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "192.168.0.0/16"
+  - "100.64.0.0/10"      # Tailscale
+  - "::1/128"
+  - "fd7a:115c:a1e0::/48" # Tailscale IPv6
+
+# How long a login lasts on a browser.
+session-days: 30
+
+# How many log lines the page keeps.
+history-lines: 2000

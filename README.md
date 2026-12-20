@@ -11,7 +11,8 @@ On the server's machine (or VM), as root (or put `sudo` before `bash` if you're 
 curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | bash
 ```
 
-It finds the Paper server folder and drops `dist/FriendNPCs.jar` into `plugins/`. If the server
+It finds the Paper server folder and drops `dist/FriendNPCs.jar` and `dist/WebConsole.jar` (the
+[web console](#web-console)) into `plugins/`. Add `WEBCONSOLE=0` before `bash` to skip the web console. If the server
 runs as a systemd service, it warns players over RCON (if RCON is on) and restarts the service.
 If it finds the wrong folder or several, give it the right one:
 
@@ -22,6 +23,33 @@ curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install
 Run the same line again to update.
 
 Manual install: copy `dist/FriendNPCs.jar` into `plugins/` and restart (not `/reload`).
+
+## Web console
+
+A website for the server: the live log, who's online (world, ping, health, game mode), and a box
+to type commands into, as the server console. Tab completes, the up and down arrows go through
+what you typed before, and "Say" mode talks in chat as `[Server]`. Click a player to message,
+kick, ban, op/deop them or change their game mode. It works on a phone too.
+
+It's its own plugin, `WebConsole.jar`, and listens on port **8123**. Only Tailscale and home
+network addresses get an answer, so it's never on the internet and there's no port to forward.
+On a device in your tailnet, open:
+
+```
+http://<the VM's Tailscale IP>:8123/
+```
+
+(`tailscale ip -4` on the VM prints the IP; the installer and `/webconsole` print the whole address.)
+
+- **Password:** made on first start. It's in `plugins/WebConsole/config.yml`, in the server log,
+  and printed at the end of the installer. Change it in game or in the console with
+  `/webconsole password <new>`; that logs every browser out.
+- A login lasts 30 days on that browser. Five wrong passwords lock that address out for a minute.
+- Every command sent from the site goes in the server log with the address it came from.
+- `config.yml` has the port, the bind address and the `allow` list of address ranges.
+- If `ufw` is on, allow the port on the Tailscale interface:
+  `ufw allow in on tailscale0 to any port 8123 proto tcp`.
+- Remove it: delete `plugins/WebConsole.jar` and restart.
 
 ## What's in it
 
@@ -154,10 +182,13 @@ are all still there when it comes back.
 | `/friends bosstest <id> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
 | `/friends boss status\|stop\|hit\|move\|loot` | op | boss fight controls (`loot` drops all the unique items) |
 | `/friends sethome\|spawn\|despawn\|intro\|give\|reset\|reload` | op | admin (`/friends help`) |
+| `/webconsole` | op | the web console's address |
+| `/webconsole password <new>` | op | change the web console's password (8+ characters) |
 
 `/friends intro`/`sethome`/`setcar` also take coordinates, so they work from the console or RCON.
 
 ## Building
 
-Java 25 and Maven: `mvn package` gives `target/FriendNPCs-1.0.0.jar`.
+Java 25 and Maven: `mvn package` gives `target/FriendNPCs-1.0.0.jar`. The web console is its own
+project: `cd webconsole && mvn package` gives `webconsole/target/WebConsole-1.0.0.jar`.
 Skins are drawn by `tools/skins.py` (needs Pillow): `python3 tools/skins.py preview.png`.

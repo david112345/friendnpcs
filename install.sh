@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installs (or updates) FriendNPCs on a Paper server.
+# Installs (or updates) FriendNPCs, and the WebConsole plugin (a website for the server's log,
+# who's online and commands), on a Paper server. WEBCONSOLE=0 skips the web console.
 #
 #   curl -fsSL https://raw.githubusercontent.com/david112345/friendnpcs/main/install.sh | bash
 #
@@ -13,6 +14,8 @@
 set -euo pipefail
 
 JAR_URL="${JAR_URL:-https://raw.githubusercontent.com/david112345/friendnpcs/main/dist/FriendNPCs.jar}"
+WEB_URL="${WEB_URL:-https://raw.githubusercontent.com/david112345/friendnpcs/main/dist/WebConsole.jar}"
+WEBCONSOLE="${WEBCONSOLE:-1}"
 SERVER_DIR="${SERVER_DIR:-}"
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
@@ -53,21 +56,36 @@ prop() { grep -E "^$1=" "$SERVER_DIR/server.properties" 2>/dev/null | head -1 | 
 
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
-say "Downloading FriendNPCs..."
-if command -v curl >/dev/null; then
-    curl -fsSL --retry 3 -o "$tmp" "$JAR_URL" || die "Download failed: $JAR_URL"
-elif command -v wget >/dev/null; then
-    wget -qO "$tmp" "$JAR_URL" || die "Download failed: $JAR_URL"
-else
-    die "Need curl or wget."
-fi
-[ "$(head -c 2 "$tmp")" = "PK" ] || die "That download isn't a jar. Is the GitHub repo still public?"
+
+fetch() {
+    # fetch <url>: download into $tmp and check it's a jar
+    if command -v curl >/dev/null; then
+        curl -fsSL --retry 3 -o "$tmp" "$1" || die "Download failed: $1"
+    elif command -v wget >/dev/null; then
+        wget -qO "$tmp" "$1" || die "Download failed: $1"
+    else
+        die "Need curl or wget."
+    fi
+    [ "$(head -c 2 "$tmp")" = "PK" ] || die "That download isn't a jar. Is the GitHub repo still public?"
+}
+
+place() {
+    # place <name>: put $tmp in plugins/<name>.jar, replacing older copies
+    rm -f "$SERVER_DIR"/plugins/"$1"*.jar
+    install -m 644 "$tmp" "$SERVER_DIR/plugins/$1.jar"
+    chown --reference="$SERVER_DIR/plugins" "$SERVER_DIR/plugins/$1.jar" 2>/dev/null || true
+    say "Installed plugins/$1.jar"
+}
 
 mkdir -p "$SERVER_DIR/plugins"
-rm -f "$SERVER_DIR"/plugins/FriendNPCs*.jar
-install -m 644 "$tmp" "$SERVER_DIR/plugins/FriendNPCs.jar"
-chown --reference="$SERVER_DIR/plugins" "$SERVER_DIR/plugins/FriendNPCs.jar" 2>/dev/null || true
-say "Installed plugins/FriendNPCs.jar"
+say "Downloading FriendNPCs..."
+fetch "$JAR_URL"
+place FriendNPCs
+if [ "$WEBCONSOLE" != "0" ]; then
+    say "Downloading WebConsole..."
+    fetch "$WEB_URL"
+    place WebConsole
+fi
 
 # ---------------------------------------------------------------- restart
 
@@ -136,3 +154,32 @@ Done. In game:
   /friends               hints for finding the boys
 Players get a prompt for the skin pack on join. It comes through the Minecraft port; nothing to forward.
 EOF
+
+if [ "$WEBCONSOLE" != "0" ]; then
+    cfg="$SERVER_DIR/plugins/WebConsole/config.yml"
+    port="$(grep -E '^port:' "$cfg" 2>/dev/null | head -1 | awk '{print $2}' | tr -d '"\r' || true)"
+    port="${port:-8123}"
+    for _ in $(seq 1 15); do
+        grep -qE '^password: *"?[^" ]' "$cfg" 2>/dev/null && break
+        [ -n "$unit" ] || break
+        sleep 2
+    done
+    pass="$(grep -E '^password:' "$cfg" 2>/dev/null | head -1 | cut -d: -f2- | sed 's/^ *//; s/^"//; s/"$//' | tr -d '\r' || true)"
+    echo
+    echo "Web console (live log, who's online, commands). Open it on a device on your Tailscale or home network:"
+    ts="$(tailscale ip -4 2>/dev/null | head -1 || true)"
+    [ -n "$ts" ] && echo "  http://$ts:$port/   (Tailscale)"
+    for ip in $(hostname -I 2>/dev/null); do
+        case "$ip" in
+            10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) echo "  http://$ip:$port/   (home network)";;
+        esac
+    done
+    if [ -n "$pass" ]; then
+        echo "  Password: $pass   (change it in game with /webconsole password <new>)"
+    else
+        echo "  The password is made when the server starts with it: look in $cfg"
+    fi
+    if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
+        echo "  ufw is on. If the page doesn't load:  ufw allow in on tailscale0 to any port $port proto tcp"
+    fi
+fi

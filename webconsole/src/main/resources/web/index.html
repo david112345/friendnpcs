@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Server console</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+
+<section id="login" hidden>
+  <form id="login-form" class="card">
+    <h1>Server console</h1>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" autofocus required>
+    <button type="submit">Log in</button>
+    <p id="login-error" class="error" role="alert"></p>
+    <p class="hint">The password is in <code>plugins/WebConsole/config.yml</code>, or type <code>/webconsole</code> in game.</p>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <header>
+    <div class="title">
+      <span id="dot" class="dot" title="Connection"></span>
+      <strong id="motd">Server</strong>
+      <span id="version" class="muted"></span>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="label">Online</span><span id="s-online">–</span></div>
+      <div class="stat"><span class="label">TPS</span><span id="s-tps">–</span></div>
+      <div class="stat"><span class="label">MSPT</span><span id="s-mspt">–</span></div>
+      <div class="stat"><span class="label">RAM</span><span id="s-mem">–</span></div>
+      <div class="stat"><span class="label">Up</span><span id="s-up">–</span></div>
+      <button id="logout" class="ghost" type="button">Log out</button>
+    </div>
+  </header>
+
+  <div class="body">
+    <aside id="players-panel">
+      <h2>Players <span id="p-count" class="muted"></span></h2>
+      <ul id="players"></ul>
+      <p id="no-players" class="muted">Nobody's on.</p>
+    </aside>
+
+    <section id="console">
+      <div class="toolbar">
+        <input id="filter" type="search" placeholder="Filter log…" aria-label="Filter log">
+        <label class="check"><input id="wrap" type="checkbox" checked> Wrap</label>
+        <button id="clear" class="ghost" type="button">Clear</button>
+      </div>
+      <div id="log" tabindex="0" aria-live="off"></div>
+      <button id="jump" type="button" hidden>↓ New lines</button>
+      <form id="cmd-form" autocomplete="off">
+        <select id="mode" aria-label="Send as">
+          <option value="cmd">Command</option>
+          <option value="say">Say</option>
+        </select>
+        <div class="cmd-wrap">
+          <input id="cmd" type="text" placeholder="Type a command (Tab completes, ↑ ↓ history)" spellcheck="false" autocapitalize="off">
+          <ul id="suggest" hidden></ul>
+        </div>
+        <button type="submit">Send</button>
+      </form>
+    </section>
+  </div>
+</main>
+
+<dialog id="player-dialog">
+  <form method="dialog" class="card">
+    <h2 id="pd-name"></h2>
+    <p id="pd-info" class="muted"></p>
+    <div class="actions">
+      <button type="button" data-act="msg">Message</button>
+      <button type="button" data-act="survival">Survival</button>
+      <button type="button" data-act="creative">Creative</button>
+      <button type="button" data-act="spectator">Spectator</button>
+      <button type="button" data-act="op">Op</button>
+      <button type="button" data-act="deop">Deop</button>
+      <button type="button" data-act="kick" class="danger">Kick</button>
+      <button type="button" data-act="ban" class="danger">Ban</button>
+    </div>
+    <button value="close" class="ghost">Close</button>
+  </form>
+</dialog>
+
+</body>
+</html>
