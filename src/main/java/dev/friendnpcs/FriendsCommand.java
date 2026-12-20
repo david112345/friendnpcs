@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm", "pokertest", "smitetest", "tabletest");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm", "pokertest", "smitetest", "tabletest", "honey");
 
     private final FriendNPCsPlugin plugin;
 
@@ -185,6 +185,28 @@ final class FriendsCommand implements TabExecutor {
                         + (n > 0 ? ", " + n + " summons sent home." : "."), NamedTextColor.GREEN);
                 if (t != sender) t.sendMessage(Component.text("The boys have calmed down. You're forgiven.", NamedTextColor.GREEN));
             }
+            case "honey" -> {
+                HoneyKeeper hk = plugin.honey();
+                String what = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+                if (what.equals("remove")) {
+                    hk.remove();
+                    msg(sender, "The Honey Keeper is gone. He comes back the next time someone bottles a full hive.", NamedTextColor.YELLOW);
+                } else if (what.equals("here") && sender instanceof Player self) {
+                    hk.setHome(self.getLocation());
+                    msg(sender, "The Honey Keeper lives here now.", NamedTextColor.GOLD);
+                } else if (args.length >= 5 && Bukkit.getWorld(args[1]) != null) {
+                    try {
+                        hk.setHome(new Location(Bukkit.getWorld(args[1]), Double.parseDouble(args[2]), Double.parseDouble(args[3]),
+                                Double.parseDouble(args[4]), args.length > 5 ? Float.parseFloat(args[5]) : 0f, 0f));
+                        msg(sender, "The Honey Keeper lives there now.", NamedTextColor.GOLD);
+                    } catch (NumberFormatException ex) {
+                        msg(sender, "Coordinates must be numbers.", NamedTextColor.RED);
+                    }
+                } else {
+                    msg(sender, hk.where(), NamedTextColor.GOLD);
+                    msg(sender, "/friends honey here | <world x y z [yaw]> | remove", NamedTextColor.GRAY);
+                }
+            }
             case "tabletest" -> {
                 Location at;
                 if (args.length >= 5 && Bukkit.getWorld(args[1]) != null) {
@@ -333,6 +355,7 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
         msg(s, "/friends calm [player] - forgive them, clear the friends' effects and summons", NamedTextColor.GRAY);
         msg(s, "/friends tabletest [world x y z [yaw]] - a 10-second preview of the cash game's table", NamedTextColor.GRAY);
+        msg(s, "/friends honey [here | world x y z [yaw] | remove] - where the Honey Keeper lives, or move him", NamedTextColor.GRAY);
         msg(s, "/friends smitetest <id> [player | world x y z] - preview a friend's finisher (it kills!) or run it on a dummy", NamedTextColor.GRAY);
         msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);
@@ -458,6 +481,9 @@ final class FriendsCommand implements TabExecutor {
             for (Friend f : plugin.friends().all()) out.add(f.id);
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("calm"))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("honey")) {
+            out.addAll(List.of("here", "remove"));
+            for (World w : Bukkit.getWorlds()) out.add(w.getName());
         } else if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
             for (Items.Kind k : Items.Kind.values()) out.add(k.name().toLowerCase(Locale.ROOT));
         }

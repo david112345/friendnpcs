@@ -493,3 +493,89 @@ bosses:
   lucky-pod-dodge: 0.2       # Alex's Lucky Snus Tin: chance a hit misses
   stash-cooldown-seconds: 120
   black-book-cooldown-seconds: 90
+
+# The Honey Keeper: a villager who loves honey a little too much. He shows up the first time
+# someone bottles (or shears) a full beehive, and lives where he appeared.
+# Right-click him to talk; hand him honey and he pays emeralds. /friends honey moves him.
+honey-keeper:
+  enabled: true
+  name: "Honey Keeper"
+  appear-on-harvest: true
+  chat-radius: 12
+  max-emeralds-per-day: 16    # per player, per Minecraft day
+  pay:
+    honey-bottle: 1           # emeralds (he gives the bottle back)
+    honey-block: 4
+  appear-lines:
+    - "Did someone just... open a hive? A FULL one?"
+    - "I followed that smell across three biomes. Sorry. I'm a little out of breath. And a little flushed."
+    - "I'm the Honey Keeper. I live here now. Near the honey. Bring me some sometime. Please. Soon."
+  talk-lines:
+    - "Have you ever held a jar of honey up to the sunlight? Slowly? ...No. I can tell you haven't."
+    - "The way it drips. Unhurried. It knows you'll wait for it."
+    - "Golden. Thick. Still warm from the hive. Excuse me, I need to sit down."
+    - "Some men like wine. I like something that clings."
+    - "I don't eat honey. I court it."
+    - "Honey never spoils. Three thousand years in a tomb and still sweet, still ready. I respect that so much."
+    - "I put it on my toast. Then on more toast. Then I stopped pretending it was about the toast."
+    - "The bees work all summer just to make something that soft. Imagine being wanted like that."
+    - "Never stir honey fast. Honey likes to be stirred slowly. Patiently. With intention."
+    - "Raw. Unfiltered. Still warm. My three favourite words."
+    - "Clover honey is sweet and polite. Buckwheat honey is dark and has opinions. I've been with both."
+    - "I licked the spoon. Then I licked it again. I'm not proud. I'm thriving."
+    - "My doctor said cut back on sugar. I said honey isn't sugar, honey is a lifestyle. He's not my doctor anymore."
+    - "People ask if I'm married. I tell them I'm committed. To the hive."
+    - "Sticky fingers are the sign of a life well lived."
+    - "Sometimes at night I go out to the hives and just... listen to the humming. Mmm."
+    - "You smell faintly of clover. Have you been near the bees? ...Lucky."
+    - "Warm a spoonful in your mouth before you swallow. Let it take its time. Everything good takes its time."
+    - "Manuka honey costs a fortune and it's worth every emerald. Some things you just have to treat yourself to."
+    - "I wrote the hive a poem. It was mostly sighing."
+  given-lines:
+    - "For me? Oh. Oh, it's still warm. Give me a moment."
+    - "A whole bottle. You shouldn't have. You absolutely should have. Do it again."
+    - "Look at that colour. Like a sunset that wants to be held. Here, take these before I say something I regret."
+    - "*holds it to his cheek* Thank you. I'm going to need some privacy with this one."
+    - "You know exactly what I like, don't you. Here. Emeralds. Go. Before I get emotional."
+    - "Mmm. Wildflower. Bold of you. Here's your bottle back, I'll be... busy."
+    - "*inhales deeply* Oh, that's the good stuff. You can have the bottle back. I've already said goodbye to it."
+  block-lines:
+    - "A whole BLOCK. Do you know what you've done to me?"
+    - "It's so... firm. And yet it gives. Here, emeralds, take them, take all of them."
+    - "I'm going to lie on this. Don't follow me."
+    - "You brought me a block of honey. I think this is the closest I've come to being proposed to."
+  comb-lines:
+    - "Honeycomb. Every little cell sealed up tight. Keep it, keep it, I just wanted to look."
+    - "Wax and honey all wrapped up, like a present you open with your teeth. You keep that one. I'm fine. I'm fine."
+    - "Ooh, the comb. That's honey with the lights still on."
+  sugar-lines:
+    - "Sugar? Sugar is honey with no soul."
+    - "Put that away. We don't do that here."
+    - "White sugar is for people who are afraid of feelings."
+  bottle-lines:
+    - "An empty bottle. So much potential. Go. Fill it. Come back to me."
+    - "Empty? That's the saddest thing I've ever seen. There's a hive right over there."
+  too-much-lines:
+    - "I can't. I've had too much today. I need to lie down somewhere cool."
+    - "No more, no more. I'm still recovering from the last one. Come back tomorrow."
+  harvest-lines:
+    - "Did you just bottle that? Right in front of me? Bold. I like bold."
+    - "Gently! She gave you everything she had. Be gentle with her."
+    - "That sound. A full hive giving it up. Gets me every time."
+    - "Oh, don't mind me. I'm just watching. Respectfully. Intensely."
+  bee-lines:
+    - "Listen to them hum. Like a lullaby that wants something."
+    - "Hello, ladies. Working hard? Working hard for me?"
+    - "Every bee makes a twelfth of a teaspoon of honey in her whole life. A twelfth. For me. I could cry."
+    - "The queen never leaves the hive. Everything she wants comes to her. Goals."
+  idle-lines:
+    - "*sniffs the air* Someone nearby has honey. I can feel it."
+    - "Mmm. Honey. Sorry. That one just slipped out."
+    - "Is it warm out here or is it just thinking about honey?"
+    - "I'd do anything for a spoonful right now. Anything. Within reason. Mostly within reason."
+    - "*hums to himself, a little too breathily*"
+    - "Some people meditate. I watch honey pour."
+  hit-lines:
+    - "Ow! Rough. The bees don't even do that, and they have stingers."
+    - "Easy! Bruise me and the honey goes sour."
+    - "If you wanted my attention, a honey bottle works much better."

@@ -156,6 +156,14 @@ friend's unique item:
 Every win also gives 4 tokens, diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
 tokens are gone. `/friends` shows hints as your friendship grows.
 
+**The Honey Keeper.** Not one of the boys: a villager who loves honey far too much. He shows up
+the first time anyone bottles (or shears) a full beehive, with a swarm of bees, and lives where he
+appeared. Right-click him and he gushes about honey, a little too breathily. Hand him a honey
+bottle (1 emerald, and he gives the bottle back) or a honey block (4 emeralds), up to 16 emeralds
+per player per Minecraft day. He reacts when you harvest a hive near him, mutters to himself near
+bees, and can't be hurt. `/friends honey` says where he lives; `/friends honey here` moves him. His
+lines are in `config.yml` under `honey-keeper`.
+
 **Skins.** Drawn skins ship in a small resource pack that players are offered on join. It's served
 from the Minecraft port itself, so there's nothing to forward. Put a Minecraft username in a
 friend's `skin:` in `config.yml` to use that account's skin instead.
@@ -173,6 +181,7 @@ are all still there when it comes back.
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
+| `/friends honey [here \| world x y z \| remove]` | op | where the Honey Keeper lives; move or remove him |
 | `/friends tabletest [world x y z [yaw]]` | op | a 10-second preview of the cash game's table with bots in every seat |
 | `/friends pokertest [hands]` | op | plays an all-bot cash game and checks no chips appear or vanish |
 | `/friends calm [player]` | op | every friend forgives the player; clears the bad effects and sends their summons home |

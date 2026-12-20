@@ -35,6 +35,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private Houses houses;
     private Bosses bosses;
     private Retaliation retaliation;
+    private HoneyKeeper honey;
 
     public static FriendNPCsPlugin get() {
         return instance;
@@ -54,6 +55,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     public Retaliation retaliation() {
         return retaliation;
+    }
+
+    public HoneyKeeper honey() {
+        return honey;
     }
 
     public Houses houses() {
@@ -153,11 +158,14 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(cars, this);
         bosses = new Bosses(this);
         getServer().getPluginManager().registerEvents(bosses, this);
+        honey = new HoneyKeeper(this);
+        getServer().getPluginManager().registerEvents(honey, this);
 
         Bukkit.getScheduler().runTaskTimer(this, friends::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, cars::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, bosses::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
+        Bukkit.getScheduler().runTaskTimer(this, honey::tick, 40L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, houses::autoTick, 200L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, houses::tick, 600L, 20L * 60 * getConfig().getLong("houses.check-minutes", 5));
     }
@@ -171,6 +179,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         if (skinPack != null) skinPack.stop();
         if (cars != null) cars.despawn();
         if (friends != null) friends.despawnAll();
+        if (honey != null) honey.despawn();
         data.save();
         Bukkit.getScheduler().cancelTasks(this);
         HandlerList.unregisterAll(this);
