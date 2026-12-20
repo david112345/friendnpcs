@@ -70,9 +70,13 @@ white, hearts red, diamonds blue, clubs green.
 
 **Cash Game.** After your first High Stakes game, the casino's Cash Game button opens (once you've
 won his car, the High Stakes button takes you there too, since he won't put the car up again): full-table
-no-limit Hold'em for emeralds, you against Alex and all 9 of his girls, drawn as a real table with
-every seat, stack and the board. Buy in for 32 emeralds (1000 chips), cash out between hands at the
-same rate. This Alex is a lot harder: he reads what your betting says you're holding, and he keeps
+no-limit Hold'em for emeralds, you against Alex and all 9 of his girls, at a real table that appears
+in front of you. Everyone sits in a circle round it, Jynxzi deals in a suit (name and skin are under
+`poker.cash.dealer`), and you hold your two cards in your hands, right and left. The board is laid on
+the felt, name tags over each seat show stacks and what everyone just did, and chips slide to whoever
+wins the pot (sparkles, chimes and fireworks when it's you). The menu only pops up on your turn. Your
+own hand items are put aside while you play and handed back when you leave. Buy in for 32 emeralds
+(1000 chips), cash out between hands at the same rate. This Alex is a lot harder: he reads what your betting says you're holding, and he keeps
 notes on how you play (how often you raise, bluff, or fold to a bet) from game to game and plays
 against it. The girls play the same way, a bit sloppier. Nobody cheats: no bot ever sees anyone
 else's cards. His face is harder to read here too.
@@ -141,6 +145,7 @@ are all still there when it comes back.
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
+| `/friends tabletest [world x y z [yaw]]` | op | a 10-second preview of the cash game's table with bots in every seat |
 | `/friends pokertest [hands]` | op | plays an all-bot cash game and checks no chips appear or vanish |
 | `/friends calm [player]` | op | every friend forgives the player; clears the bad effects and sends their summons home |
 | `/friends setcar <id>` | op | park a friend's car where you stand (or `<id> <world> <x> <y> <z> [yaw]`) |

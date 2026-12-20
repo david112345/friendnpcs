@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm", "pokertest", "smitetest");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm", "pokertest", "smitetest", "tabletest");
 
     private final FriendNPCsPlugin plugin;
 
@@ -185,6 +185,25 @@ final class FriendsCommand implements TabExecutor {
                         + (n > 0 ? ", " + n + " summons sent home." : "."), NamedTextColor.GREEN);
                 if (t != sender) t.sendMessage(Component.text("The boys have calmed down. You're forgiven.", NamedTextColor.GREEN));
             }
+            case "tabletest" -> {
+                Location at;
+                if (args.length >= 5 && Bukkit.getWorld(args[1]) != null) {
+                    try {
+                        at = new Location(Bukkit.getWorld(args[1]), Double.parseDouble(args[2]), Double.parseDouble(args[3]),
+                                Double.parseDouble(args[4]), args.length > 5 ? Float.parseFloat(args[5]) : 0f, 0f);
+                    } catch (NumberFormatException ex) {
+                        msg(sender, "Coordinates must be numbers.", NamedTextColor.RED);
+                        return true;
+                    }
+                } else if (sender instanceof Player self) {
+                    at = self.getLocation();
+                } else {
+                    msg(sender, "/friends tabletest [world x y z [yaw]]", NamedTextColor.RED);
+                    return true;
+                }
+                CashTable.preview(plugin, plugin.friends().get("alex"), at);
+                msg(sender, "Setting up the cash table for a 10-second preview.", NamedTextColor.YELLOW);
+            }
             case "smitetest" -> {
                 Friend f = friendArg(sender, args);
                 if (f == null) return true;
@@ -313,6 +332,7 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
         msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
         msg(s, "/friends calm [player] - forgive them, clear the friends' effects and summons", NamedTextColor.GRAY);
+        msg(s, "/friends tabletest [world x y z [yaw]] - a 10-second preview of the cash game's table", NamedTextColor.GRAY);
         msg(s, "/friends smitetest <id> [player | world x y z] - preview a friend's finisher (it kills!) or run it on a dummy", NamedTextColor.GRAY);
         msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);

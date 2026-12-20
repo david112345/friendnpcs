@@ -143,6 +143,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(Poker.listener(), this);
         getServer().getPluginManager().registerEvents(CashTable.listener(), this);
+        getServer().getPluginManager().registerEvents(TableScene.listener(), this);
+        for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) TableScene.restoreHands(this, online); // after a reload
         retaliation = new Retaliation(this);
         getServer().getPluginManager().registerEvents(retaliation, this);
         houses = new Houses(this);

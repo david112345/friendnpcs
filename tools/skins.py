@@ -509,6 +509,40 @@ def girl(name):
     return s.save(name)
 
 
+
+# ---------------------------------------------------------------- the dealer at Alex's cash game
+# (named Jynxzi in config.yml): messy brown hair, black suit, white shirt, black bow tie.
+
+def dealer():
+    s = Skin({"S": SKIN, "s": SKIN_SH, "W": WHITE, "E": (60, 45, 30, 255), "M": MOUTH, "T": TEETH,
+              "H": (92, 60, 36, 255), "h": (70, 44, 26, 255), "K": (24, 24, 28, 255), "k": (40, 40, 46, 255),
+              "P": (238, 238, 240, 255), "B": (12, 12, 14, 255), "G": (200, 170, 60, 255), "O": (20, 20, 22, 255)})
+    s.draw(HEAD, "front", [
+        "HhHHhHHH",
+        "HHhHHHhH",
+        "HSSSSSSh",
+        "SSSSSSSS",
+        "SWESSWES",
+        "SSSssSSS",
+        "SSMTTMSS",
+        "SSSSSSSS",
+    ])
+    side_head(s, ["HHhHHHHH", "HhHHHhHH", "HHHHHHHS", "HHHHHSSS", "HHHSSSSS", "HHSSSSSS", "HSSSSSSS", "SSSSSSSS"])
+    s.fill(HEAD, "top", "H")
+    s.draw(HEAD, "back", ["HHhHHhHH", "HhHHHHhH", "HHHHhHHH", "HHhHHHHH", "HHHHHHHH", "hHHHHHHh", "SHHHHHHS", "SSSSSSSS"])
+    s.fill(HEAD, "bottom", "s")
+    # messy tufts sticking up (hat overlay, top rows only)
+    s.draw(HAT, "front", ["h.H..h.H", "........", "........", "........", "........", "........", "........", "........"])
+    # suit: black jacket open over a white shirt, bow tie, gold chip pin
+    s.draw_band(BODY, "KKKKKKKKKKKK")
+    s.draw(BODY, "front", ["KKPPPPKK", "KKBBBBKK", "KKPBBPKK", "KkPPPPkK", "KkPPPPkK", "KGkPPkkK",
+                           "KkkPPkkK", "KkkPPkkK", "KkkPPkkK", "KkkkkkkK", "KKkkkkKK", "KKKKKKKK"])
+    s.fill(BODY, "top", "K")
+    s.fill(BODY, "bottom", "K")
+    plain_limbs(s, "K", "S", "K", "O", cuff="P")
+    return s.save("dealer")
+
+
 # ---------------------------------------------------------------- preview
 
 def front_view(img, scale):
@@ -542,7 +576,7 @@ def head_views(img, scale):
 
 if __name__ == "__main__":
     skins = [("Luke", luke()), ("Alex", alex()), ("Derek", derek()), ("Cooper", cooper()),
-             ("Landon", landon()), ("???", boyfriend())] + [(n, girl(n)) for n in GIRLS]
+             ("Landon", landon()), ("???", boyfriend())] + [(n, girl(n)) for n in GIRLS] + [("Dealer", dealer())]
     if len(sys.argv) > 1:
         sc = 10
         col_w = 26 * 8 + 20

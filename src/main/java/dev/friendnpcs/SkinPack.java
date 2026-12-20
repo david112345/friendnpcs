@@ -42,7 +42,7 @@ import java.util.zip.ZipOutputStream;
  */
 final class SkinPack implements Listener {
 
-    static final List<String> SKINS = List.of("luke", "alex", "derek", "cooper", "landon", "landon_bf", "girl1", "girl2", "girl3");
+    static final List<String> SKINS = List.of("luke", "alex", "derek", "cooper", "landon", "landon_bf", "girl1", "girl2", "girl3", "dealer");
     private static final UUID PACK_ID = UUID.nameUUIDFromBytes("friendnpcs:skins".getBytes(StandardCharsets.UTF_8));
     private static final Key HOOK = Key.key("friendnpcs", "skin_pack");
     private static final byte[] GET = "GET ".getBytes(StandardCharsets.US_ASCII);
@@ -111,6 +111,13 @@ final class SkinPack implements Listener {
             for (String path : new String[]{"assets/friendnpcs/items/nic_tin.json",
                     "assets/friendnpcs/models/item/nic_tin.json", "assets/friendnpcs/textures/item/nic_tin.png"}) {
                 add(z, "pack/" + path, path);
+            }
+            // the cash game's playing cards
+            for (String c : TableScene.cardNames()) {
+                for (String path : new String[]{"assets/friendnpcs/items/card_" + c + ".json",
+                        "assets/friendnpcs/models/item/cards/" + c + ".json", "assets/friendnpcs/textures/item/cards/" + c + ".png"}) {
+                    add(z, "pack/" + path, path);
+                }
             }
         }
         return bytes.toByteArray();

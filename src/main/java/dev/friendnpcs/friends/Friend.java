@@ -90,7 +90,19 @@ public abstract class Friend {
     }
 
     public boolean canRespawnNow() {
-        return System.currentTimeMillis() >= respawnAtMs;
+        return !away && System.currentTimeMillis() >= respawnAtMs;
+    }
+
+    private boolean away;
+
+    /** Away = gone from the world for now (Alex at his own poker table). Back on the next tick after. */
+    public void setAway(boolean a) {
+        away = a;
+        if (a && body != null) despawn();
+    }
+
+    public boolean isAway() {
+        return away;
     }
 
     public long respawnInSeconds() {
