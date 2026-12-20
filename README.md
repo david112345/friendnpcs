@@ -161,7 +161,8 @@ the first time anyone bottles (or shears) a full beehive, with a swarm of bees, 
 appeared. Right-click him and he gushes about honey, a little too breathily. Hand him a honey
 bottle (1 emerald, and he gives the bottle back) or a honey block (4 emeralds), up to 16 emeralds
 per player per Minecraft day. He reacts when you harvest a hive near him, mutters to himself near
-bees, and can't be hurt. `/friends honey` says where he lives; `/friends honey here` moves him. His
+bees, and can't be hurt. He's got sound effects too: sighs, giggles, humming, glugging the honey
+down, and a full climbing swoon for the big moments (`honey-keeper.sounds: false` turns them off). `/friends honey` says where he lives; `/friends honey here` moves him. His
 lines are in `config.yml` under `honey-keeper`.
 
 **Skins.** Drawn skins ship in a small resource pack that players are offered on join. It's served

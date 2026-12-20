@@ -502,6 +502,8 @@ honey-keeper:
   name: "Honey Keeper"
   appear-on-harvest: true
   chat-radius: 12
+  sounds: true                # sighs, giggles, humming, gulping, swooning (all vanilla sounds)
+  sound-volume: 1.0
   max-emeralds-per-day: 16    # per player, per Minecraft day
   pay:
     honey-bottle: 1           # emeralds (he gives the bottle back)

@@ -91,6 +91,13 @@ public final class HoneyKeeper implements Listener {
     }
 
     private void sayTo(Player p, String text) {
+        if (text == null) return;
+        p.sendMessage(line(text));
+        voice(text);
+    }
+
+    /** A line with no voice, for moments that play their own sounds. */
+    private void quiet(Player p, String text) {
         if (text != null) p.sendMessage(line(text));
     }
 
@@ -99,6 +106,7 @@ public final class HoneyKeeper implements Listener {
         if (text == null || body == null) return;
         int r = plugin.getConfig().getInt("honey-keeper.chat-radius", 12);
         for (Player p : body.getLocation().getNearbyPlayers(r)) p.sendMessage(line(text));
+        voice(text);
     }
 
     /** A line from the list that isn't the one this player heard last time. */
@@ -190,6 +198,7 @@ public final class HoneyKeeper implements Listener {
 
         Location head = body.getLocation().add(0, 2.1, 0);
         if (rng().nextInt(3) == 0) body.getWorld().spawnParticle(Particle.DRIPPING_HONEY, head, 1, 0.25, 0.05, 0.25, 0);
+        if (rng().nextInt(8) == 0) sfx(Sound.BLOCK_BEEHIVE_DRIP, 0.9f + rng().nextFloat() * 0.3f, 0.35f, 0);
 
         long now = System.currentTimeMillis();
         if (now >= nextIdleMs) {
@@ -212,6 +221,85 @@ public final class HoneyKeeper implements Listener {
         return false;
     }
 
+    // ================================================================ sounds
+    // All vanilla sounds, so nobody needs anything extra: a villager's "hmm" pitched down is a
+    // sigh, pitched up is a giggle, and a run of them climbing is him losing it over honey.
+
+    private enum Mood { SIGH, GIGGLE, HUM, SWOON, OOH, SAD, NO }
+
+    private boolean soundsOn() {
+        return plugin.getConfig().getBoolean("honey-keeper.sounds", true);
+    }
+
+    /** Plays a sound at his position after a delay (ticks). */
+    private void sfx(Sound s, float pitch, float volume, long delay) {
+        if (!soundsOn()) return;
+        float vol = volume * (float) plugin.getConfig().getDouble("honey-keeper.sound-volume", 1.0);
+        Runnable play = () -> {
+            if (body != null && body.isValid()) {
+                body.getWorld().playSound(body.getLocation().add(0, 1.6, 0), s, org.bukkit.SoundCategory.NEUTRAL, vol,
+                        Math.max(0.5f, Math.min(2f, pitch)));
+            }
+        };
+        if (delay <= 0) play.run();
+        else Bukkit.getScheduler().runTaskLater(plugin, play, delay);
+    }
+
+    /** Picks how a line sounds from what it says. */
+    private void voice(String text) {
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+        Mood m;
+        if (t.contains("fuck") || t.contains("omg") || t.contains("!") || text.matches(".*\\b[A-Z]{4,}\\b.*")) m = Mood.SWOON;
+        else if (t.contains("*hums")) m = Mood.HUM;
+        else if (t.contains("mmm") || t.contains("sigh") || t.contains("sit down") || t.contains("moment") || t.contains("lie down")) m = Mood.SIGH;
+        else if (t.contains("saddest") || t.contains("empty")) m = Mood.SAD;
+        else {
+            int r = rng().nextInt(10);
+            m = r < 4 ? Mood.SIGH : r < 7 ? Mood.HUM : Mood.GIGGLE;
+        }
+        mood(m, 0);
+    }
+
+    private void mood(Mood m, long at) {
+        switch (m) {
+            case SIGH -> { // a long, low "hmmmm... hm"
+                sfx(Sound.ENTITY_VILLAGER_AMBIENT, 0.75f, 1f, at);
+                sfx(Sound.ENTITY_VILLAGER_AMBIENT, 0.62f, 0.9f, at + 7);
+                sfx(Sound.BLOCK_HONEY_BLOCK_SLIDE, 0.6f, 0.5f, at + 12);
+            }
+            case GIGGLE -> {
+                sfx(Sound.ENTITY_VILLAGER_YES, 1.5f, 0.9f, at);
+                sfx(Sound.ENTITY_VILLAGER_YES, 1.75f, 0.8f, at + 3);
+                sfx(Sound.ENTITY_VILLAGER_YES, 1.6f, 0.7f, at + 6);
+            }
+            case HUM -> { // a little tune
+                float[] tune = {0.79f, 0.94f, 1.06f, 0.94f, 1.19f};
+                for (int i = 0; i < tune.length; i++) sfx(Sound.BLOCK_NOTE_BLOCK_FLUTE, tune[i], 0.6f, at + i * 5L);
+                sfx(Sound.ENTITY_VILLAGER_AMBIENT, 0.9f, 0.6f, at + 2);
+            }
+            case SWOON -> { // climbing "hm hm hm HM HMMM", a squeal, sparkles, then a long exhale
+                float[] up = {0.8f, 0.95f, 1.1f, 1.3f, 1.5f, 1.75f};
+                for (int i = 0; i < up.length; i++) sfx(Sound.ENTITY_VILLAGER_YES, up[i], 1f, at + i * 3L);
+                sfx(Sound.ENTITY_VILLAGER_CELEBRATE, 1.3f, 1f, at + 19);
+                float[] chime = {1.0f, 1.26f, 1.5f, 2.0f};
+                for (int i = 0; i < chime.length; i++) sfx(Sound.BLOCK_AMETHYST_BLOCK_CHIME, chime[i], 0.8f, at + 20 + i * 2L);
+                sfx(Sound.ENTITY_VILLAGER_AMBIENT, 0.55f, 1f, at + 34);
+                sfx(Sound.BLOCK_HONEY_BLOCK_SLIDE, 0.55f, 0.6f, at + 38);
+            }
+            case OOH -> { // "ooOOooh"
+                sfx(Sound.ENTITY_VILLAGER_AMBIENT, 1.4f, 1f, at);
+                sfx(Sound.ENTITY_VILLAGER_AMBIENT, 1.7f, 1f, at + 5);
+                sfx(Sound.ENTITY_VILLAGER_AMBIENT, 1.1f, 1f, at + 10);
+                sfx(Sound.BLOCK_BEEHIVE_DRIP, 1f, 1f, at + 12);
+            }
+            case SAD -> {
+                sfx(Sound.ENTITY_VILLAGER_AMBIENT, 0.6f, 1f, at);
+                sfx(Sound.ENTITY_VILLAGER_NO, 0.7f, 0.8f, at + 8);
+            }
+            case NO -> sfx(Sound.ENTITY_VILLAGER_NO, 1f, 1f, at);
+        }
+    }
+
     // ================================================================ right-click
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -231,16 +319,17 @@ public final class HoneyKeeper implements Listener {
             case HONEY_BLOCK -> buy(p, hand, plugin.getConfig().getInt("honey-keeper.pay.honey-block", 4), "block-lines", false);
             case HONEYCOMB, HONEYCOMB_BLOCK -> {
                 sayTo(p, freshLine(p, "comb-lines"));
+                sfx(Sound.BLOCK_BEEHIVE_WORK, 1.2f, 0.8f, 0);
                 hearts(3);
             }
             case SUGAR, SUGAR_CANE -> {
-                sayTo(p, freshLine(p, "sugar-lines"));
+                quiet(p, freshLine(p, "sugar-lines"));
+                mood(Mood.NO, 0);
                 body.shakeHead();
             }
             case GLASS_BOTTLE -> sayTo(p, freshLine(p, "bottle-lines"));
             default -> {
                 sayTo(p, freshLine(p, "talk-lines"));
-                body.getWorld().playSound(body.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT, 1f, 0.9f);
             }
         }
     }
@@ -255,7 +344,9 @@ public final class HoneyKeeper implements Listener {
             paid[1] = 0;
         }
         if (paid[1] + pay > max) {
-            sayTo(p, freshLine(p, "too-much-lines"));
+            quiet(p, freshLine(p, "too-much-lines"));
+            mood(Mood.NO, 0);
+            sfx(Sound.ENTITY_PLAYER_BURP, 0.7f, 0.8f, 14);
             body.shakeHead();
             return;
         }
@@ -263,13 +354,21 @@ public final class HoneyKeeper implements Listener {
         hand.setAmount(hand.getAmount() - 1);
         if (returnBottle) give(p, new ItemStack(Material.GLASS_BOTTLE));
         if (pay > 0) give(p, new ItemStack(Material.EMERALD, pay));
-        sayTo(p, freshLine(p, linesKey));
+        quiet(p, freshLine(p, linesKey));
         hearts(6);
         Location at = body.getLocation().add(0, 1.2, 0);
         body.getWorld().spawnParticle(Particle.FALLING_HONEY, at, 25, 0.4, 0.5, 0.4, 0);
-        body.getWorld().playSound(at, Sound.BLOCK_HONEY_BLOCK_SLIDE, 1f, 0.8f);
-        body.getWorld().playSound(at, Sound.ENTITY_VILLAGER_CELEBRATE, 1f, 1.1f);
-        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.4f);
+        if (returnBottle) { // glug glug glug... aaah
+            for (int i = 0; i < 3; i++) sfx(Sound.ITEM_HONEY_BOTTLE_DRINK, 0.9f + i * 0.05f, 1f, 4 + i * 6L);
+            sfx(Sound.ENTITY_PLAYER_BURP, 0.8f, 0.7f, 26);
+            mood(Mood.SWOON, 32);
+        } else { // he flops onto the block
+            sfx(Sound.BLOCK_HONEY_BLOCK_FALL, 0.8f, 1f, 2);
+            for (int i = 0; i < 3; i++) sfx(Sound.BLOCK_HONEY_BLOCK_SLIDE, 0.7f + i * 0.1f, 1f, 6 + i * 6L);
+            mood(Mood.SWOON, 26);
+            mood(Mood.SIGH, 70);
+        }
+        if (soundsOn()) p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.4f);
     }
 
     private void hearts(int n) {
@@ -293,7 +392,8 @@ public final class HoneyKeeper implements Listener {
         long now = System.currentTimeMillis();
         if (hurtCooldown.getOrDefault(p.getUniqueId(), 0L) > now) return;
         hurtCooldown.put(p.getUniqueId(), now + 3000);
-        sayTo(p, freshLine(p, "hit-lines"));
+        quiet(p, freshLine(p, "hit-lines"));
+        sfx(Sound.ENTITY_VILLAGER_HURT, 1f, 1f, 0);
         body.shakeHead();
     }
 
@@ -341,7 +441,11 @@ public final class HoneyKeeper implements Listener {
             if (now < nextHarvestLineMs) return;
             nextHarvestLineMs = now + 20_000;
             body.lookAt(b.getLocation().add(0.5, 0.5, 0.5));
-            sayTo(p, pick(lines("harvest-lines")));
+            String hl = pick(lines("harvest-lines"));
+            if (hl != null) {
+                p.sendMessage(line(hl));
+                mood(Mood.OOH, 0);
+            }
             hearts(2);
         }
     }
@@ -370,6 +474,9 @@ public final class HoneyKeeper implements Listener {
             w.spawnParticle(Particle.FALLING_HONEY, at.clone().add(0, 1.5, 0), 40, 0.5, 0.6, 0.5, 0);
             w.playSound(at, Sound.BLOCK_HONEY_BLOCK_PLACE, 1f, 0.7f);
             w.playSound(at, Sound.ENTITY_VILLAGER_CELEBRATE, 1f, 1f);
+            w.playSound(at, Sound.BLOCK_BEEHIVE_WORK, 1f, 1f);
+            float[] chime = {0.7f, 0.89f, 1.06f, 1.41f, 1.78f};
+            for (int i = 0; i < chime.length; i++) sfx(Sound.BLOCK_NOTE_BLOCK_CHIME, chime[i], 0.9f, 2 + i * 3L);
             List<Bee> bees = new ArrayList<>();
             for (int i = 0; i < 4; i++) {
                 double a = i * Math.PI / 2;
