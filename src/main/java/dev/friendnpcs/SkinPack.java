@@ -107,6 +107,11 @@ final class SkinPack implements Listener {
                 String path = "assets/friendnpcs/textures/font/alex_" + m + ".png";
                 add(z, "pack/" + path, path);
             }
+            // items with their own look (Alex's tin)
+            for (String path : new String[]{"assets/friendnpcs/items/nic_tin.json",
+                    "assets/friendnpcs/models/item/nic_tin.json", "assets/friendnpcs/textures/item/nic_tin.png"}) {
+                add(z, "pack/" + path, path);
+            }
         }
         return bytes.toByteArray();
     }

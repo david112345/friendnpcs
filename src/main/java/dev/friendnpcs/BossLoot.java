@@ -24,7 +24,7 @@ final class BossLoot {
     static String uniqueName(String friend) {
         return switch (friend) {
             case "luke" -> "Luke's Aimbot (a bow whose arrows find their target)";
-            case "alex" -> "Alex's Lucky Pod (offhand: some hits just miss you)";
+            case "alex" -> "Alex's Lucky Snus Tin (offhand: some hits just miss you)";
             case "derek" -> "Derek's Little Black Book (calls his exes to fight for you)";
             case "cooper" -> "Dad's Pitchfork (a brutal trident; crops grow around you)";
             default -> "Landon's Stash (heals and shields you, never runs out)";
@@ -45,7 +45,7 @@ final class BossLoot {
         return switch (friend) {
             case "luke" -> "Aimbot bursts, a controller that comes back, lag-spike teleports. Later: his duo, bullet spirals, "
                     + "decoy clones (hit the wrong one and it bursts), and a nuke. Find the green circles.";
-            case "alex" -> "Pods fall where the circles are, vape clouds follow you, chips fan out. Later: a roulette wheel "
+            case "alex" -> "Zyn tins fall where the circles are, a nic-buzz cloud follows you, chips fan out. Later: a roulette wheel "
                     + "on the floor (get off the colour he calls), and a deck of cards.";
             case "derek" -> "Cologne sprays and Mustang charges across the whole arena. Later: hearts that come back, and "
                     + "while two of his girlfriends are around, he can't be hurt. Plus spinning breakup beams.";

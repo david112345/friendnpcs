@@ -1,6 +1,6 @@
 # FriendNPCs
 
-A Paper plugin (Minecraft 26.4) that puts the boys in the game as NPCs, plus a religion system.
+A Paper plugin (Minecraft 26.4) that puts the boys in the game as NPCs.
 Server-side only: players join with a normal client.
 
 ## Install
@@ -26,7 +26,18 @@ Manual install: copy `dist/FriendNPCs.jar` into `plugins/` and restart (not `/re
 ## What's in it
 
 **Friends.** Luke, Alex, Derek, Cooper and Landon. None of them exist until something strange
-happens in the world (`/friends` gives hints). Each has their own behaviour, mechanics and loot.
+happens in the world. `/friends` gives a hint for each one still missing, and the hints get
+clearer as more of the boys are found. You get one on join too, and the friends you've already
+found sometimes tell you where the others are. Each has their own behaviour, mechanics and loot.
+
+| Friend | How they show up (spoilers) |
+|---|---|
+| Luke | Every so often he posts coordinates in chat as `[Discord]`. His basement is there, 250 to 600 blocks out. |
+| Alex | Walk into a Trial Chamber. |
+| Derek | Tame a horse, donkey or mule. |
+| Cooper | Build a Wither. |
+| Landon | Put a music disc in a jukebox. |
+
 Right-click to talk (dialogue menus with choices), build friendship for rewards, collect each
 friend's token to craft The Group Chat.
 
@@ -92,14 +103,9 @@ tokens are gone. `/friends` shows hints as your friendship grows.
 from the Minecraft port itself, so there's nothing to forward. Put a Minecraft username in a
 friend's `skin:` in `config.yml` to use that account's skin instead.
 
-**Faith.** Everyone picks Islam, Christianity, Judaism, Hinduism, Buddhism or None on first join.
-Each faith has a daily practice, rules and blessings that roughly balance out, festivals on a
-28-day cycle, and its own path to convert. Leaving religion means an ordeal in the Nether.
-Pray by crouching with an empty hand and holding still.
-
 **Vote it off.** Tired of it? `/friends vote off`. When 3 players vote, everything switches off:
-friends, faith, the Mustang and skins. It stays off across restarts until 3 players
-`/friends vote on` (or an op runs `/friends enable`). Nothing is lost: friendship, faiths and homes
+friends, cars and skins. It stays off across restarts until 3 players
+`/friends vote on` (or an op runs `/friends enable`). Nothing is lost: friendship and homes
 are all still there when it comes back.
 
 ## Commands
@@ -110,18 +116,15 @@ are all still there when it comes back.
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
+| `/friends calm [player]` | op | every friend forgives the player; clears the bad effects and sends their summons home |
 | `/friends setcar <id>` | op | park a friend's car where you stand (or `<id> <world> <x> <y> <z> [yaw]`) |
 | `/friends checkhouse <id> [world x y z]` | op | print a friend's house checklist for a door |
 | `/friends arena <id> [world x y z]` | op | sign a friend to the arena at a lodestone, skipping the checks |
 | `/friends bosstest <id> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
 | `/friends boss status\|stop\|hit\|move\|loot` | op | boss fight controls (`loot` drops all the unique items) |
-| `/faith` | everyone | your faith, piety, rules, changing faith |
-| `/faith calendar` | everyone | what's on today |
-| `/faith build <faith>` | op | build a place of worship (entrance where you stand) with its clergy |
-| `/faith set <player> <faith>`, `/faith piety`, `/faith reset` | op | admin |
 | `/friends sethome\|spawn\|despawn\|intro\|give\|reset\|reload` | op | admin (`/friends help`) |
 
-`/faith build` and `/friends intro`/`sethome` also take coordinates, so they work from the console or RCON.
+`/friends intro`/`sethome`/`setcar` also take coordinates, so they work from the console or RCON.
 
 ## Building
 

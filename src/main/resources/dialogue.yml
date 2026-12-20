@@ -103,13 +103,13 @@ alex:
       text:
         - "yo. you feeling lucky?"
         - "I'm one leg away. ONE LEG."
-        - "*hits pod* what's good"
+        - "*pops a Zyn* what's good"
       options:
         - label: "Open the casino"
           do: ["action casino"]
-        - label: "What's wrong with the Civic?"
+        - label: "What are you doing to the Civic now?"
           goto: civic
-        - label: "You still on the pod?"
+        - label: "You still on the Zyn?"
           goto: pod
         - label: "How's the parlay looking?"
           goto: parlay
@@ -118,8 +118,8 @@ alex:
     civic:
       text: ["{civic_problem}. I need {civic_part}. just hand it to me if you got it"]
       options:
-        - label: "Why not just buy a new car"
-          do: ["friendship -5", "say a NEW car? the Civic is FOREVER. get out of my face.", "close"]
+        - label: "Isn't it kinda slow?"
+          do: ["friendship -5", "say SLOW? it's the newest one. it has a WING. get out of my face.", "close"]
         - label: "The Civic is the GOAT"
           once: true
           do: ["friendship +5", "tell finally someone with taste"]
@@ -127,11 +127,11 @@ alex:
         - label: "Back"
           goto: root
     pod:
-      text: ["I'm quitting. next week. this is my last one. (he says every time)"]
+      text: ["Zyn in the day, snus at night. I'm quitting next week. (he says every time)"]
       options:
         - label: "Proud of you bro"
           once: true
-          do: ["friendship +3", "tell thanks man. you want a hit? jk jk"]
+          do: ["friendship +3", "tell thanks man. you want one? jk jk. unless?"]
           goto: root
         - label: "Sell me one ({pod_cost} emeralds)"
           do: ["action casino"]

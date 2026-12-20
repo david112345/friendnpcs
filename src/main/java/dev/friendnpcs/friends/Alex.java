@@ -21,10 +21,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Alex: gambling, Mango Pods, and a Civic that always needs parts.
- *  - Right-click: open Alex's Casino (slots for emeralds, buy Mango Pods).
+ * Alex: gambling, Zyn and snus, and a brand-new Civic he keeps modding.
+ *  - Right-click: open Alex's Casino (slots for emeralds, buy tins of Zyn).
  *  - Give the Civic part he's asking for: Civic Key + emeralds + friendship.
- *  - Give a Mango Pod: big friendship + a free spin.
+ *  - Give a tin of Zyn: big friendship + a free spin.
  *  - Sneak + right-click: what the Civic needs right now.
  *  - Big reward: "Alex's Civic", a tamed mule with a chest. Reliable. Gets you there.
  */

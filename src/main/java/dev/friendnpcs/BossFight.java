@@ -644,7 +644,7 @@ abstract class BossFight {
     static ItemStack look(String model) {
         ItemStack s = new ItemStack(Material.PAPER);
         ItemMeta m = s.getItemMeta();
-        m.setItemModel(NamespacedKey.minecraft(model));
+        m.setItemModel(model.contains(":") ? NamespacedKey.fromString(model) : NamespacedKey.minecraft(model));
         s.setItemMeta(m);
         return s;
     }

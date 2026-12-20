@@ -77,7 +77,7 @@ public final class Items {
             case CONTROLLER -> token("Luke's Broken Controller", NamedTextColor.AQUA, "minecraft:comparator",
                     "Thrown across the room mid-match.", "One of five. Collect them all.");
             case CIVIC_KEY -> token("Alex's Civic Key", NamedTextColor.GREEN, "minecraft:trial_key",
-                    "Smells like mango.", "One of five. Collect them all.");
+                    "There's a Zyn tin on the keyring.", "One of five. Collect them all.");
             case MUSTANG_KEY -> token("Derek's Mustang Key", NamedTextColor.RED, "minecraft:ominous_trial_key",
                     "Keychain has three different girls' names on it.", "One of five. Collect them all.");
             case PITCHFORK -> token("Cooper's Pitchfork", NamedTextColor.GOLD, "minecraft:iron_hoe",
@@ -158,8 +158,8 @@ public final class Items {
                 bow.addUnsafeEnchantment(Enchantment.FLAME, 1);
                 yield bow;
             }
-            case LUCKY_POD -> special(Kind.LUCKY_POD, Material.PAPER, "Alex's Lucky Pod", NamedTextColor.GREEN,
-                    "minecraft:blaze_rod", List.of(
+            case LUCKY_POD -> special(Kind.LUCKY_POD, Material.PAPER, "Alex's Lucky Snus Tin", NamedTextColor.GREEN,
+                    "friendnpcs:nic_tin", List.of(
                             "Won it off him. He's still mad.",
                             "Hold it in your offhand: 1 in 5 hits just miss you."));
             case BLACK_BOOK -> special(Kind.BLACK_BOOK, Material.PAPER, "Derek's Little Black Book", NamedTextColor.RED,
@@ -242,8 +242,8 @@ public final class Items {
     private static ItemStack mangoPod() {
         ItemStack stack = new ItemStack(Material.PAPER);
         ItemMeta meta = stack.getItemMeta();
-        meta.displayName(plain("Mango Pod", NamedTextColor.GOLD));
-        meta.setItemModel(NamespacedKey.minecraft("blaze_rod"));
+        meta.displayName(plain("Tin of Zyn", NamedTextColor.AQUA));
+        meta.setItemModel(new NamespacedKey("friendnpcs", "nic_tin"));
         meta.setMaxStackSize(1);
         tag(meta, Kind.MANGO_POD);
         stack.setItemMeta(meta);
@@ -260,9 +260,10 @@ public final class Items {
         ItemMeta meta = stack.getItemMeta();
         meta.getPersistentDataContainer().set(POD_HITS_KEY, PersistentDataType.INTEGER, hits);
         List<Component> l = new ArrayList<>();
+        l.add(lore("Cool mint. Right-click to pop one in."));
         l.add(lore("Haste + Speed for a bit. Then you crash."));
-        l.add(lore("Alex would love one of these."));
-        l.add(plain(hits + " hits left", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false));
+        l.add(lore("Alex would do anything for one."));
+        l.add(plain(hits + " pouches left", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false));
         meta.lore(l);
         stack.setItemMeta(meta);
     }

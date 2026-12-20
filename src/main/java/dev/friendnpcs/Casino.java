@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Alex's Casino: a 3-reel slot machine paid in emeralds, plus the Mango Pod counter.
+ * Alex's Casino: a 3-reel slot machine paid in emeralds, plus the Zyn counter.
  * Return to player is about 89%. The house (Alex) always wins eventually.
  */
 public final class Casino implements InventoryHolder {
@@ -119,7 +119,7 @@ public final class Casino implements InventoryHolder {
                         + cfg.getInt("poker.buy-in-emeralds", 32) + " emeralds",
                 "Needs " + cfg.getInt("poker.friendship-needed", 60) + " friendship",
                 "Alex: \"I don't lose.\"")));
-        inv.setItem(POD, button(Material.BLAZE_ROD, "Buy Mango Pod",
+        inv.setItem(POD, button(Material.SNOWBALL, "Buy a Tin of Zyn",
                 List.of(alex.podCost() + " emeralds", "Alex: \"don't tell your mom\"")));
     }
 

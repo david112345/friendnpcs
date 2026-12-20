@@ -41,12 +41,37 @@ intros:
     - "is anyone gonna come visit or what. {x} {z}. I'm not getting up."
     - "my basement is like {x} {z} if anyone wants to watch me play. don't talk though."
     - "who keeps turning off the wifi. anyway I'm at {x} {z}"
-  hints:
-    luke: "??? (keep an eye on the chat)"
-    alex: "??? (lost somewhere underground, losing to a vault)"
-    derek: "??? (can't resist a nice ride)"
-    cooper: "??? (someone's gotta deal with the pest problem. a BIG pest.)"
-    landon: "??? (play some music. he'll hear it.)"
+  # How to find each friend, in /friends. Hints get clearer the more of the boys are found:
+  # step 1 with nobody found, step 2 after 1 friend, step 3 after 3.
+  hint-steps:
+    luke:
+      - "keep an eye on the chat"
+      - "he posts his address in the group chat sometimes. go visit"
+      - "watch chat for Luke's [Discord] message with coordinates, then go find his basement there"
+    alex:
+      - "lost somewhere underground, losing to a vault"
+      - "he's wherever the trial keys are"
+      - "walk into a Trial Chamber"
+    derek:
+      - "can't resist a nice ride"
+      - "make friends with something you can ride (not a llama)"
+      - "tame a horse, donkey or mule"
+    cooper:
+      - "someone's gotta deal with the pest problem. a BIG pest."
+      - "three skulls and some soul sand should get his attention"
+      - "build a Wither"
+    landon:
+      - "play some music. he'll hear it."
+      - "jukeboxes are for vibing"
+      - "put a music disc in a jukebox"
+  # What the friends you've found say about the ones still missing (sometimes, when you talk to them).
+  gossip:
+    luke: "Luke keeps posting his address in the group chat. watch for it."
+    alex: "last I heard Alex was gambling in some underground trial thing."
+    derek: "Derek shows up every time someone tames a horse. he can't help himself."
+    cooper: "Cooper's dad says they've got a pest problem. like, Wither big."
+    landon: "put a song on. Landon always shows up for a song."
+  gossip-chance: 0.3
 
 friends:
   luke:
@@ -104,7 +129,7 @@ friends:
     pod-cost-emeralds: 2
     pod-hits: 10
     idle-lines:
-      - "anyone got a charger for my pod"
+      - "anyone got a Zyn? I'm out"
       - "I'm one leg away from hitting this parlay"
       - "the Civic is lowkey the best car ever made"
       - "bet."
@@ -119,7 +144,7 @@ friends:
     hit-lines:
       - "yo watch the hoodie"
       - "you're lucky I'm a lover not a fighter"
-      - "bro I just hit my pod"
+      - "bro I just put a fresh one in"
     knockout-lines:
       - "I'm cashing out. I'm DONE."
       - "this is worse than the Bengals parlay"
@@ -134,7 +159,7 @@ friends:
       - "NO WAY. NO WAY. YOU HIT THE CIVIC."
     pod-gift-lines:
       - "you're the goat. next spin's on me"
-      - "MANGO? you know me so well"
+      - "COOL MINT? you know me so well"
     civic-done-lines:
       - "she's built now. here, take a key, you earned it"
       - "the Civic thanks you. so do I."
@@ -354,14 +379,6 @@ friends:
       - "AMETHYST_SHARD:10:we're in our crystal era"
       - "WHITE_WOOL:16:new couch blanket for the background"
 
-# Religion punishments.
-# punishment-multiplier: how hard rule-breaking hits. Scales piety lost and how long the debuffs last.
-#                        1.0 = the old, mild behaviour; 2.0 = default; 3.0 = brutal.
-# smite: lightning (3 hearts, brief fire) for grave sins and repeat offenders. Never starts fires in the world.
-faith:
-  punishment-multiplier: 2.0
-  smite: true
-
 # Everyone's car. Each one parks next to its friend's home, and only someone carrying that car's
 # keys can drive it (right-click the car). Space honks, sneak gets out.
 # Getting the keys is hard on purpose: friendship-needed with the friend, then hand them
@@ -380,7 +397,7 @@ cars:
   cooper: { speed: 0.34, color: WHITE_CONCRETE }   # boxy road-trip wagon
   landon: { speed: 0.35, color: LIME_CONCRETE }    # Kia Soul
 
-# Anyone can vote to switch the whole plugin off (friends, faith, the Mustang, skins) with
+# Anyone can vote to switch the whole plugin off (friends, cars, skins) with
 # /friends vote off, and back on with /friends vote on. Ops can skip the vote:
 # /friends enable | /friends disable. Being off is remembered across restarts.
 vote:
@@ -427,6 +444,6 @@ bosses:
   damage-multiplier: 1.0     # scale all boss damage
   unique-chance: 0.33        # chance of the unique drop after your first win (the first win always drops it)
   first-win-friendship: 20
-  lucky-pod-dodge: 0.2       # Alex's Lucky Pod: chance a hit misses
+  lucky-pod-dodge: 0.2       # Alex's Lucky Snus Tin: chance a hit misses
   stash-cooldown-seconds: 120
   black-book-cooldown-seconds: 90

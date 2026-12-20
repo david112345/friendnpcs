@@ -252,6 +252,25 @@ public abstract class Friend {
         ItemStack hand = p.getInventory().getItemInMainHand();
         if (tryBigReward(p, hand)) return;
         onInteract(p, hand, p.isSneaking());
+        gossip(p);
+    }
+
+    private static final Map<java.util.UUID, Long> gossipMs = new HashMap<>();
+
+    /** Sometimes tells you where one of the boys who hasn't shown up yet might be. */
+    private void gossip(Player p) {
+        if (plugin.intros() == null) return;
+        long now = System.currentTimeMillis();
+        Long last = gossipMs.get(p.getUniqueId());
+        if (last != null && now - last < 180_000) return;
+        if (rng().nextDouble() >= plugin.getConfig().getDouble("intros.gossip-chance", 0.3)) return;
+        List<String> missing = plugin.intros().missing();
+        missing.remove(id);
+        if (missing.isEmpty()) return;
+        String line = plugin.getConfig().getString("intros.gossip." + missing.get(rng().nextInt(missing.size())));
+        if (line == null) return;
+        gossipMs.put(p.getUniqueId(), now);
+        sayTo(p, line);
     }
 
     protected abstract void onInteract(Player p, ItemStack hand, boolean sneaking);

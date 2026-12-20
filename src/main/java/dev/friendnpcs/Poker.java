@@ -409,7 +409,7 @@ public final class Poker implements Listener {
             if (key != null) Friend.give(p, Items.create(key));
             alex.changeFriendship(p, 10);
             alex.say(pick("no. NO. that's... fine. take the keys. she stalls. that's on you now",
-                    "best of three? no? ...here. the keys. I'm gonna go hit my pod"));
+                    "best of three? no? ...here. the keys. I need a Zyn"));
             p.sendMessage(Component.text("You beat Alex. You got your buy-in back and Alex's Car Keys.", NamedTextColor.GOLD));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
         } else {

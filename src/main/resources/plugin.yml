@@ -7,9 +7,6 @@ commands:
   friends:
     description: FriendNPCs commands
     usage: /friends help
-  faith:
-    description: Your faith, its rules, and changing it
-    usage: /faith
 permissions:
   friendnpcs.admin:
     description: Set homes, spawn/despawn friends, give items, reload

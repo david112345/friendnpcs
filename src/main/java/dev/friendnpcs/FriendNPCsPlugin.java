@@ -28,10 +28,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private FriendManager friends;
     private Dialogue dialogue;
     private dev.friendnpcs.intro.Intros intros;
-    private dev.friendnpcs.faith.FaithManager faiths;
     private SkinPack skinPack;
     private ModVote vote;
-    private dev.friendnpcs.faith.FaithCommand faithCmd;
     private boolean running;
     private Cars cars;
     private Houses houses;
@@ -52,10 +50,6 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     public dev.friendnpcs.intro.Intros intros() {
         return intros;
-    }
-
-    public dev.friendnpcs.faith.FaithManager faiths() {
-        return faiths;
     }
 
     public Retaliation retaliation() {
@@ -94,18 +88,6 @@ public final class FriendNPCsPlugin extends JavaPlugin {
             pc.setExecutor(cmd);
             pc.setTabCompleter(cmd);
         }
-        var fc = getCommand("faith");
-        if (fc != null) {
-            fc.setExecutor((sender, command, label, args) -> {
-                if (faithCmd == null) {
-                    sender.sendMessage(Component.text("FriendNPCs is switched off. /friends vote on", NamedTextColor.RED));
-                    return true;
-                }
-                return faithCmd.onCommand(sender, command, label, args);
-            });
-            fc.setTabCompleter((sender, command, alias, args) ->
-                    faithCmd == null ? List.of() : faithCmd.onTabComplete(sender, command, alias, args));
-        }
 
         if (isOff()) {
             removeOurEntities();
@@ -133,7 +115,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         return data != null && data.getInt("mods-off", 0) == 1;
     }
 
-    /** True while the friends, faith, Mustang etc. are running. */
+    /** True while the friends, cars etc. are running. */
     public boolean running() {
         return running;
     }
@@ -169,10 +151,6 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         bosses = new Bosses(this);
         getServer().getPluginManager().registerEvents(bosses, this);
 
-        faiths = new dev.friendnpcs.faith.FaithManager(this);
-        faiths.start();
-        faithCmd = new dev.friendnpcs.faith.FaithCommand(faiths);
-
         Bukkit.getScheduler().runTaskTimer(this, friends::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, cars::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, bosses::tick, 20L, 1L);
@@ -185,7 +163,6 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         dev.friendnpcs.intro.Scene.stopAll();
         Poker.stopAll();
         if (bosses != null) bosses.stopAll();
-        if (faiths != null) faiths.stop();
         if (skinPack != null) skinPack.stop();
         if (cars != null) cars.despawn();
         if (friends != null) friends.despawnAll();
@@ -197,11 +174,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.removeRecipe(new NamespacedKey(this, "group_chat"));
         Bukkit.removeRecipe(new NamespacedKey(this, "lease"));
         Bukkit.removeRecipe(new NamespacedKey(this, "fight_contract"));
-        faithCmd = null;
         removeOurEntities();
     }
 
-    /** Removes every entity the plugin made (friends, intro actors, clergy, the Mustang) from loaded chunks. */
+    /** Removes every entity the plugin made (friends, intro actors, cars) from loaded chunks. */
     private void removeOurEntities() {
         for (World w : Bukkit.getWorlds()) {
             for (Entity e : w.getEntities()) {

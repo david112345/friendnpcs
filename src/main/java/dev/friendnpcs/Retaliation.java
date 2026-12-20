@@ -118,6 +118,34 @@ public final class Retaliation implements Listener {
         attack(f, p, big);
     }
 
+    /**
+     * Ends everything the friends are doing to a player: forgets every grudge against them, removes
+     * the girlfriends/dad/bees/clouds sent after them, and clears harmful effects. Returns how many
+     * summons were removed.
+     */
+    public int calm(Player p) {
+        String uid = p.getUniqueId().toString();
+        grudges.keySet().removeIf(k -> k.endsWith(":" + uid));
+        smitten.remove(p.getUniqueId());
+        int removed = 0;
+        for (World w : Bukkit.getWorlds()) {
+            for (Entity e : w.getEntities()) {
+                String owner = NpcBody.ownerOf(e);
+                if (owner != null && owner.startsWith("summon:") && owner.endsWith(":" + uid)) {
+                    e.remove();
+                    removed++;
+                }
+            }
+        }
+        for (PotionEffect e : p.getActivePotionEffects()) {
+            if (e.getType().getEffectCategory() == PotionEffectType.Category.HARMFUL) {
+                p.removePotionEffect(e.getType());
+            }
+        }
+        p.setFireTicks(0);
+        return removed;
+    }
+
     /** Knocking someone out doesn't end it. They come back furious. */
     public void onKnockout(Friend f, Player p) {
         if (!enabled()) return;
@@ -148,12 +176,12 @@ public final class Retaliation implements Listener {
             }
             case "alex" -> {
                 if (!big) {
-                    f.say(pick("hit my pod and calm down", "you want some? here", "*exhales directly at you*"));
-                    cloud(from, p, Color.fromRGB(0xFFB347), 100,
+                    f.say(pick("pop a Zyn and calm down", "you want a snus? here. take a FAT one", "*shoves a 50mg in your lip*"));
+                    cloud(from, p, Color.fromRGB(0x8FE3D0), 100,
                             new PotionEffect(PotionEffectType.NAUSEA, 160, 0),
                             new PotionEffect(PotionEffectType.POISON, 80, 1));
                 } else {
-                    f.say(pick("jackpot. for me", "the house always wins", "*throws a handful of pods*"));
+                    f.say(pick("jackpot. for me", "the house always wins", "*throws a handful of Zyn tins*"));
                     for (int i = 0; i < 4; i++) {
                         int d = i;
                         later(d * 5L, () -> throwAt(from, p, Material.BLAZE_ROD, 5, 1.6));
@@ -285,17 +313,22 @@ public final class Retaliation implements Listener {
         from.getWorld().playSound(from, Sound.ITEM_TRIDENT_THROW, 1f, 1f);
     }
 
+    /**
+     * A puff of smoke/cologne on the player. The effects land once, straight on them. The cloud is
+     * only for show (it carries no effects), so nothing keeps re-applying them and /effect clear
+     * or milk works right away.
+     */
     private void cloud(Location from, Player p, Color color, int ticks, PotionEffect... effects) {
         Location at = p.getLocation();
+        for (PotionEffect e : effects) p.addPotionEffect(e);
         AreaEffectCloud c = at.getWorld().spawn(at, AreaEffectCloud.class, a -> {
-            a.setRadius(2.5f);
-            a.setDuration(ticks);
+            a.setRadius(2.0f);
+            a.setDuration(Math.min(ticks, 40));
             a.setColor(color);
             a.setWaitTime(0);
-            a.setRadiusPerTick(-0.01f);
-            for (PotionEffect e : effects) a.addCustomEffect(e, true);
+            a.setRadiusPerTick(-0.04f);
+            NpcBody.markOwned(a, "summon:fx:" + p.getUniqueId());
         });
-        c.setPersistent(false);
         from.getWorld().spawnParticle(Particle.CLOUD, from, 20, 0.3, 0.3, 0.3, 0.05);
         at.getWorld().playSound(at, Sound.BLOCK_FIRE_EXTINGUISH, 1f, 1.4f);
     }
@@ -384,7 +417,7 @@ public final class Retaliation implements Listener {
     private static List<String> warning(String id) {
         return switch (id) {
             case "luke" -> List.of("bro stop", "I'm in a match. stop", "do that again and see what happens");
-            case "alex" -> List.of("chill", "bro you're gonna make me drop my pod", "yo. don't");
+            case "alex" -> List.of("chill", "bro you're gonna make me drop my Zyn", "yo. don't");
             case "derek" -> List.of("not the face bro", "careful. I know people", "my girlfriends will hear about this");
             case "cooper" -> List.of("ow??", "why'd you do that", "I'm gonna tell dad");
             default -> List.of("rude", "um??", "we were literally vibing");
@@ -394,7 +427,7 @@ public final class Retaliation implements Listener {
     private static List<String> lastWarning(String id) {
         return switch (id) {
             case "luke" -> List.of("one more and I'm going tryhard on you", "last warning. I'm not joking");
-            case "alex" -> List.of("last chance. I'm putting the pod down", "do it again. I dare you");
+            case "alex" -> List.of("last chance. I'm taking the snus out", "do it again. I dare you");
             case "derek" -> List.of("I'm about to call ALL of them", "one more. ONE more.");
             case "cooper" -> List.of("I'm grabbing the pitchfork", "dad's in the field. he can hear you");
             default -> List.of("okay you're blocked. one more and you're ratioed", "babe, get ready");

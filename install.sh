@@ -134,7 +134,5 @@ cat <<'EOF'
 
 Done. In game:
   /friends               hints for finding the boys
-  /faith                 your religion (everyone picks one when they first join)
-  /faith build <faith>   (op) build a mosque/church/synagogue/mandir/temple where you stand
 Players get a prompt for the skin pack on join. It comes through the Minecraft port; nothing to forward.
 EOF

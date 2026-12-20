@@ -25,7 +25,7 @@ final class CarLines {
             "derek", List.of("DID YOU JUST HIT MY CAR", "that's original paint, bro", "I'm sending you the bill for that",
                     "touch my car again. I dare you"),
             "alex", List.of("BRO she has 200 miles on her", "do you know what that wing cost",
-                    "you owe me a bumper. and a vape"),
+                    "you owe me a bumper. and a tin of Zyn"),
             "luke", List.of("I can hear you hitting my car from my room", "that's a lease, man", "reported."),
             "cooper", List.of("HEY that's dad's truck", "you scared the hay", "dad's gonna think it was me"),
             "landon", List.of("rude", "you're literally so violent", "my car did nothing to you"));
@@ -33,7 +33,7 @@ final class CarLines {
     private static final Map<String, List<String>> DRIVE = Map.of(
             "derek", List.of("fill it up when you're done", "she pulls a little to the left. don't worry about it",
                     "if you crash it we're not friends anymore", "drive it like you stole it. but don't steal it"),
-            "alex", List.of("it's a manual. I stall it too. don't tell anyone", "smells like mango in there, you're welcome",
+            "alex", List.of("it's a manual. I stall it too. don't tell anyone", "there's empty Zyn tins in every cupholder, don't touch them",
                     "don't let it idle, she gets moody"),
             "luke", List.of("don't touch my RGB settings", "bring me back a Gamer Fuel", "seat's set to my gaming posture. deal with it"),
             "cooper", List.of("the horn's a cow. I didn't do that. it came like that", "watch out for the chickens",

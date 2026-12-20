@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm");
 
     private final FriendNPCsPlugin plugin;
 
@@ -168,6 +168,18 @@ final class FriendsCommand implements TabExecutor {
                 msg(sender, "Despawned " + f.name() + ". They'll come back when their home chunk reloads, or use /friends spawn.", NamedTextColor.YELLOW);
             }
             case "give" -> give(sender, args);
+            case "calm" -> {
+                Player t = args.length >= 2 ? Bukkit.getPlayerExact(args[1])
+                        : sender instanceof Player self ? self : null;
+                if (t == null) {
+                    msg(sender, "/friends calm <player>", NamedTextColor.RED);
+                    return true;
+                }
+                int n = plugin.retaliation().calm(t);
+                msg(sender, "Everyone has forgiven " + t.getName() + ". Bad effects cleared"
+                        + (n > 0 ? ", " + n + " summons sent home." : "."), NamedTextColor.GREEN);
+                if (t != sender) t.sendMessage(Component.text("The boys have calmed down. You're forgiven.", NamedTextColor.GREEN));
+            }
             case "intro" -> {
                 Friend f = friendArg(sender, args);
                 if (f == null) return true;
@@ -267,6 +279,7 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends - friendship + status", NamedTextColor.GRAY);
         msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
         msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
+        msg(s, "/friends calm [player] - forgive them, clear the friends' effects and summons", NamedTextColor.GRAY);
         msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);
         msg(s, "/friends intro <id> - play a friend's intro around you (cooper's spawns a real Wither!)", NamedTextColor.GRAY);
@@ -389,7 +402,7 @@ final class FriendsCommand implements TabExecutor {
         } else if (args.length == 1) out.addAll(SUBS);
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
-        } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("calm"))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         } else if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
             for (Items.Kind k : Items.Kind.values()) out.add(k.name().toLowerCase(Locale.ROOT));

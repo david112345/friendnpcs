@@ -154,8 +154,8 @@ public final class Houses implements Listener {
                 l.add(new Need("A slot machine: Emerald Block with a Lever on it",
                         s -> s.any(b -> b.getType() == Material.EMERALD_BLOCK && nextTo(b, Material.LEVER))));
                 l.add(new Need("A Jukebox (he gambles to music)", s -> s.n(Material.JUKEBOX) >= 1));
-                l.add(new Need("Pod stash: a Chest", s -> s.n(Material.CHEST) + s.n(Material.TRAPPED_CHEST) >= 1));
-                l.add(new Need("2+ Flower Pots (\"mango plants\")", s -> s.n(m -> m.name().contains("POTTED") || m == Material.FLOWER_POT) >= 2));
+                l.add(new Need("Zyn stash: a Chest", s -> s.n(Material.CHEST) + s.n(Material.TRAPPED_CHEST) >= 1));
+                l.add(new Need("2+ Flower Pots (\"for the empty Zyn tins\")", s -> s.n(m -> m.name().contains("POTTED") || m == Material.FLOWER_POT) >= 2));
                 l.add(new Need("Windows to watch the Civic: 4+ glass", s -> s.n(m -> m.name().contains("GLASS")) >= 4));
             }
             case "derek" -> {

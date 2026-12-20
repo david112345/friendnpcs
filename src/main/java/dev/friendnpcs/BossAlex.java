@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Alex, the House. Pods rain from the sky, vape clouds follow you, emerald chips fan out. Phase 2
+ * Alex, the House. Zyn tins rain from the sky, a nic-buzz cloud follows you, emerald chips fan out. Phase 2
  * is a roulette wheel painted on the floor: stand on the colour that doesn't hit. Phase 3 he goes
  * all in: a deck of cards thrown one at a time, and charges that leave chips behind.
  */
@@ -64,7 +64,7 @@ final class BossAlex extends BossFight {
     @Override
     List<Move> moves() {
         List<Move> m = new ArrayList<>(List.of(
-                new Move("podrain", 80, 3), new Move("vape", 70, 2), new Move("chips", 60, 3)));
+                new Move("zynrain", 80, 3), new Move("buzz", 70, 2), new Move("chips", 60, 3)));
         if (phase >= 2) {
             m.add(new Move("roulette", 110, 3));
             m.add(new Move("jackpot", 70, 2));
@@ -81,24 +81,24 @@ final class BossAlex extends BossFight {
         LivingEntity tg = target();
         if (tg == null) return;
         switch (move) {
-            case "podrain" -> {
+            case "zynrain" -> {
                 hoverNear(tg, 7, 4, 0.15);
-                if (at == 0) say(pick("it's raining pods", "free pods! (they're not free)", "mango or nothing"));
+                if (at == 0) say(pick("it's raining Zyn", "free pouches! (they're not free)", "cool mint or nothing"));
                 int every = phase == 3 ? 3 : 5;
                 if (at % every == 0 && at < 70) {
                     Location spot = rng().nextDouble() < 0.4 ? floorAt(tg.getLocation()) : randomSpot(1);
                     int warn = 22;
                     circle(spot, 1.8, warn, 9, ORANGE, null);
-                    // the pod itself, falling to land just as the circle goes off
+                    // the tin itself, falling to land just as the circle goes off
                     Location sky = spot.clone().add(0, 0.5 + 0.35 * warn, 0);
-                    Shot s = shoot(sky, new Vector(0, -0.35, 0), 0, "blaze_rod", 0.9);
+                    Shot s = shoot(sky, new Vector(0, -0.35, 0), 0, "friendnpcs:nic_tin", 0.9);
                     s.life = warn;
                 }
             }
-            case "vape" -> {
+            case "buzz" -> {
                 hoverNear(tg, 6, 2.5, 0.15);
-                if (at == 0) say(pick("*exhales directly at you*", "hit this", "it's mango flavoured. trust"));
-                if (at == 10 || at == 30 || (phase >= 2 && at == 50)) vapeCloud(tg);
+                if (at == 0) say(pick("*pops a fat snus* the buzz is coming for you", "you ever had a 50mg? you're about to", "head rush. for YOU."));
+                if (at == 10 || at == 30 || (phase >= 2 && at == 50)) buzzCloud(tg);
             }
             case "chips" -> {
                 hoverNear(tg, 6, 2, 0.18);
@@ -205,7 +205,7 @@ final class BossAlex extends BossFight {
         }
     }
 
-    private void vapeCloud(LivingEntity tg) {
+    private void buzzCloud(LivingEntity tg) {
         Location from = chest();
         Vector v = aim(from, tg, 0.13, false);
         Shot s = shoot(from, v, 0, null, 0);

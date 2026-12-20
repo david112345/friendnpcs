@@ -14,6 +14,7 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityCombustEvent;
@@ -36,8 +37,10 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 final class Listeners implements Listener {
 
@@ -54,7 +57,7 @@ final class Listeners implements Listener {
 
     // ---------------------------------------------------------------- no trampling
 
-    /** True for our entities (friends' brains and skins, intro actors, clergy, the Mustang) and anything riding them. */
+    /** True for our entities (friends' brains and skins, intro actors, cars) and anything riding them. */
     private static boolean ours(Entity e) {
         for (Entity x = e; x != null; x = x.getVehicle()) {
             if (x.getScoreboardTags().contains(NpcBody.ENTITY_TAG)) return true;
@@ -75,6 +78,24 @@ final class Listeners implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onTrampleChange(EntityChangeBlockEvent e) {
         if (trampleable(e.getBlock().getType()) && ours(e.getEntity())) e.setCancelled(true);
+    }
+
+    // ---------------------------------------------------------------- finding them
+
+    /** A nudge on join while some of the boys still haven't shown up. */
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !plugin.running() || plugin.intros() == null) return;
+            List<String> missing = plugin.intros().missing();
+            if (missing.isEmpty()) return;
+            String id0 = missing.get(ThreadLocalRandom.current().nextInt(missing.size()));
+            p.sendMessage(Component.text(missing.size() + " of the boys are still out there. ", NamedTextColor.LIGHT_PURPLE)
+                    .append(Component.text("Hint: " + plugin.intros().hint(id0) + ". ", NamedTextColor.GRAY))
+                    .append(Component.text("/friends for the rest.", NamedTextColor.DARK_GRAY)));
+        }, 200L);
     }
 
     // ---------------------------------------------------------------- talking to friends
@@ -137,7 +158,7 @@ final class Listeners implements Listener {
         if (e.getInventory().getHolder(false) instanceof Casino) e.setCancelled(true);
     }
 
-    // ---------------------------------------------------------------- Mango Pod
+    // ---------------------------------------------------------------- Alex's Zyn (internally still "pod")
 
     @EventHandler
     public void onUsePod(PlayerInteractEvent e) {
@@ -154,14 +175,13 @@ final class Listeners implements Listener {
 
         p.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 45 * 20, 1));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 45 * 20, 0));
-        Location mouth = p.getEyeLocation().add(p.getLocation().getDirection().multiply(0.5));
-        p.getWorld().spawnParticle(Particle.CLOUD, mouth, 10, 0.1, 0.05, 0.1, 0.02);
-        p.getWorld().playSound(p.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.3f, 1.8f);
+        p.getWorld().playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.4f, 2f); // tin lid
+        p.sendActionBar(Component.text("*pops one in* the head rush hits", NamedTextColor.AQUA));
 
         int left = Items.podHits(item) - 1;
         if (left <= 0) {
             item.setAmount(item.getAmount() - 1);
-            p.sendMessage(Component.text("Your pod is dead.", NamedTextColor.GRAY));
+            p.sendMessage(Component.text("Tin's empty.", NamedTextColor.GRAY));
         } else {
             Items.setPodHits(item, left);
         }

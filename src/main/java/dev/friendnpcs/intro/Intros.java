@@ -121,8 +121,21 @@ public final class Intros implements Listener {
         data().save();
     }
 
+    /** How to find a friend who hasn't shown up yet. Gets clearer as more of the boys are found. */
     public String hint(String id) {
-        return plugin.getConfig().getString("intros.hints." + id, "???");
+        List<String> steps = plugin.getConfig().getStringList("intros.hint-steps." + id);
+        if (steps.isEmpty()) return plugin.getConfig().getString("intros.hints." + id, "???");
+        int found = 0;
+        for (Friend f : plugin.friends().all()) if (movedIn(f.id)) found++;
+        int step = found >= 3 ? 2 : found >= 1 ? 1 : 0;
+        return steps.get(Math.min(step, steps.size() - 1));
+    }
+
+    /** Friends who haven't shown up yet. */
+    public List<String> missing() {
+        List<String> out = new java.util.ArrayList<>();
+        for (Friend f : plugin.friends().all()) if (!movedIn(f.id)) out.add(f.id);
+        return out;
     }
 
     // ---------------------------------------------------------------- shared helpers
@@ -427,7 +440,7 @@ public final class Intros implements Listener {
          .at(8.0, () -> {
              Location l = a[0].loc().add(0, 1.6, 0);
              l.getWorld().spawnParticle(Particle.CLOUD, l, 15, 0.2, 0.1, 0.2, 0.02);
-             a[0].say("*hits pod* ok. I'm done. I'm cashing out. for real this time.");
+             a[0].say("*pops a Zyn* ok. I'm done. I'm cashing out. for real this time.");
          })
          .at(10.5, () -> {
              a[0].face(eye);

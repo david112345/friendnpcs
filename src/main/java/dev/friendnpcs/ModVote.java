@@ -16,7 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Players vote to switch the whole plugin off (friends, faith, the Mustang, skins) or back on.
+ * Players vote to switch the whole plugin off (friends, cars, skins) or back on.
  * A vote passes once enough online players agree (vote.votes-needed, 3 by default). Votes run out
  * after a few minutes, and a player's vote is dropped when they log off.
  *
