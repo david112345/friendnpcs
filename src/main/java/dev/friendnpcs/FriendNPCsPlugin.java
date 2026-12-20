@@ -192,7 +192,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         data.save();
         Bukkit.getScheduler().cancelTasks(this);
         HandlerList.unregisterAll(this);
-        getServer().getPluginManager().registerEvents(vote, this);
+        if (isEnabled()) getServer().getPluginManager().registerEvents(vote, this); // not while shutting down
         Bukkit.removeRecipe(new NamespacedKey(this, "gamer_fuel"));
         Bukkit.removeRecipe(new NamespacedKey(this, "group_chat"));
         Bukkit.removeRecipe(new NamespacedKey(this, "lease"));

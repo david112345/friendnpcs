@@ -85,7 +85,7 @@ final class Listeners implements Listener {
         if (f == null) return;
         e.setCancelled(true);
         if (e.getHand() != EquipmentSlot.HAND) return;
-        f.interactWith(e.getPlayer(), e.getRightClicked());
+        Friend.privately(e.getPlayer(), () -> f.interactWith(e.getPlayer(), e.getRightClicked()));
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -105,7 +105,10 @@ final class Listeners implements Listener {
         Entity damager = byEntity.getDamager();
         if (damager instanceof Player pl) p = pl;
         else if (damager instanceof Projectile proj && proj.getShooter() instanceof Player pl) p = pl;
-        if (p != null) f.hitBy(p, e.getEntity());
+        if (p != null) {
+            Player hitter = p;
+            Friend.privately(hitter, () -> f.hitBy(hitter, e.getEntity()));
+        }
     }
 
     @EventHandler

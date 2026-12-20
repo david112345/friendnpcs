@@ -13,7 +13,7 @@ final class CarLines {
                     "you don't even know how to drive stick", "if she sees you in my car I'm dead. get out",
                     "we're not close enough for that, man"),
             "alex", List.of("nah that's my baby", "she only starts for me, trust", "you want the Civic? beat me at poker. you won't",
-                    "300k miles and you think I'm letting YOU drive her?"),
+                    "she's brand new. you think I'm letting YOU drive her?"),
             "luke", List.of("bro I'm literally in a match. and no", "that's my car. go touch grass",
                     "I don't even let my mom drive it", "you're not on my friends list like that"),
             "cooper", List.of("dad says nobody drives the truck except family", "you can't drive stick. I can't either",
@@ -24,7 +24,7 @@ final class CarLines {
     private static final Map<String, List<String>> PUNCH = Map.of(
             "derek", List.of("DID YOU JUST HIT MY CAR", "that's original paint, bro", "I'm sending you the bill for that",
                     "touch my car again. I dare you"),
-            "alex", List.of("BRO the bumper is held on with zip ties", "she can't take hits like that anymore",
+            "alex", List.of("BRO she has 200 miles on her", "do you know what that wing cost",
                     "you owe me a bumper. and a vape"),
             "luke", List.of("I can hear you hitting my car from my room", "that's a lease, man", "reported."),
             "cooper", List.of("HEY that's dad's truck", "you scared the hay", "dad's gonna think it was me"),
@@ -33,7 +33,7 @@ final class CarLines {
     private static final Map<String, List<String>> DRIVE = Map.of(
             "derek", List.of("fill it up when you're done", "she pulls a little to the left. don't worry about it",
                     "if you crash it we're not friends anymore", "drive it like you stole it. but don't steal it"),
-            "alex", List.of("if the check engine light comes on just keep going", "smells like mango in there, you're welcome",
+            "alex", List.of("it's a manual. I stall it too. don't tell anyone", "smells like mango in there, you're welcome",
                     "don't let it idle, she gets moody"),
             "luke", List.of("don't touch my RGB settings", "bring me back a Gamer Fuel", "seat's set to my gaming posture. deal with it"),
             "cooper", List.of("the horn's a cow. I didn't do that. it came like that", "watch out for the chickens",

@@ -349,7 +349,7 @@ public final class Houses implements Listener {
         w.playSound(home, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
         p.sendMessage(Component.text(f.name() + " moved into your house!" + (firstTime ? " (+" + bonus + " friendship)" : "")
                 + " You'll keep getting friendship while they're happy there.", NamedTextColor.GREEN));
-        Bukkit.getScheduler().runTaskLater(plugin, () -> f.say(moveInLine(f.id)), 40L);
+        Bukkit.getScheduler().runTaskLater(plugin, Friend.carry(() -> f.say(moveInLine(f.id))), 40L);
     }
 
     private static String moveInLine(String id) {
@@ -494,7 +494,7 @@ public final class Houses implements Listener {
         DialogAction action = click == null ? null : DialogAction.customClick(
                 (view, audience) -> Bukkit.getScheduler().runTask(plugin, () -> {
                     Player pl = Bukkit.getPlayer(id);
-                    if (pl != null && plugin.running()) click.accept(pl);
+                    if (pl != null && plugin.running()) Friend.privately(pl, () -> click.accept(pl));
                 }),
                 ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build());
         return ActionButton.create(Component.text(label), null, 260, action);

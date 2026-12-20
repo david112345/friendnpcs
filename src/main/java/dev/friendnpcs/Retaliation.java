@@ -235,7 +235,7 @@ public final class Retaliation implements Listener {
     // ================================================================ building blocks
 
     private void later(long ticks, Runnable r) {
-        Bukkit.getScheduler().runTaskLater(plugin, r, ticks);
+        Bukkit.getScheduler().runTaskLater(plugin, Friend.carry(r), ticks);
     }
 
     private static Vector aim(Location from, Player p, double speed) {

@@ -50,12 +50,12 @@ final class CarModels {
     static final List<Spec> ALL = List.of(
             new Spec("derek", "Derek's Mustang", NamedTextColor.YELLOW, Items.Kind.MUSTANG_FOB, 0.42, 1.25,
                     Material.YELLOW_CONCRETE, 1.0, 1.4, 2.2, 0.52, -2.25, Quirk.BACKFIRE, CarModels::mustang),
-            new Spec("alex", "Alex's Civic", NamedTextColor.GREEN, Items.Kind.CIVIC_FOB, 0.37, 1.0,
-                    Material.BLUE_CONCRETE, 1.0, 1.9, 2.1, 0.55, -2.25, Quirk.STALLS, CarModels::civic),
+            new Spec("alex", "Alex's Civic", NamedTextColor.GREEN, Items.Kind.CIVIC_FOB, 0.40, 1.0,
+                    Material.BLUE_CONCRETE, 1.0, 1.85, 2.3, 0.0, -2.3, Quirk.STALLS, CarModels::civic),
             new Spec("luke", "Luke's CR-V", NamedTextColor.AQUA, Items.Kind.CRV_KEY, 0.36, 1.25,
                     Material.BLACK_CONCRETE, 1.05, 2.15, 2.3, 0.6, -2.3, Quirk.UNDERGLOW, CarModels::crv),
             new Spec("cooper", "Cooper's Truck", NamedTextColor.GOLD, Items.Kind.TRUCK_KEY, 0.34, 1.6,
-                    Material.WHITE_CONCRETE, 1.15, 2.3, 2.9, 0.7, -2.95, Quirk.MOO, CarModels::truck),
+                    Material.WHITE_CONCRETE, 1.0, 2.7, 2.55, 0.6, -2.6, Quirk.MOO, CarModels::truck),
             new Spec("landon", "Landon's Soul", NamedTextColor.LIGHT_PURPLE, Items.Kind.SOUL_KEY, 0.35, 1.0,
                     Material.LIME_CONCRETE, 1.0, 1.95, 2.0, 0.5, -2.05, Quirk.HOTBOX, CarModels::soul));
 
@@ -119,33 +119,54 @@ final class CarModels {
         return l;
     }
 
-    // ---------------------------------------------------------------- Alex: blue Civic, 300k miles
+    // ---------------------------------------------------------------- Alex: blue Civic, the newest one, in its sporty spec
+    // Low fastback, wide fenders, big wing, three exhausts in the middle, red trim. He still stalls it.
 
     static List<Box> civic(Material body) {
+        Material red = Material.RED_CONCRETE;
         List<Box> l = new ArrayList<>();
-        l.add(Box.of(body, -0.9, 0.25, -2.0, 0.9, 0.7, 2.0));
-        l.add(Box.of(body, -0.9, 0.7, 0.7, 0.9, 0.85, 2.0));           // hood
-        l.add(Box.of(body, -0.9, 0.7, -2.0, 0.9, 0.9, -1.2));          // trunk
-        mirror(l, body, 0.8, 0.9, 0.7, -1.2, 1.0, 0.7);                // doors
-        mirror(l, body, 0.8, 0.9, 1.0, 0.55, 1.5, 0.7);                // A pillars
-        mirror(l, body, 0.8, 0.9, 1.0, -1.2, 1.5, -1.0);               // C pillars
-        mirror(l, TINT, 0.85, 0.88, 1.0, -1.0, 1.5, 0.55);             // side windows
-        l.add(Box.of(TINT, -0.85, 0.85, 0.7, 0.85, 1.5, 0.74).tilted(-30f));
-        l.add(Box.of(TINT, -0.85, 0.9, -1.2, 0.85, 1.55, -1.16).tilted(30f));
-        l.add(Box.of(body, -0.9, 1.45, -0.95, 0.9, 1.85, 0.45));       // roof
-        l.add(Box.of(Material.LIGHT_GRAY_CONCRETE, -0.91, 0.3, -0.3, -0.9, 0.95, 0.6)); // the primer-grey door
-        seat(l, Material.GRAY_WOOL, -0.95);
-        l.add(Box.of(PLASTIC, -0.8, 0.7, 0.5, 0.8, 0.95, 0.7));        // dashboard
-        l.add(Box.of(Material.REDSTONE_LAMP, 0.3, 0.95, 0.6, 0.4, 0.98, 0.68)); // check engine light
-        l.add(Box.of(BLACK, -0.15, 0.95, 0.42, 0.15, 1.2, 0.46));
-        l.add(Box.of(PLASTIC, -0.9, 0.25, 2.0, 0.9, 0.45, 2.08));
-        l.add(Box.of(PLASTIC, -0.9, 0.25, -2.08, 0.9, 0.45, -2.0));
-        l.add(Box.of(CHROME, -0.4, 0.55, 2.0, 0.4, 0.6, 2.03));        // the chrome bar
-        glowPair(l, HEADLIGHT, 0.5, 0.82, 0.55, 2.0, 0.68, 2.04);
-        glowPair(l, TAILLIGHT, 0.55, 0.88, 0.6, -2.04, 0.75, -2.0);
-        l.add(Box.of(body, -0.7, 0.9, -2.0, 0.7, 0.97, -1.85));        // trunk lip spoiler
-        l.add(Box.of(CHROME, 0.42, 0.24, -2.25, 0.68, 0.44, -2.0));    // fart can exhaust
-        wheels(l, 0.92, 0.22, 0.5, 1.05, 1.55, -1.55, -1.05);
+        l.add(Box.of(body, -0.92, 0.22, -2.1, 0.92, 0.65, 2.15));
+        l.add(Box.of(body, -0.92, 0.65, 0.7, 0.92, 0.8, 2.15));        // long hood
+        l.add(Box.of(BLACK, -0.25, 0.8, 1.25, 0.25, 0.83, 1.7));       // hood vent
+        l.add(Box.of(body, -0.92, 0.65, -2.1, 0.92, 0.95, -1.8));      // trunk
+        mirror(l, body, 0.82, 0.92, 0.65, -1.8, 0.95, 0.7);            // doors
+        for (double[] z : new double[][]{{1.0, 1.7}, {-1.65, -0.95}}) {
+            mirror(l, body, 0.92, 0.99, 0.4, z[0], 0.68, z[1]);        // wide fenders
+        }
+        mirror(l, BLACK, 0.9, 0.97, 0.22, -0.95, 0.3, 1.0);            // side skirts
+        mirror(l, red, 0.97, 0.975, 0.26, -0.95, 0.29, 1.0);           // red pinstripe
+        // fastback glasshouse
+        mirror(l, BLACK, 0.82, 0.9, 0.95, 0.45, 1.45, 0.7);            // blacked-out A pillars
+        mirror(l, TINT, 0.84, 0.87, 0.95, -1.35, 1.42, 0.45);          // side windows
+        mirror(l, body, 0.82, 0.9, 0.95, -1.75, 1.3, -1.35);           // C pillars
+        l.add(Box.of(TINT, -0.85, 0.82, 0.68, 0.85, 1.9, 0.72).tilted(-56f));   // raked windscreen
+        l.add(Box.of(body, -0.86, 1.45, -1.0, 0.86, 1.83, -0.15));     // low roof
+        l.add(Box.of(TINT, -0.82, 0.95, -1.84, 0.82, 1.95, -1.8).tilted(62f));  // long fastback glass
+        // the wing
+        mirror(l, BLACK, 0.48, 0.56, 0.95, -2.02, 1.22, -1.92);        // swan-neck posts
+        l.add(Box.of(BLACK, -0.95, 1.22, -2.14, 0.95, 1.28, -1.82));
+        mirror(l, BLACK, 0.95, 0.98, 1.12, -2.14, 1.32, -1.82);        // end plates
+        // front
+        l.add(Box.of(BLACK, -0.95, 0.2, 2.15, 0.95, 0.26, 2.3));       // splitter
+        l.add(Box.of(red, -0.95, 0.2, 2.3, 0.95, 0.24, 2.32));         // red lip
+        l.add(Box.of(BLACK, -0.6, 0.3, 2.15, 0.6, 0.56, 2.18));        // honeycomb grille
+        l.add(Box.of(red, -0.06, 0.58, 2.15, 0.06, 0.64, 2.19));       // red badge
+        glowPair(l, HEADLIGHT, 0.45, 0.86, 0.6, 2.1, 0.67, 2.16);      // slim LED headlights
+        // back
+        l.add(Box.of(TAILLIGHT, -0.9, 0.8, -2.12, 0.9, 0.86, -2.1).glowing()); // light bar
+        glowPair(l, TAILLIGHT, 0.6, 0.9, 0.7, -2.12, 0.86, -2.1);
+        l.add(Box.of(BLACK, -0.62, 0.22, -2.15, 0.62, 0.32, -2.1));    // diffuser
+        for (double x : new double[]{-0.19, 0.0, 0.19}) {
+            l.add(Box.of(CHROME, x - 0.07, 0.25, -2.25, x + 0.07, 0.37, -2.1)); // three exhausts
+        }
+        // inside
+        seat(l, Material.RED_WOOL, -0.95);                             // red bucket seats
+        l.add(Box.of(BLACK, -0.8, 0.65, 0.5, 0.8, 0.92, 0.7));         // dashboard
+        l.add(Box.of(BLACK, -0.15, 0.92, 0.42, 0.15, 1.17, 0.46));
+        wheels(l, 0.97, 0.24, 0.52, 1.1, 1.6, -1.55, -1.05);
+        for (double z : new double[]{1.35, -1.3}) {
+            mirror(l, red, 0.73, 0.75, 0.3, z - 0.08, 0.42, z + 0.08); // red brake calipers
+        }
         return l;
     }
 
@@ -180,34 +201,55 @@ final class CarModels {
         return l;
     }
 
-    // ---------------------------------------------------------------- Cooper: big white truck
+    // ---------------------------------------------------------------- Cooper: a boxy old road-trip station wagon
+    // Long flat roof, upright tailgate, round lights, chrome bumpers, rust, a junkyard door, and a
+    // roof rack loaded with fuel cans, a spare and (it's Cooper) a hay bale.
 
     static List<Box> truck(Material body) {
+        Material rust = Material.BROWN_TERRACOTTA, rust2 = Material.ORANGE_TERRACOTTA;
+        Material junkDoor = Material.SMOOTH_SANDSTONE;
         List<Box> l = new ArrayList<>();
-        l.add(Box.of(body, -1.05, 0.4, -2.7, 1.05, 1.0, 2.7));
-        l.add(Box.of(body, -1.05, 1.0, 1.2, 1.05, 1.3, 2.7));          // hood
-        mirror(l, body, 0.95, 1.05, 1.0, -0.5, 1.35, 1.2);             // cab doors
-        l.add(Box.of(body, -1.05, 1.0, -0.6, 1.05, 2.3, -0.5));        // back of the cab
-        mirror(l, body, 0.95, 1.05, 1.35, 1.1, 1.9, 1.2);              // A pillars
-        mirror(l, TINT, 0.98, 1.01, 1.35, -0.5, 1.9, 1.1);
-        l.add(Box.of(TINT, -1.0, 1.3, 1.2, 1.0, 1.95, 1.24).tilted(-20f));
-        l.add(Box.of(body, -1.05, 1.85, -0.6, 1.05, 2.3, 1.0));        // cab roof
-        mirror(l, Material.ORANGE_STAINED_GLASS, 0.3, 0.5, 2.3, 0.85, 2.35, 0.95); // cab lights
-        mirror(l, body, 0.95, 1.05, 1.0, -2.7, 1.5, -0.6);             // bed sides
-        l.add(Box.of(body, -1.05, 1.0, -2.7, 1.05, 1.5, -2.6));        // tailgate
-        l.add(Box.of(BLACK, -0.95, 1.0, -2.6, 0.95, 1.02, -0.6));      // bed liner
-        l.add(Box.of(Material.HAY_BLOCK, -0.7, 1.02, -2.3, 0.1, 1.62, -1.5)); // farm stuff
-        l.add(Box.of(Material.HAY_BLOCK, 0.15, 1.02, -1.4, 0.75, 1.42, -0.8));
-        seat(l, Material.BROWN_WOOL, -0.45);
-        l.add(Box.of(PLASTIC, -0.95, 1.0, 1.0, 0.95, 1.25, 1.2));
-        l.add(Box.of(BLACK, -0.17, 1.25, 0.9, 0.17, 1.5, 0.94));
-        l.add(Box.of(CHROME, -0.55, 0.6, 2.7, 0.55, 1.2, 2.74));       // big grille
-        glowPair(l, HEADLIGHT, 0.6, 0.95, 0.95, 2.7, 1.15, 2.75);
-        l.add(Box.of(CHROME, -1.1, 0.4, 2.7, 1.1, 0.65, 2.85));
-        l.add(Box.of(CHROME, -1.1, 0.4, -2.85, 1.1, 0.65, -2.7));
-        glowPair(l, TAILLIGHT, 0.9, 1.05, 1.1, -2.75, 1.45, -2.7);
-        l.add(Box.of(CHROME, 0.6, 0.35, -2.95, 0.8, 0.5, -2.7));
-        wheels(l, 1.1, 0.3, 0.75, 1.5, 2.25, -2.2, -1.45);
+        l.add(Box.of(body, -0.95, 0.3, -2.4, 0.95, 0.9, 2.4));
+        l.add(Box.of(body, -0.95, 0.9, 1.1, 0.95, 1.05, 2.4));         // long flat hood
+        mirror(l, body, 0.85, 0.95, 0.9, -2.4, 1.3, 1.1);              // sides
+        l.add(Box.of(junkDoor, -0.96, 0.4, 0.1, -0.95, 1.3, 1.05));    // the replacement door
+        l.add(Box.of(body, -0.95, 0.9, -2.4, 0.95, 1.3, -2.3));        // tailgate
+        // boxy glasshouse
+        mirror(l, GLASS, 0.88, 0.91, 1.3, -2.3, 1.75, 1.0);            // long side windows
+        for (double z : new double[]{1.0, 0.0, -1.25, -2.4}) {
+            mirror(l, body, 0.85, 0.95, 1.3, z, 1.75, z + 0.1);        // pillars
+        }
+        l.add(Box.of(GLASS, -0.85, 1.05, 1.1, 0.85, 1.75, 1.14).tilted(-15f)); // upright windscreen
+        l.add(Box.of(GLASS, -0.8, 1.3, -2.4, 0.8, 1.75, -2.37));       // tailgate window
+        l.add(Box.of(body, -0.95, 1.75, -2.4, 0.95, 2.1, 1.1));        // long flat roof
+        // roof rack and the stuff on it
+        mirror(l, BLACK, 0.72, 0.8, 2.1, -2.25, 2.17, 0.95);
+        for (double z : new double[]{-2.0, -0.6, 0.75}) l.add(Box.of(BLACK, -0.8, 2.17, z, 0.8, 2.21, z + 0.08));
+        l.add(Box.of(Material.RED_CONCRETE, 0.25, 2.21, 0.3, 0.6, 2.6, 0.55));    // fuel cans
+        l.add(Box.of(Material.RED_CONCRETE, 0.25, 2.21, -0.05, 0.6, 2.6, 0.2));
+        l.add(Box.of(Material.GREEN_CONCRETE, -0.6, 2.21, 0.3, -0.25, 2.6, 0.55)); // water
+        l.add(Box.of(BLACK, -0.65, 2.21, -1.0, 0.05, 2.36, -0.3));     // spare tyre
+        l.add(Box.of(CHROME, -0.4, 2.36, -0.75, -0.2, 2.37, -0.55));
+        l.add(Box.of(Material.HAY_BLOCK, 0.1, 2.21, -2.1, 0.75, 2.71, -1.3)); // farm stuff
+        // rust
+        mirror(l, rust, 0.95, 0.955, 0.35, -1.9, 0.6, -1.3);
+        mirror(l, rust2, 0.95, 0.955, 0.3, 1.6, 0.5, 2.0);
+        l.add(Box.of(rust, 0.5, 1.05, 2.0, 0.8, 1.055, 2.35));
+        l.add(Box.of(rust2, -0.7, 1.3, -2.405, -0.4, 1.5, -2.4));
+        // front and back
+        l.add(Box.of(BLACK, -0.55, 0.55, 2.4, 0.55, 0.95, 2.43));      // flat grille
+        glowPair(l, HEADLIGHT, 0.6, 0.85, 0.62, 2.4, 0.88, 2.44);      // round-ish lights
+        l.add(Box.of(CHROME, -1.0, 0.3, 2.4, 1.0, 0.5, 2.55));         // chrome bumpers
+        l.add(Box.of(CHROME, -1.0, 0.3, -2.55, 1.0, 0.5, -2.4));
+        glowPair(l, TAILLIGHT, 0.7, 0.95, 0.6, -2.43, 0.95, -2.4);
+        l.add(Box.of(CHROME, -0.08, 0.25, -2.75, 0.08, 0.35, -2.55));  // tow hitch
+        l.add(Box.of(CHROME, 0.5, 0.3, -2.6, 0.7, 0.42, -2.4));        // exhaust
+        mirror(l, BLACK, 0.7, 0.95, 0.05, -1.25, 0.4, -1.2);           // mud flaps
+        // inside
+        seat(l, Material.BROWN_WOOL, -0.5);
+        l.add(Box.of(PLASTIC, -0.85, 0.9, 0.9, 0.85, 1.15, 1.1));
+        l.add(Box.of(BLACK, -0.17, 1.15, 0.8, 0.17, 1.4, 0.84));
+        wheels(l, 0.98, 0.25, 0.6, 1.3, 1.95, -1.95, -1.3);
         return l;
     }
 

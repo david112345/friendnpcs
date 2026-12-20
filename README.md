@@ -30,9 +30,14 @@ happens in the world (`/friends` gives hints). Each has their own behaviour, mec
 Right-click to talk (dialogue menus with choices), build friendship for rewards, collect each
 friend's token to craft The Group Chat.
 
+**Private chat.** When you talk to a friend, give them something, do their quests, play poker, use
+their car or hit them, what they say back goes only to you. Their own random chatter still reaches
+anyone close by. Set `private-chat: false` to make everything public again.
+
 **Cars.** Everyone has one, parked next to their home: Derek's yellow Mustang convertible, Alex's
-blue Civic (it stalls), Luke's black CR-V (with underglow), Cooper's big white farm truck (the horn
-moos) and Landon's lime Kia Soul (hotboxed). Right-click a car to get in, space honks, sneak gets
+blue Civic (the newest one, winged, and he still
+stalls it), Luke's black CR-V (with underglow), Cooper's boxy old road-trip wagon with a loaded roof
+rack (the horn moos) and Landon's lime Kia Soul (hotboxed). Right-click a car to get in, space honks, sneak gets
 out, and it runs over mobs. You need that car's keys on you to drive it, and they're hard to get:
 90 friendship with the friend, then hand them 6 of their tokens at once. Alex's keys can only be
 won off him at poker.

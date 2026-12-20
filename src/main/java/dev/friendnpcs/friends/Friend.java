@@ -163,8 +163,43 @@ public abstract class Friend {
         Component msg = Component.text("<", NamedTextColor.GRAY).append(speaker)
                 .append(Component.text("> ", NamedTextColor.GRAY))
                 .append(Component.text(line, NamedTextColor.WHITE));
+        Player only = audience();
+        if (only != null) {
+            only.sendMessage(msg);
+            return;
+        }
         int r = plugin.getConfig().getInt("chat-radius", 20);
         for (Player p : where.getNearbyPlayers(r)) p.sendMessage(msg);
+    }
+
+    // ---------------------------------------------------------------- private chat
+    // Anything a friend says because a player did something (talked to them, gave them stuff, a quest,
+    // poker, their car, hitting them) goes only to that player. Their own idle chatter is still public.
+
+    private static Player audience;
+
+    /** Who should hear friend chat right now, or null for everyone in range. */
+    public static Player audience() {
+        if (audience == null || !audience.isOnline()) return null;
+        if (!FriendNPCsPlugin.get().getConfig().getBoolean("private-chat", true)) return null;
+        return audience;
+    }
+
+    /** Runs r with every friend line it causes sent only to p. */
+    public static void privately(Player p, Runnable r) {
+        Player prev = audience;
+        audience = p;
+        try {
+            r.run();
+        } finally {
+            audience = prev;
+        }
+    }
+
+    /** Wraps a task to run later so it keeps whoever is hearing friend chat now. */
+    public static Runnable carry(Runnable r) {
+        Player p = audience;
+        return p == null ? r : () -> privately(p, r);
     }
 
     protected void sayTo(Player p, String line) {

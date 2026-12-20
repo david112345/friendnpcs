@@ -99,7 +99,7 @@ public final class Dialogue {
             DialogAction action = DialogAction.customClick(
                     (view, audience) -> Bukkit.getScheduler().runTask(plugin, () -> {
                         Player pl = Bukkit.getPlayer(pid);
-                        if (pl != null && plugin.running() && plugin.dialogue() == this) choose(pl, friend, nodeId, idx);
+                        if (pl != null && plugin.running() && plugin.dialogue() == this) Friend.privately(pl, () -> choose(pl, friend, nodeId, idx));
                     }),
                     ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build());
             buttons.add(ActionButton.create(Component.text(label), null, 260, action));

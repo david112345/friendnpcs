@@ -158,7 +158,7 @@ public final class Alex extends WalkingFriend {
             m.setJumpStrength(0.6);
         });
         civic.getWorld().playSound(civic.getLocation(), Sound.ENTITY_DONKEY_AMBIENT, 1f, 1f);
-        say("she's yours. 300k miles, runs like a dream. don't look at the check engine light.");
+        say("she's yours. brand new, 200 miles on her. if you curb the wheels I'm taking her back.");
     }
 
     @Override

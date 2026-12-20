@@ -340,7 +340,7 @@ final class Car {
 
         if (ticks % 3 == 0 && !stalled) {
             for (int s = -1; s <= 1; s += 2) {
-                if (spec.quirk() == CarModels.Quirk.STALLS && s < 0) continue; // one fart can
+                if (spec.quirk() == CarModels.Quirk.STALLS && s < 0) continue; // one side only
                 Location pipe = base.clone().add(fwd.clone().multiply(spec.exhaustZ()))
                         .add(right.clone().multiply(spec.exhaustX() * s)).add(0, 0.35, 0);
                 w.spawnParticle(speed > 0.3 ? Particle.LARGE_SMOKE : Particle.SMOKE, pipe, 1, 0.02, 0.02, 0.02, 0.01);
@@ -386,7 +386,7 @@ final class Car {
                     set(horse, Attribute.MOVEMENT_SPEED, 0.0);
                     w.playSound(base, Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 1f, 0.5f);
                     w.playSound(base, Sound.ENTITY_IRON_GOLEM_DAMAGE, 0.6f, 0.6f);
-                    driver.sendActionBar(Component.text("The Civic stalled. Check engine light is on. Classic.",
+                    driver.sendActionBar(Component.text("You stalled the Civic. It's a manual. Alex does it too.",
                             NamedTextColor.RED));
                 }
             }
@@ -445,7 +445,7 @@ final class Car {
         String line = lines.get(ThreadLocalRandom.current().nextInt(lines.size()));
         if (f.isSpawned() && f.body().location().getWorld() == p.getWorld()
                 && f.body().location().distanceSquared(p.getLocation()) < 48 * 48) {
-            f.say(line);
+            Friend.privately(p, () -> f.say(line));
         } else {
             p.sendMessage(Component.text("<", NamedTextColor.GRAY).append(f.nameComponent())
                     .append(Component.text(" (text)> ", NamedTextColor.GRAY))

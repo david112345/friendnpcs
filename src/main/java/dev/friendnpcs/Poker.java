@@ -304,7 +304,12 @@ public final class Poker implements Listener {
             int v = version;
             long delay = 15 + ThreadLocalRandom.current().nextInt(25);
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (TABLES.get(pid) == this && version == v && !yourTurn && !handOver) alexMoves();
+                Runnable move = () -> {
+                    if (TABLES.get(pid) == this && version == v && !yourTurn && !handOver) alexMoves();
+                };
+                Player pl = pid == null ? null : Bukkit.getPlayer(pid);
+                if (pl == null) move.run();
+                else Friend.privately(pl, move);
             }, delay);
         }
     }
@@ -728,7 +733,7 @@ public final class Poker implements Listener {
             DialogAction action = b.onClick() == null ? null : DialogAction.customClick(
                     (view, audience) -> Bukkit.getScheduler().runTask(FriendNPCsPlugin.get(), () -> {
                         Player pl = Bukkit.getPlayer(id);
-                        if (pl != null && FriendNPCsPlugin.get().running()) b.onClick().accept(pl);
+                        if (pl != null && FriendNPCsPlugin.get().running()) Friend.privately(pl, () -> b.onClick().accept(pl));
                     }),
                     ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(30)).build());
             Component tip = b.label().equals("Forfeit") ? Component.text("Leave the table. Alex keeps your buy-in.") : null;

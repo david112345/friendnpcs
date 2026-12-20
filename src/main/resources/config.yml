@@ -25,6 +25,9 @@ big-reward:
   friendship-needed: 60
 
 chat-radius: 20
+# When you talk to a friend, give them something, do their quests, play poker, use their car or hit
+# them, their replies go only to you. Their own random chatter still reaches anyone in chat-radius.
+private-chat: true
 
 # How each friend first shows up. Friends whose home you set with /friends sethome skip this.
 intros:
@@ -112,7 +115,7 @@ friends:
     greet-lines:
       - "yo. you feeling lucky?"
       - "spin it. you know you want to."
-      - "my Civic needs parts, you got any?"
+      - "my Civic needs mods, you got parts?"
     hit-lines:
       - "yo watch the hoodie"
       - "you're lucky I'm a lover not a fighter"
@@ -133,17 +136,17 @@ friends:
       - "you're the goat. next spin's on me"
       - "MANGO? you know me so well"
     civic-done-lines:
-      - "she's purring now. here, take a key, you earned it"
+      - "she's built now. here, take a key, you earned it"
       - "the Civic thanks you. so do I."
     civic-requests:
-      - "IRON_INGOT:8:the Civic needs a new exhaust"
-      - "REDSTONE:16:check engine light is on again"
-      - "DRIED_KELP:12:need new tires (don't ask)"
-      - "GLASS_PANE:6:someone cracked the windshield"
-      - "COPPER_INGOT:10:wiring is cooked"
-      - "LEATHER:6:seats are torn up"
-      - "GOLD_INGOT:4:I need chrome rims. gold counts."
-      - "BLUE_DYE:4:touch-up paint. it HAS to be blue."
+      - "IRON_INGOT:8:want a louder exhaust. three tips isn't enough"
+      - "REDSTONE:16:need a tune. she's leaving power on the table"
+      - "DRIED_KELP:12:burned the tires off at the light (don't ask)"
+      - "GLASS_PANE:6:rock chip on the windshield. I'm devastated"
+      - "COPPER_INGOT:10:I want underglow like Luke's"
+      - "LEATHER:6:Cooper sat in it with farm pants. the seats"
+      - "GOLD_INGOT:4:gold wheels. it's a whole look."
+      - "BLUE_DYE:4:door ding. touch-up paint, it HAS to be blue."
 
   derek:
     name: "Derek"
@@ -372,9 +375,9 @@ cars:
   key-cooldown-seconds: 30    # how often keys can call the car to you
   # Per car: speed (a fast horse is ~0.34) and body colour (any block, e.g. RED_CONCRETE).
   derek:  { speed: 0.42, color: YELLOW_CONCRETE }  # Mustang convertible
-  alex:   { speed: 0.37, color: BLUE_CONCRETE }    # Civic. It stalls.
+  alex:   { speed: 0.40, color: BLUE_CONCRETE }    # newest Civic, sporty spec. He still stalls it.
   luke:   { speed: 0.36, color: BLACK_CONCRETE }   # CR-V, with underglow
-  cooper: { speed: 0.34, color: WHITE_CONCRETE }   # big farm truck
+  cooper: { speed: 0.34, color: WHITE_CONCRETE }   # boxy road-trip wagon
   landon: { speed: 0.35, color: LIME_CONCRETE }    # Kia Soul
 
 # Anyone can vote to switch the whole plugin off (friends, faith, the Mustang, skins) with
