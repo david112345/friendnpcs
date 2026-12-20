@@ -601,24 +601,24 @@ public final class Poker implements Listener {
     private void show() {
         Player p = player();
         if (p == null) return;
-        List<Component> body = new ArrayList<>();
-        body.add(Component.text("Alex" + (youDeal ? "" : " (D)") + ": " + him + " chips"
-                + (hisBet > 0 ? "   bet " + hisBet : ""), NamedTextColor.GREEN));
-        body.add(Component.text("Alex's cards: ", NamedTextColor.GRAY).append(cards(his, showCards)));
-        var b = Component.text().append(Component.text("Board: ", NamedTextColor.GRAY));
+        // One compact block: Alex, the board, you, and the last couple of things that happened.
+        var nl = Component.newline();
+        var t = Component.text();
+        t.append(Component.text("Alex" + (youDeal ? "" : " (D)") + "  " + him, NamedTextColor.GREEN))
+                .append(Component.text(hisBet > 0 ? "  bet " + hisBet : "", NamedTextColor.YELLOW))
+                .append(Component.text("   ")).append(cards(his, showCards)).append(nl);
         for (int i = 0; i < 5; i++) {
-            b.append(i < board.size() ? card(board.get(i)) : Component.text("[  ]", NamedTextColor.DARK_GRAY));
-            b.append(Component.text(" "));
+            t.append(i < board.size() ? card(board.get(i)) : Component.text("[  ]", NamedTextColor.DARK_GRAY));
+            t.append(Component.text(" "));
         }
-        body.add(b.build());
-        body.add(Component.text("Pot: " + (pot + yourBet + hisBet), NamedTextColor.GOLD));
-        body.add(Component.text("Your cards: ", NamedTextColor.GRAY).append(cards(yours, true))
-                .append(board.size() >= 3 ? Component.text("  (" + handName(best(yours, board)) + ")", NamedTextColor.GRAY)
-                        : Component.empty()));
-        body.add(Component.text("You" + (youDeal ? " (D)" : "") + ": " + you + " chips"
-                + (yourBet > 0 ? "   bet " + yourBet : ""), NamedTextColor.WHITE));
-        body.add(Component.text(" "));
-        body.addAll(log);
+        t.append(Component.text("  Pot " + (pot + yourBet + hisBet), NamedTextColor.GOLD)).append(nl);
+        t.append(Component.text("You" + (youDeal ? " (D)" : "") + "  " + you, NamedTextColor.WHITE))
+                .append(Component.text(yourBet > 0 ? "  bet " + yourBet : "", NamedTextColor.YELLOW))
+                .append(Component.text("   ")).append(cards(yours, true))
+                .append(board.size() >= 3 ? Component.text("  " + handName(best(yours, board)), NamedTextColor.GRAY)
+                        : Component.empty());
+        for (int i = Math.max(0, log.size() - 2); i < log.size(); i++) t.append(nl).append(log.get(i));
+        List<Component> body = List.of(t.build());
 
         List<Button> buttons = new ArrayList<>();
         int v = version;
@@ -628,7 +628,7 @@ public final class Poker implements Listener {
             buttons.add(new Button("Next hand", pl -> {
                 if (version == v) newHand();
             }));
-            buttons.add(new Button("Leave (forfeit buy-in)", pl -> forfeit(pl)));
+            buttons.add(new Button("Forfeit", pl -> forfeit(pl)));
         } else if (yourTurn) {
             int call = toCall(true);
             int maxBet = Math.max(yourBet, hisBet);
@@ -642,15 +642,15 @@ public final class Poker implements Listener {
                 buttons.add(new Button("Check", pl -> mine(v, Act.CHECK, 0)));
             }
             if (you > call && him > 0) {
-                String word = maxBet == 0 ? "Bet " : "Raise to ";
+                String word = maxBet == 0 ? "Bet " : "Raise ";
                 int halfTo = Math.min(allInTo, Math.max(minTo, maxBet + call + potNow / 2));
                 int potTo = Math.min(allInTo, Math.max(minTo, maxBet + call + potNow));
                 if (minTo < allInTo) buttons.add(new Button(word + minTo, pl -> mine(v, Act.RAISE, minTo)));
-                if (halfTo > minTo && halfTo < allInTo) buttons.add(new Button(word + halfTo + " (half pot)", pl -> mine(v, Act.RAISE, halfTo)));
+                if (halfTo > minTo && halfTo < allInTo) buttons.add(new Button(word + halfTo + " (½ pot)", pl -> mine(v, Act.RAISE, halfTo)));
                 if (potTo > halfTo && potTo < allInTo) buttons.add(new Button(word + potTo + " (pot)", pl -> mine(v, Act.RAISE, potTo)));
                 buttons.add(new Button("All in (" + allInTo + ")", pl -> mine(v, Act.RAISE, allInTo)));
             }
-            buttons.add(new Button("Leave (forfeit buy-in)", pl -> forfeit(pl)));
+            buttons.add(new Button("Forfeit", pl -> forfeit(pl)));
         } else {
             buttons.add(new Button("Alex is thinking...", null));
         }
@@ -675,13 +675,14 @@ public final class Poker implements Listener {
                         if (pl != null && FriendNPCsPlugin.get().running()) b.onClick().accept(pl);
                     }),
                     ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(30)).build());
-            actions.add(ActionButton.create(Component.text(b.label()), null, 150, action));
+            Component tip = b.label().equals("Forfeit") ? Component.text("Leave the table. Alex keeps your buy-in.") : null;
+            actions.add(ActionButton.create(Component.text(b.label()), tip, 128, action));
         }
         List<DialogBody> bodies = new ArrayList<>();
-        for (Component c : body) bodies.add(DialogBody.plainMessage(c, 340));
+        for (Component c : body) bodies.add(DialogBody.plainMessage(c, 400));
         Dialog dialog = Dialog.create(d -> d.empty()
                 .base(DialogBase.builder(title).canCloseWithEscape(false).body(bodies).build())
-                .type(DialogType.multiAction(actions).columns(2).build()));
+                .type(DialogType.multiAction(actions).columns(3).build()));
         p.showDialog(dialog);
     }
 
