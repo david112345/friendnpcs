@@ -68,7 +68,8 @@ his cards, the board and your bets. It's honest most of the time, not always. A 
 means a monster; sweating usually means he's weak or bluffing. The deck is four-colour: spades
 white, hearts red, diamonds blue, clubs green.
 
-**Cash Game.** After your first High Stakes game, the casino's Cash Game button opens: full-table
+**Cash Game.** After your first High Stakes game, the casino's Cash Game button opens (once you've
+won his car, the High Stakes button takes you there too, since he won't put the car up again): full-table
 no-limit Hold'em for emeralds, you against Alex and all 9 of his girls, drawn as a real table with
 every seat, stack and the board. Buy in for 32 emeralds (1000 chips), cash out between hands at the
 same rate. This Alex is a lot harder: he reads what your betting says you're holding, and he keeps

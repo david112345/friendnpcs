@@ -150,7 +150,11 @@ public final class Poker implements Listener {
         int f = plugin.data().friendship(p.getUniqueId(), "alex");
         Items.Kind carKey = plugin.cars() == null ? null : plugin.cars().keyOf("alex");
         if (carKey != null && Friend.countItems(p.getInventory(), carKey) > 0) {
-            p.sendMessage(Component.text("<Alex> you already took my car. let me heal", NamedTextColor.GREEN));
+            // you already won his car: no rematch for it, but the cash game is always open
+            plugin.data().set("poker.played." + p.getUniqueId(), 1);
+            p.sendMessage(Component.text("<Alex> you already took my car. let me heal. ...fine. cash game. me and the 9. emeralds only.",
+                    NamedTextColor.GREEN));
+            CashTable.sitDown(plugin, p, alex);
             return;
         }
         List<String> missing = new ArrayList<>();

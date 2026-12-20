@@ -113,7 +113,13 @@ public final class Casino implements InventoryHolder {
         inv.setItem(SPIN, button(Material.LEVER, "SPIN (" + bet + " emerald" + (bet == 1 ? "" : "s") + ")",
                 List.of("Alex: \"it's due. trust.\"")));
         var cfg = FriendNPCsPlugin.get().getConfig();
-        inv.setItem(POKER, button(Material.ENDER_EYE, "High Stakes Poker", List.of(
+        Items.Kind carKey = FriendNPCsPlugin.get().cars() == null ? null : FriendNPCsPlugin.get().cars().keyOf("alex");
+        boolean wonCar = viewer != null && carKey != null && dev.friendnpcs.friends.Friend.countItems(viewer.getInventory(), carKey) > 0;
+        if (wonCar) inv.setItem(POKER, button(Material.ENDER_EYE, "High Stakes Poker", List.of(
+                "You already won his car.",
+                "Alex: \"let me heal.\"",
+                "Click to play the Cash Game instead.")));
+        else inv.setItem(POKER, button(Material.ENDER_EYE, "High Stakes Poker", List.of(
                 "Heads-up Texas Hold'em vs Alex.",
                 "Win: his Car Keys + your buy-in back.",
                 "Lose: the buy-in is gone.",

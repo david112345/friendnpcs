@@ -186,7 +186,11 @@ public final class CashTable implements Listener {
     public static boolean unlocked(FriendNPCsPlugin plugin, Player p) {
         if (plugin.data().getInt("poker.played." + p.getUniqueId(), 0) == 1) return true;
         Items.Kind key = plugin.cars() == null ? null : plugin.cars().keyOf("alex");
-        return key != null && Friend.countItems(p.getInventory(), key) > 0;
+        if (key != null && Friend.countItems(p.getInventory(), key) > 0) {
+            plugin.data().set("poker.played." + p.getUniqueId(), 1); // stays open even if the key goes in a chest
+            return true;
+        }
+        return false;
     }
 
     /** Pays everyone out (shutdown / voted off). Chips in the middle of a hand go back too. */
