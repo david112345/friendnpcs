@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm", "pokertest");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm", "pokertest", "smitetest");
 
     private final FriendNPCsPlugin plugin;
 
@@ -185,6 +185,34 @@ final class FriendsCommand implements TabExecutor {
                         + (n > 0 ? ", " + n + " summons sent home." : "."), NamedTextColor.GREEN);
                 if (t != sender) t.sendMessage(Component.text("The boys have calmed down. You're forgiven.", NamedTextColor.GREEN));
             }
+            case "smitetest" -> {
+                Friend f = friendArg(sender, args);
+                if (f == null) return true;
+                org.bukkit.entity.LivingEntity victim;
+                if (args.length >= 6 && Bukkit.getWorld(args[2]) != null) {
+                    Location at;
+                    try {
+                        at = new Location(Bukkit.getWorld(args[2]), Double.parseDouble(args[3]), Double.parseDouble(args[4]), Double.parseDouble(args[5]));
+                    } catch (NumberFormatException ex) {
+                        msg(sender, "Coordinates must be numbers.", NamedTextColor.RED);
+                        return true;
+                    }
+                    victim = at.getWorld().spawn(at, org.bukkit.entity.Husk.class, h -> {
+                        NpcBody.markOwned(h, "summon:fx:test");
+                        h.setAI(false);
+                        h.customName(Component.text("Test Dummy"));
+                    });
+                } else if (args.length >= 3 && Bukkit.getPlayerExact(args[2]) != null) {
+                    victim = Bukkit.getPlayerExact(args[2]);
+                } else if (sender instanceof Player self) {
+                    victim = self;
+                } else {
+                    msg(sender, "/friends smitetest <id> [player | world x y z]", NamedTextColor.RED);
+                    return true;
+                }
+                plugin.retaliation().execute(f, victim);
+                msg(sender, "Running " + f.name() + "'s finisher on " + victim.getName() + ".", NamedTextColor.YELLOW);
+            }
             case "intro" -> {
                 Friend f = friendArg(sender, args);
                 if (f == null) return true;
@@ -285,6 +313,7 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
         msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
         msg(s, "/friends calm [player] - forgive them, clear the friends' effects and summons", NamedTextColor.GRAY);
+        msg(s, "/friends smitetest <id> [player | world x y z] - preview a friend's finisher (it kills!) or run it on a dummy", NamedTextColor.GRAY);
         msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);
         msg(s, "/friends intro <id> - play a friend's intro around you (cooper's spawns a real Wither!)", NamedTextColor.GRAY);
@@ -405,7 +434,7 @@ final class FriendsCommand implements TabExecutor {
         else if (!sender.hasPermission("friendnpcs.admin")) {
             if (args.length == 1) out.addAll(List.of("help", "vote"));
         } else if (args.length == 1) out.addAll(SUBS);
-        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest").contains(args[0].toLowerCase(Locale.ROOT))) {
+        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "smitetest").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("calm"))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());

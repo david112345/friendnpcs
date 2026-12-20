@@ -467,7 +467,7 @@ houses:
 
 # The boys fight back. Each hit on a friend adds a point of grudge. The first `warnings` hits only
 # get a warning; after that they hit back in their own way, harder as it builds. At `smite-at`
-# they smite you (lightning, then dead). Knocking a friend out adds knockout-rage, so going back
+# they kill you with their finisher (a short scene, then dead; /friends smitetest previews it). Knocking a friend out adds knockout-rage, so going back
 # for seconds is a bad idea. Grudges cool off by one point every cool-off-minutes-per-point.
 retaliation:
   enabled: true

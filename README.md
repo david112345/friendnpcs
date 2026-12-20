@@ -80,7 +80,13 @@ else's cards. His face is harder to read here too.
 their own way: Luke throws his controller and then aimbots you with arrows, Alex blows Zyn clouds
 and throws tins, Derek sprays cologne and calls his girlfriends on you, Cooper throws his pitchfork
 and yells for his dad, Landon hotboxes you and sends ??? after you. Push it, or come back after
-knocking one out, and they smite you dead. Grudges cool off over time. Nothing breaks blocks.
+knocking one out, and they kill you, each with their own finisher. Luke lag-switches, blinking
+around you leaving afterimages, then four of him 360 no-scope you. Alex's 9 teleport in around
+you while a roulette wheel of Zyn tins spins in and hits the jackpot. Derek's exes come back as
+ghosts, circle you, and dive in one by one. Cooper's tornado carries you up with the chickens and
+his dad drops an anvil on you. Landon's ??? is always right behind you, closer each time, until
+he isn't. A totem still saves you. Grudges cool off over time. Nothing breaks blocks.
+`/friends calm <player>` ends it; `/friends smitetest <id> world x y z` previews one on a dummy.
 
 **Houses.** Build one of the boys a house. Once someone has found a friend, a house that ticks
 everything on that friend's checklist makes them move in on their own: just be within about 12

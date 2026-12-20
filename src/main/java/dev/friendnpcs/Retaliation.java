@@ -3,7 +3,6 @@ package dev.friendnpcs;
 import dev.friendnpcs.friends.Friend;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -35,7 +34,6 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,15 +45,16 @@ import java.util.concurrent.ThreadLocalRandom;
  *
  * Every hit on a friend adds to that friend's grudge against you. The first couple of hits get a
  * warning. After that they hit back, each in their own way, harder the angrier they are. Push it
- * (or come back for more after knocking them out) and they smite you: a wind-up, then lightning,
- * then you're dead. Grudges cool off over time. Nothing here breaks blocks.
+ * (or come back for more after knocking them out) and they kill you, each with their own
+ * finisher (see Finishers). Grudges cool off over time. Nothing here breaks blocks.
  */
 public final class Retaliation implements Listener {
 
     private final FriendNPCsPlugin plugin;
     private final Map<String, Grudge> grudges = new HashMap<>();
-    private final Map<UUID, String> smitten = new HashMap<>();
+    private final Map<UUID, String> smitten = new HashMap<>(); // victim -> death message
     private final NamespacedKey damageKey;
+    private final Finishers finishers;
 
     private static final class Grudge {
         double rage;
@@ -67,6 +66,10 @@ public final class Retaliation implements Listener {
     public Retaliation(FriendNPCsPlugin plugin) {
         this.plugin = plugin;
         this.damageKey = new NamespacedKey(plugin, "retaliation_damage");
+        this.finishers = new Finishers(plugin, (victim, message) -> {
+            smitten.put(victim, message);
+            later(60L, () -> smitten.remove(victim));
+        });
     }
 
     private boolean enabled() {
@@ -127,6 +130,7 @@ public final class Retaliation implements Listener {
         String uid = p.getUniqueId().toString();
         grudges.keySet().removeIf(k -> k.endsWith(":" + uid));
         smitten.remove(p.getUniqueId());
+        finishers.cancel(p.getUniqueId());
         int removed = 0;
         for (World w : Bukkit.getWorlds()) {
             for (Entity e : w.getEntities()) {
@@ -233,31 +237,14 @@ public final class Retaliation implements Listener {
         }
     }
 
-    /** Wind-up, then lightning, then you're dead. */
+    /** Each friend has their own way of killing you (see Finishers). */
     private void smite(Friend f, Player p) {
-        World w = p.getWorld();
-        f.say(pick(smiteLine(f.id)));
-        p.showTitle(Title.title(Component.text("⚡ " + f.name().toUpperCase() + " ⚡", NamedTextColor.RED),
-                Component.text("you were warned", NamedTextColor.GRAY),
-                Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1800), Duration.ofMillis(400))));
-        p.playSound(p.getLocation(), Sound.ENTITY_WARDEN_SONIC_CHARGE, 1f, 0.8f);
-        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 6));
-        p.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 30, 1));
-        w.spawnParticle(Particle.ELECTRIC_SPARK, p.getLocation().add(0, 1, 0), 60, 0.6, 1, 0.6, 0.1);
-        later(40L, () -> {
-            if (!p.isOnline() || p.isDead()) return;
-            Location l = p.getLocation();
-            for (int i = 0; i < 3; i++) l.getWorld().strikeLightningEffect(l);
-            l.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, l, 1);
-            l.getWorld().playSound(l, Sound.ENTITY_GENERIC_EXPLODE, 2f, 0.6f);
-            smitten.put(p.getUniqueId(), f.name());
-            p.setNoDamageTicks(0);
-            p.damage(Math.max(1000, p.getHealth() * 10), f.isSpawned() ? f.body().skin() : null);
-            if (!p.isDead()) { // a totem saved them. respect.
-                f.say("...a totem? fine. you live. this time.");
-            }
-            later(60L, () -> smitten.remove(p.getUniqueId()));
-        });
+        execute(f, p);
+    }
+
+    /** Runs a friend's finisher on anyone (also /friends smitetest, which uses a test dummy). */
+    public void execute(Friend f, org.bukkit.entity.LivingEntity victim) {
+        finishers.run(f, victim, pick(smiteLine(f.id)));
     }
 
     // ================================================================ building blocks
@@ -400,7 +387,7 @@ public final class Retaliation implements Listener {
     public void onDeath(PlayerDeathEvent e) {
         String by = smitten.remove(e.getPlayer().getUniqueId());
         if (by != null) {
-            e.deathMessage(Component.text(e.getPlayer().getName() + " was smitten by " + by, NamedTextColor.RED));
+            e.deathMessage(Component.text(by, NamedTextColor.RED));
         }
     }
 
