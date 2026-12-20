@@ -465,6 +465,50 @@ def boyfriend():
     return s.save("landon_bf")
 
 
+# ---------------------------------------------------------------- Alex's little followers: three
+# looks (hair / top / bottoms), long hair down the back.
+
+GIRLS = {
+    "girl1": dict(H=(235, 205, 120, 255), h=(205, 170, 90, 255), T=(240, 130, 180, 255), t=(210, 100, 150, 255),
+                  B=(70, 90, 140, 255), E=(70, 120, 190, 255)),
+    "girl2": dict(H=(110, 70, 40, 255), h=(80, 50, 28, 255), T=(160, 110, 210, 255), t=(130, 85, 180, 255),
+                  B=(40, 40, 48, 255), E=(90, 70, 40, 255)),
+    "girl3": dict(H=(25, 22, 28, 255), h=(45, 40, 50, 255), T=(70, 190, 180, 255), t=(50, 150, 145, 255),
+                  B=(230, 230, 235, 255), E=(60, 140, 80, 255)),
+}
+
+
+def girl(name):
+    c = GIRLS[name]
+    s = Skin({"S": SKIN, "s": SKIN_SH, "W": WHITE, "M": (200, 90, 110, 255), "K": (40, 30, 30, 255), "P": (250, 250, 250, 255),
+              **{k: v for k, v in c.items()}})
+    s.draw(HEAD, "front", [
+        "HHHHHHHH",
+        "HHHHHHHH",
+        "HhSSSShH",
+        "HSSSSSSH",
+        "HSEWSEWH",
+        "HSSSSSSH",
+        "HSSMMSSH",
+        "HHSSSSHH",
+    ])
+    hair = ["HHHHHHHH"] * 8
+    side_head(s, hair)
+    s.fill(HEAD, "top", "H")
+    s.fill(HEAD, "back", "H")
+    s.fill(HEAD, "bottom", "s")
+    # long hair hanging down the back (jacket overlay, back face, top rows)
+    s.draw(JACKET, "back", ["HHHHHHHH", "HHHHHHHH", "HHHHHHHH", "HhHHHHhH", "hHHHHHHh", ".hHHHHh.",
+                            "..hHHh..", "........", "........", "........", "........", "........"])
+    s.draw_band(BODY, "TTTTTTTttBBB")
+    s.draw(BODY, "front", ["TTSSSSTT", "TTTSSTTT", "TTTTTTTT", "TTTTTTTT", "TTTTTTTT", "TTTTTTTT",
+                           "tTTTTTTt", "tttttttt", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB", "BBBBBBBB"])
+    s.fill(BODY, "top", "T")
+    s.fill(BODY, "bottom", "B")
+    plain_limbs(s, "T", "S", "B", "P", sleeve_rows=4)
+    return s.save(name)
+
+
 # ---------------------------------------------------------------- preview
 
 def front_view(img, scale):
@@ -498,7 +542,7 @@ def head_views(img, scale):
 
 if __name__ == "__main__":
     skins = [("Luke", luke()), ("Alex", alex()), ("Derek", derek()), ("Cooper", cooper()),
-             ("Landon", landon()), ("???", boyfriend())]
+             ("Landon", landon()), ("???", boyfriend())] + [(n, girl(n)) for n in GIRLS]
     if len(sys.argv) > 1:
         sc = 10
         col_w = 26 * 8 + 20

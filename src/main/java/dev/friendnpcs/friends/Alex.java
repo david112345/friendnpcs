@@ -5,7 +5,11 @@ import dev.friendnpcs.FriendNPCsPlugin;
 import dev.friendnpcs.Items;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import dev.friendnpcs.NpcBody;
+import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
@@ -34,6 +38,139 @@ public final class Alex extends WalkingFriend {
 
     public Alex(FriendNPCsPlugin plugin) {
         super(plugin, "alex", NamedTextColor.GREEN);
+    }
+
+    // ---------------------------------------------------------------- his little followers
+    // A crowd of tiny girls that trails him everywhere. Count, names, what he calls them and their
+    // skins are all under friends.alex.followers in config.yml.
+
+    private final List<NpcBody> followers = new ArrayList<>();
+    private final List<String> followerNames = new ArrayList<>();
+    private long nextFollowerLineMs;
+
+    private ConfigurationSection fcfg() {
+        ConfigurationSection c = cfg().getConfigurationSection("followers");
+        return c != null ? c : new org.bukkit.configuration.MemoryConfiguration();
+    }
+
+    /** What Alex calls them, e.g. "the 9". */
+    public String crewName() {
+        return fcfg().getString("group-name", "the " + followers.size());
+    }
+
+    @Override
+    protected void onSpawned() {
+        if (!fcfg().getBoolean("enabled", true)) return;
+        int n = Math.max(0, Math.min(20, fcfg().getInt("count", 9)));
+        List<String> names = new ArrayList<>(fcfg().getStringList("names"));
+        java.util.Collections.shuffle(names);
+        List<String> skins = fcfg().getStringList("skins");
+        double scale = fcfg().getDouble("scale", 0.45);
+        Location c = body.location();
+        for (int i = 0; i < n; i++) {
+            String name = i < names.size() ? names.get(i) : "girl #" + (i + 1);
+            NpcBody.Skin look = skins.isEmpty()
+                    ? NpcBody.Skin.of(null, "girl" + (1 + i % 3))
+                    : NpcBody.Skin.of(skins.get(i % skins.size()));
+            NpcBody b = NpcBody.walker(slot(c, i, n), id, Component.text(name, NamedTextColor.LIGHT_PURPLE), look);
+            b.setScale(scale);
+            followers.add(b);
+            followerNames.add(name);
+        }
+        nextFollowerLineMs = System.currentTimeMillis() + rng().nextLong(30_000, 70_000);
+    }
+
+    @Override
+    protected void onDespawning() {
+        for (NpcBody b : followers) b.remove();
+        followers.clear();
+        followerNames.clear();
+    }
+
+    @Override
+    public boolean owns(Entity e) {
+        if (super.owns(e)) return true;
+        for (NpcBody b : followers) if (b.owns(e)) return true;
+        return false;
+    }
+
+    private int followerIndex(Entity e) {
+        for (int i = 0; i < followers.size(); i++) if (followers.get(i).owns(e)) return i;
+        return -1;
+    }
+
+    /** Where follower i stands: a loose ring behind and around him. */
+    private static Location slot(Location c, int i, int n) {
+        double a = Math.toRadians(c.getYaw() + 90 + 360.0 * i / Math.max(1, n));
+        double r = 1.6 + (i % 3) * 0.5;
+        return c.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r);
+    }
+
+    @Override
+    public void tick(long tick) {
+        super.tick(tick);
+        if (body == null) return;
+        for (NpcBody b : followers) b.sync();
+        if (tick % 10 == 0) followTick();
+    }
+
+    private void followTick() {
+        Location c = body.location();
+        int n = followers.size();
+        for (int i = 0; i < n; i++) {
+            NpcBody b = followers.get(i);
+            if (!b.isValid()) continue;
+            Location here = b.location();
+            if (here.getWorld() != c.getWorld() || here.distanceSquared(c) > 20 * 20) {
+                b.teleport(slot(c, i, n));
+                continue;
+            }
+            Location want = slot(c, i, n);
+            if (here.distanceSquared(want) > 1.2 * 1.2) b.moveTo(want, 1.25);
+            else {
+                b.stop();
+                if (rng().nextInt(6) == 0) b.face(c);
+            }
+        }
+        long now = System.currentTimeMillis();
+        if (now >= nextFollowerLineMs && !followers.isEmpty() && !nearbyPlayers(12).isEmpty()) {
+            nextFollowerLineMs = now + rng().nextLong(45_000, 100_000);
+            if (rng().nextBoolean()) {
+                String line = pick(lines("crew-lines"));
+                if (line != null) say(line.replace("{crew}", crewName()));
+            } else {
+                int i = rng().nextInt(followers.size());
+                String line = pick(lines("follower-lines"));
+                if (line != null) sayAs(Component.text(followerNames.get(i), NamedTextColor.LIGHT_PURPLE),
+                        followers.get(i).location(), line);
+            }
+        }
+    }
+
+    @Override
+    public void interactWith(Player p, Entity clicked) {
+        int i = followerIndex(clicked);
+        if (i < 0) {
+            super.interactWith(p, clicked);
+            return;
+        }
+        followers.get(i).face(p.getLocation());
+        String line = pick(lines("follower-lines"));
+        if (line != null) sayAs(Component.text(followerNames.get(i), NamedTextColor.LIGHT_PURPLE),
+                followers.get(i).location(), line);
+    }
+
+    @Override
+    public void hitBy(Player p, Entity hitEntity) {
+        int i = followerIndex(hitEntity);
+        if (i < 0) {
+            super.hitBy(p, hitEntity);
+            return;
+        }
+        sayAs(Component.text(followerNames.get(i), NamedTextColor.LIGHT_PURPLE), followers.get(i).location(),
+                pick(List.of("ALEX", "ow?? ALEX", "he hit me", "rude")));
+        say(pick(List.of("yo. hands off " + crewName(), "touch " + crewName() + " again and see what happens")));
+        super.hitBy(p, body.skin()); // counts as hitting Alex
     }
 
     public Request civicRequest() {

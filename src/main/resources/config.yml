@@ -128,6 +128,29 @@ friends:
     wander-radius: 10
     pod-cost-emeralds: 2
     pod-hits: 10
+    # The crowd of tiny girls that follows Alex around. group-name is what he calls them.
+    followers:
+      enabled: true
+      count: 9
+      scale: 0.45                # 1.0 = normal player size
+      group-name: "my 9"
+      names: ["Jaylee", "Kenzie", "Ava", "Bella", "Skylar", "Mia", "Aubrey", "Paisley", "Raelynn", "Nevaeh", "Addison", "Remi"]
+      skins: []                  # usernames to borrow skins from; empty = the plugin's three drawn ones
+    crew-lines:
+      - "{crew}, stay close. we're going to the casino"
+      - "yeah they're with me. all of them. it's {crew}"
+      - "{crew} don't touch the slots"
+      - "say hi to {crew}"
+      - "I can't afford Zyn AND {crew}. I'm choosing both"
+    follower-lines:
+      - "Alex can we go now"
+      - "Alex buy me a Zyn"
+      - "are we going to the casino again?"
+      - "who's this?"
+      - "Alex said he'd take us for a ride in the Civic"
+      - "he lost the rent money on red again"
+      - "I'm bored"
+      - "Alex. ALEX."
     idle-lines:
       - "anyone got a Zyn? I'm out"
       - "I'm one leg away from hitting this parlay"

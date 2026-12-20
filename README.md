@@ -30,6 +30,9 @@ happens in the world. `/friends` gives a hint for each one still missing, and th
 clearer as more of the boys are found. You get one on join too, and the friends you've already
 found sometimes tell you where the others are. Each has their own behaviour, mechanics and loot.
 
+Alex never goes anywhere without his crowd of 9 tiny girls trailing behind him (names, count, size
+and what he calls them are under `friends.alex.followers` in config.yml).
+
 | Friend | How they show up (spoilers) |
 |---|---|
 | Luke | Every so often he posts coordinates in chat as `[Discord]`. His basement is there, 250 to 600 blocks out. |

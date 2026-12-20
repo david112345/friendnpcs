@@ -143,6 +143,18 @@ public final class NpcBody {
         return seat == null || seat.isValid();
     }
 
+    /** Shrinks or grows the visible body (1.0 = normal size). */
+    public void setScale(double s) {
+        AttributeInstance a = skin.getAttribute(Attribute.SCALE);
+        if (a != null) a.setBaseValue(s);
+    }
+
+    /** Jumps the body straight to a spot (for catching up when it falls far behind). */
+    public void teleport(Location to) {
+        if (brain != null) brain.teleport(to);
+        skin.teleport(to);
+    }
+
     public void remove() {
         if (seat != null) seat.eject();
         skin.remove();
