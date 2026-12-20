@@ -272,7 +272,6 @@ friends:
     dad-name: "Cooper's Dad"
     work-radius: 12
     chore-every-seconds: 8
-    trample-chance: 0.05
     dad-call-chance: 0.04
     eat-crop-chance: 0.10
     idle-lines:
@@ -306,9 +305,6 @@ friends:
       - "growing stuff is my passion. dad's passion. same thing."
     eat-lines:
       - "...I ate it. don't tell dad."
-    trample-lines:
-      - "oops. that was farmland."
-      - "uh oh"
     dad-lines:
       - "COOOOOOOOPER!"
       - "COOPER! THE COWS ARE OUT!"
@@ -450,6 +446,9 @@ poker:
 # move in if it's all there. You get move-in-friendship once, then friendship-per-check every
 # check-minutes while you're online and the house still has everything.
 houses:
+  # Once a friend has been found, building a house that ticks their whole checklist makes them
+  # move in on their own (no Lease needed). The Lease still works for checking what's missing.
+  auto-move-in: true
   min-floor: 24
   move-in-friendship: 15
   friendship-per-check: 1

@@ -156,6 +156,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, cars::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, bosses::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
+        Bukkit.getScheduler().runTaskTimer(this, houses::autoTick, 200L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, houses::tick, 600L, 20L * 60 * getConfig().getLong("houses.check-minutes", 5));
     }
 

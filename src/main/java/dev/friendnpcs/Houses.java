@@ -29,6 +29,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -318,10 +320,15 @@ public final class Houses implements Listener {
     }
 
     private void moveIn(Player p, Friend f, Block door, Scan s) {
+        moveIn(p, f, door, s, false);
+    }
+
+    private boolean moveIn(Player p, Friend f, Block door, Scan s, boolean auto) {
         Location home = spot(f.id, s);
         if (home == null) {
+            if (auto) return false;
             p.sendMessage(Component.text("There's nowhere for " + f.name() + " to stand in there.", NamedTextColor.RED));
-            return;
+            return false;
         }
         DataStore data = plugin.data();
         data.setHome(f.id, home);
@@ -341,15 +348,96 @@ public final class Houses implements Listener {
         f.despawn();
         if (plugin.cars() != null) plugin.cars().despawnOne(f.id);
 
-        Friend.removeItems(p.getInventory(), Items.Kind.LEASE, 1);
+        if (!auto) Friend.removeItems(p.getInventory(), Items.Kind.LEASE, 1);
         int bonus = plugin.getConfig().getInt("houses.move-in-friendship", 15);
         if (firstTime) f.changeFriendship(p, bonus);
         World w = door.getWorld();
         w.spawnParticle(Particle.HAPPY_VILLAGER, home.clone().add(0, 1, 0), 40, 1.5, 1, 1.5);
         w.playSound(home, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
-        p.sendMessage(Component.text(f.name() + " moved into your house!" + (firstTime ? " (+" + bonus + " friendship)" : "")
+        p.sendMessage(Component.text(f.name() + (auto ? " saw the house you built and moved straight in!" : " moved into your house!") + (firstTime ? " (+" + bonus + " friendship)" : "")
                 + " You'll keep getting friendship while they're happy there.", NamedTextColor.GREEN));
         Bukkit.getScheduler().runTaskLater(plugin, Friend.carry(() -> f.say(moveInLine(f.id))), 40L);
+        return true;
+    }
+
+    // ================================================================ moving in on their own
+
+    private final Set<UUID> building = new HashSet<>();
+    private final Map<String, Long> looked = new HashMap<>();
+    private int autoTicks;
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) {
+        building.add(e.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        building.add(e.getPlayer().getUniqueId()); // knocking out Luke's window counts too
+    }
+
+    /**
+     * Every 2 seconds: a friend you've already found who has no house yet moves into a house that
+     * ticks everything on their checklist, no Lease needed. Checks right after someone places or
+     * breaks a block, and sweeps everyone every 30 seconds (for houses that were already built).
+     */
+    public void autoTick() {
+        if (!plugin.getConfig().getBoolean("houses.auto-move-in", true)) {
+            building.clear();
+            return;
+        }
+        boolean sweep = ++autoTicks % 15 == 0;
+        DataStore data = plugin.data();
+        List<Friend> homeless = new ArrayList<>();
+        Set<String> taken = new HashSet<>();
+        for (Friend f : plugin.friends().all()) {
+            String base = "house." + f.id + ".";
+            if (data.getString(base + "builder", null) != null) {
+                taken.add(data.getString(base + "world", "") + ":" + data.getInt(base + "x", 0) + ":"
+                        + data.getInt(base + "y", 0) + ":" + data.getInt(base + "z", 0));
+            } else if (data.home(f.id) != null) {
+                homeless.add(f);
+            }
+        }
+        if (homeless.isEmpty()) {
+            building.clear();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (sweep) looked.values().removeIf(t -> now - t > 120_000L);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            boolean built = building.remove(p.getUniqueId());
+            if (!built && !sweep) continue;
+            if (homeless.isEmpty()) break;
+            Block at = p.getLocation().getBlock();
+            int r = 12;
+            for (int dx = -r; dx <= r && !homeless.isEmpty(); dx++) {
+                for (int dz = -r; dz <= r && !homeless.isEmpty(); dz++) {
+                    for (int dy = -5; dy <= 5; dy++) {
+                        Block b = at.getRelative(dx, dy, dz);
+                        if (!Tag.DOORS.isTagged(b.getType())) continue;
+                        if (!(b.getBlockData() instanceof Door d) || d.getHalf() != Bisected.Half.BOTTOM) continue;
+                        String key = b.getWorld().getName() + ":" + b.getX() + ":" + b.getY() + ":" + b.getZ();
+                        if (taken.contains(key)) continue;
+                        // a sweep doesn't rescan the same door every time; building always does
+                        if (!built && now - looked.getOrDefault(key, 0L) < 60_000L) continue;
+                        looked.put(key, now);
+                        Scan s = scan(b);
+                        if (s.leak != null) continue;
+                        for (Friend f : homeless) {
+                            if (autoBlocker(f, s) != null) continue;
+                            boolean[] moved = {false};
+                            Friend.privately(p, () -> moved[0] = moveIn(p, f, b, s, true));
+                            if (moved[0]) {
+                                homeless.remove(f);
+                                taken.add(key);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private static String moveInLine(String id) {
@@ -464,6 +552,17 @@ public final class Houses implements Listener {
         }
     }
 
+    /** Why a friend wouldn't move into this house on their own right now, or null if they would. */
+    private String autoBlocker(Friend f, Scan s) {
+        if (!plugin.getConfig().getBoolean("houses.auto-move-in", true)) return "auto move-in is off";
+        if (plugin.data().home(f.id) == null) return "nobody has found " + f.name() + " yet";
+        if (plugin.data().getString("house." + f.id + ".builder", null) != null) return f.name() + " already has a house";
+        if (plugin.bosses() != null && plugin.bosses().busy(f.id)) return f.name() + " is in a boss fight";
+        if (s.leak != null) return s.leak;
+        for (Need n : needs(f.id)) if (!n.ok().test(s)) return "missing: " + n.label();
+        return null;
+    }
+
     /** /friends checkhouse: prints a friend's checklist for the door at a spot (admin, works over RCON). */
     public void report(org.bukkit.command.CommandSender to, Friend f, Block door) {
         if (!Tag.DOORS.isTagged(door.getType())) {
@@ -477,6 +576,9 @@ public final class Houses implements Listener {
             boolean ok = s.leak == null && n.ok().test(s);
             to.sendMessage(Component.text((ok ? "OK  " : "NO  ") + n.label(), ok ? NamedTextColor.GREEN : NamedTextColor.RED));
         }
+        String why = autoBlocker(f, s);
+        to.sendMessage(Component.text(why == null ? "Moves in on their own when the builder is nearby."
+                : "Won't move in on their own: " + why + ".", why == null ? NamedTextColor.GREEN : NamedTextColor.GRAY));
     }
 
     /** For /friends: whose house a friend lives in. */

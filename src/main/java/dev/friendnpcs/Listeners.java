@@ -66,7 +66,7 @@ final class Listeners implements Listener {
     }
 
     private static boolean trampleable(Material m) {
-        return m == Material.FARMLAND || m == Material.TURTLE_EGG || m == Material.SNIFFER_EGG;
+        return m == Material.FARMLAND || m == Material.TURTLE_EGG || m == Material.SNIFFER_EGG || org.bukkit.Tag.CROPS.isTagged(m);
     }
 
     /** Landing on farmland (or eggs) as a mob tramples it. NPCs walk like they have manners. */

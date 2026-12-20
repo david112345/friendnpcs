@@ -78,8 +78,11 @@ and throws pods, Derek sprays cologne and calls his girlfriends on you, Cooper t
 and yells for his dad, Landon hotboxes you and sends ??? after you. Push it, or come back after
 knocking one out, and they smite you dead. Grudges cool off over time. Nothing breaks blocks.
 
-**Houses.** Craft a Lease (paper + any bed + emerald block), build one of the boys a house, and
-right-click its door with the Lease. Pick who it's for and they check it over: it has to be closed
+**Houses.** Build one of the boys a house. Once someone has found a friend, a house that ticks
+everything on that friend's checklist makes them move in on their own: just be within about 12
+blocks of the door when you place the last block. No Lease needed. To see what's missing, craft a
+Lease (paper + any bed + emerald block) and right-click the door with it. Pick who it's for and
+they check it over (the Lease isn't used up unless you hand it over): it has to be closed
 off with a roof, have 24+ blocks of floor, a light, and the things they want. Luke wants his setup
 and absolutely no windows, Alex wants a slot machine and windows to watch his car, Derek wants
 three beds (don't ask), Cooper wants a farm outside, Landon wants a couch and two beds. You get a

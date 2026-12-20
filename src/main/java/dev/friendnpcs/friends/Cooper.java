@@ -23,7 +23,7 @@ import java.util.Set;
  * Cooper: lovable idiot, lives on a farm, always doing chores for his dad.
  *  - Works the farmland around his home: harvests ripe crops (drops them on the ground),
  *    replants, plants empty farmland, and fertilizes growing crops. Put his home on YOUR farm.
- *  - Sometimes eats the harvest, tramples empty farmland, or gets yelled at by his dad.
+ *  - Sometimes eats the harvest or gets yelled at by his dad. Never tramples anything.
  *  - Help with his dad's chore (give the item he asks for): Pitchfork + farm goods + friendship.
  *  - Big reward: Dad's Old Hoe (Efficiency V, Fortune III, Unbreaking III, Mending).
  */
@@ -32,7 +32,7 @@ public final class Cooper extends WalkingFriend {
     private static final Set<Material> CROPS = EnumSet.of(Material.WHEAT, Material.CARROTS, Material.POTATOES, Material.BEETROOTS);
     private static final Material[] PLANTABLE = {Material.WHEAT, Material.WHEAT, Material.CARROTS, Material.POTATOES, Material.BEETROOTS};
 
-    private enum Job { HARVEST, PLANT, FERTILIZE, TRAMPLE }
+    private enum Job { HARVEST, PLANT, FERTILIZE }
 
     private Block target;
     private Job job;
@@ -116,9 +116,6 @@ public final class Cooper extends WalkingFriend {
             }
         }
 
-        if (!empty.isEmpty() && rng().nextDouble() < cfg().getDouble("trample-chance", 0.05)) {
-            return assign(empty.get(rng().nextInt(empty.size())), Job.TRAMPLE);
-        }
         if (!ripe.isEmpty() && rng().nextDouble() < 0.7) return assign(ripe.get(rng().nextInt(ripe.size())), Job.HARVEST);
         if (!empty.isEmpty() && rng().nextDouble() < 0.7) return assign(empty.get(rng().nextInt(empty.size())), Job.PLANT);
         if (!growing.isEmpty()) return assign(growing.get(rng().nextInt(growing.size())), Job.FERTILIZE);
@@ -164,13 +161,6 @@ public final class Cooper extends WalkingFriend {
                 b.setBlockData(a);
                 b.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, center, 8, 0.3, 0.3, 0.3);
                 b.getWorld().playSound(center, Sound.ITEM_BONE_MEAL_USE, 1f, 1f);
-            }
-            case TRAMPLE -> {
-                Block farmland = b.getRelative(0, -1, 0);
-                if (farmland.getType() != Material.FARMLAND || !b.getType().isAir()) return;
-                farmland.setType(Material.DIRT);
-                b.getWorld().playSound(center, Sound.BLOCK_GRAVEL_STEP, 1f, 1f);
-                say(pick(lines("trample-lines")));
             }
         }
     }
