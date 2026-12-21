@@ -71,7 +71,6 @@ public final class Poker implements Listener {
     // Alex's face. It follows how good his hand really is, but not reliably: he acts, he fakes.
     // Roughly: a grin almost always means a monster; sweating usually means weak or bluffing.
     static final List<String> FACES = List.of("neutral", "smirk", "grin", "nervous", "frown", "shock", "angry", "think");
-    private static final net.kyori.adventure.key.Key FACE_FONT = net.kyori.adventure.key.Key.key("friendnpcs", "faces");
 
     private enum Mood {
         NEUTRAL("poker face"), SMIRK("smug"), GRIN("grinning"), NERVOUS("sweating"), FROWN("frowning"),
@@ -838,13 +837,9 @@ public final class Poker implements Listener {
         // One compact block: Alex, the board, you, and the last couple of things that happened.
         var nl = Component.newline();
         var t = Component.text();
-        // the face glyph is 32px tall; the three empty lines after it make room for it
-        t.append(Component.text(String.valueOf((char) (0xE000 + mood.ordinal()))).font(FACE_FONT))
-                .append(nl).append(nl).append(nl).append(nl);
         t.append(Component.text("Alex" + (youDeal ? "" : " (D)") + "  " + him, NamedTextColor.GREEN))
                 .append(Component.text(hisBet > 0 ? "  bet " + hisBet : "", NamedTextColor.YELLOW))
-                .append(Component.text("   ")).append(cards(his, showCards))
-                .append(Component.text("   " + mood.word, NamedTextColor.GRAY).decorate(TextDecoration.ITALIC)).append(nl);
+                .append(Component.text("   ")).append(cards(his, showCards)).append(nl);
         for (int i = 0; i < 5; i++) {
             t.append(i < board.size() ? card(board.get(i)) : Component.text("[  ]", NamedTextColor.DARK_GRAY));
             t.append(Component.text(" "));

@@ -50,7 +50,6 @@ public final class CashTable implements Listener {
     private static final Map<UUID, CashTable> TABLES = new HashMap<>();   // every seated player -> their table
     private static final Map<UUID, CashTable> PENDING = new HashMap<>();  // paid in, sitting down next hand
     private static final Key UNIFORM = Key.key("minecraft", "uniform"); // fixed-width font: lets the table line up
-    private static final Key FACE_FONT = Key.key("friendnpcs", "faces");
 
     // ---------------------------------------------------------------- seats
 
@@ -1146,7 +1145,7 @@ public final class CashTable implements Listener {
 
     /**
      * Returns {Act ordinal, raiseTo, think ticks}. Runs off the main thread: touches nothing but the view.
-     * Close calls take longer to make (up to 10 seconds); easy ones are quick. Now and then a bot snaps
+     * Close calls take longer to make (up to 4 seconds); easy ones are quick. Now and then a bot snaps
      * one off or tanks for no reason, so the clock doesn't give their hand away.
      */
     static int[] decide(View v) {
@@ -1156,18 +1155,18 @@ public final class CashTable implements Listener {
         return new int[]{d[0], d[1], thinkTicks(close[0], close[1], v.alex(), trash)};
     }
 
-    /** How long a decision takes: close ones longest (up to 10 s), with the odd snap or random tank. */
+    /** How long a decision takes: 0 to 4 seconds, close ones longest, with the odd snap or random tank. */
     static int thinkTicks(double closeness, double stackAtStake, boolean alex, boolean trash) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
         double c = Math.max(0, Math.min(1, closeness));
         double size = Math.max(0, Math.min(1, stackAtStake));
-        double ticks = 14 + c * 130 + size * 40 * (0.5 + c) + r.nextGaussian() * 8;
-        if (trash) ticks = 10 + r.nextInt(18);                   // trash preflop: gone
+        // 0 s for an obvious one, 4 s for a coin flip; a bit more when a lot of their stack is at stake
+        double ticks = c * 68 + size * 12 * c + r.nextGaussian() * 4;
+        if (trash) ticks = r.nextInt(10);                        // trash preflop: gone
         double x = r.nextDouble();
-        if (x < 0.07) ticks = 8 + r.nextInt(14);                 // snap
-        else if (x < 0.13) ticks = 120 + r.nextInt(80);          // a tank about nothing
-        if (alex) ticks *= 1.1;
-        return (int) Math.max(8, Math.min(200, ticks));
+        if (x < 0.07) ticks = r.nextInt(8);                      // snap
+        else if (x < 0.12) ticks = 55 + r.nextInt(26);           // a tank about nothing
+        return (int) Math.max(0, Math.min(80, ticks));
     }
 
     private static int[] decide(View v, double[] close) {
@@ -1544,15 +1543,19 @@ public final class CashTable implements Listener {
             p.closeDialog();
             int pot = 0;
             for (Seat s : seats) pot += s.committed;
-            p.sendActionBar(Component.text(seats.get(actor).name + " is thinking...", NamedTextColor.YELLOW)
-                    .append(Component.text("   Pot " + pot + "   You: " + me.stack, NamedTextColor.GOLD)));
+            // the cards stay on screen while you wait: the board, then yours
+            var bar = Component.text();
+            for (int c : board) bar.append(TableScene.cardText(c)).append(Component.text(" "));
+            if (!board.isEmpty()) bar.append(Component.text("  "));
+            if (hand > 0 && me.inHand()) bar.append(Component.text("You ", NamedTextColor.WHITE))
+                    .append(TableScene.cardText(me.hole[0])).append(Component.text(" ")).append(TableScene.cardText(me.hole[1]))
+                    .append(Component.text("  "));
+            bar.append(Component.text(seats.get(actor).name + " thinking", NamedTextColor.YELLOW))
+                    .append(Component.text("  Pot " + pot + "  Stack " + me.stack, NamedTextColor.GOLD));
+            p.sendActionBar(bar.build());
             return;
         }
         var nl = Component.newline();
-        var top = Component.text();
-        top.append(Component.text(String.valueOf((char) (0xE000 + mood))).font(FACE_FONT)).append(nl).append(nl).append(nl).append(nl);
-        top.append(Component.text("Alex: ", NamedTextColor.GREEN))
-                .append(Component.text(moodWord, NamedTextColor.GRAY).decorate(TextDecoration.ITALIC));
 
         int potNow = 0;
         for (Seat s : seats) potNow += s.committed;
@@ -1586,8 +1589,7 @@ public final class CashTable implements Listener {
             for (int i = Math.max(0, log.size() - 2); i < log.size(); i++) mid.append(nl).append(log.get(i));
         }
 
-        List<Component> body = scene != null ? List.of(top.build(), mid.build())
-                : List.of(top.build(), drawTable(), mid.build());
+        List<Component> body = scene != null ? List.of(mid.build()) : List.of(drawTable(), mid.build());
         Slider slider = null;
 
         List<Button> buttons = new ArrayList<>();

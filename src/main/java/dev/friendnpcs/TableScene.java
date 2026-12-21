@@ -151,6 +151,7 @@ final class TableScene implements Listener {
         t.stashHands(p);
         t.buildTable();
         t.seatEveryone(p);
+        t.startHiding();
         return t;
     }
 
@@ -489,6 +490,33 @@ final class TableScene implements Listener {
         PlayerInventory inv = p.getInventory();
         inv.setItem(inv.getHeldItemSlot(), hole == null ? null : card(hole[0]));
         inv.setItemInOffHand(hole == null ? null : card(hole[1]));
+        hideFromOthers(p);
+    }
+
+    /**
+     * Everyone else sees the backs of a player's cards: the real ones are only in their own hands.
+     * The server resends real equipment now and then (item changes, someone walking into view), so
+     * this runs every couple of ticks while the table is up.
+     */
+    private void hideFromOthers(Player holder) {
+        PlayerInventory inv = holder.getInventory();
+        boolean main = isCard(inv.getItemInMainHand()), off = isCard(inv.getItemInOffHand());
+        if (!main && !off) return;
+        ItemStack back = back();
+        for (Player o : w.getPlayers()) {
+            if (o.equals(holder) || o.getLocation().distanceSquared(holder.getLocation()) > 96 * 96) continue;
+            if (main) o.sendEquipmentChange(holder, org.bukkit.inventory.EquipmentSlot.HAND, back);
+            if (off) o.sendEquipmentChange(holder, org.bukkit.inventory.EquipmentSlot.OFF_HAND, back);
+        }
+    }
+
+    private org.bukkit.scheduler.BukkitTask hider;
+
+    private void startHiding() {
+        hider = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (removed) return;
+            for (Player p : seatedPlayers()) hideFromOthers(p);
+        }, 2L, 2L);
     }
 
     /** A bot's hands: face down, face up, or nothing (folded). */
@@ -510,6 +538,8 @@ final class TableScene implements Listener {
 
     /** The board, lying on the felt the right way up for you. */
     void board(List<Integer> cards) {
+        boardNow = new ArrayList<>(cards);
+        refreshPotTag();
         if (cards.size() < boardCards.size()) {
             for (ItemDisplay d : boardCards) {
                 d.remove();
@@ -521,11 +551,11 @@ final class TableScene implements Listener {
         Quaternionf flat = new Quaternionf().rotateY(ph).rotateX((float) (-Math.PI / 2));
         Vector rt = right();
         for (int k = boardCards.size(); k < cards.size(); k++) {
-            Location at = center.clone().add(rt.clone().multiply((k - 2) * 0.34)).add(0, TOP + 0.03, 0);
+            Location at = center.clone().add(rt.clone().multiply((k - 2) * 0.4)).add(0, TOP + 0.07, 0);
             int c = cards.get(k);
             ItemDisplay d = w.spawn(at, ItemDisplay.class, x -> {
                 x.setItemStack(card(c));
-                x.setTransformation(new Transformation(new Vector3f(), flat, new Vector3f(0.42f, 0.42f, 0.42f), new Quaternionf()));
+                x.setTransformation(new Transformation(new Vector3f(), flat, new Vector3f(0.5f, 0.5f, 0.5f), new Quaternionf()));
             });
             own(d);
             boardCards.add(d);
@@ -540,7 +570,7 @@ final class TableScene implements Listener {
         double a = angle(looks.get(seatIndex).slot());
         float ph = (float) Math.atan2(Math.cos(a), Math.sin(a));
         Quaternionf flat = new Quaternionf().rotateY(ph).rotateX((float) (-Math.PI / 2));
-        Location mid = place(looks.get(seatIndex).slot(), R - 0.9, TOP + 0.035);
+        Location mid = place(looks.get(seatIndex).slot(), R - 0.9, TOP + 0.07);
         Vector side = tangent(looks.get(seatIndex).slot());
         for (int k = 0; k < 2; k++) {
             Location at = mid.clone().add(side.clone().multiply(k == 0 ? -0.15 : 0.15));
@@ -675,9 +705,37 @@ final class TableScene implements Listener {
         return d;
     }
 
+    private List<Integer> boardNow = new ArrayList<>();
+    private int potNow;
+
     void pot(int chips) {
+        potNow = chips;
+        refreshPotTag();
+    }
+
+    /** The board as text, floating over the middle: readable from any chair, not just looking down at the felt. */
+    private void refreshPotTag() {
         if (potTag == null) return;
-        potTag.text(chips <= 0 ? Component.empty() : Component.text("Pot " + chips, NamedTextColor.GOLD));
+        var c = Component.text();
+        if (!boardNow.isEmpty()) {
+            for (int i = 0; i < boardNow.size(); i++) {
+                if (i > 0) c.append(Component.text(" "));
+                c.append(cardText(boardNow.get(i)));
+            }
+        }
+        if (potNow > 0) {
+            if (!boardNow.isEmpty()) c.append(Component.newline());
+            c.append(Component.text("Pot " + potNow, NamedTextColor.GOLD));
+        }
+        potTag.text(c.build());
+    }
+
+    /** "[K♥]" in the card's suit colour. */
+    static Component cardText(int c) {
+        char r = RANKS.charAt(c / 4);
+        String rank = r == 'T' ? "10" : String.valueOf(r);
+        return Component.text("[" + rank + SUIT_SYMBOLS[c % 4] + "]", SUIT_COLORS[c % 4])
+                .decorate(net.kyori.adventure.text.format.TextDecoration.BOLD);
     }
 
     /** A seat's tag: name (▶ when it's their turn), stack, and what they just did. */
@@ -838,6 +896,7 @@ final class TableScene implements Listener {
     void remove() {
         if (removed) return;
         removed = true;
+        if (hider != null) hider.cancel();
         for (UUID id : new ArrayList<>(seatOf.keySet())) {
             BY_PLAYER.remove(id, this);
             Player p = Bukkit.getPlayer(id);

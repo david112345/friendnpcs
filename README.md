@@ -98,12 +98,10 @@ won off him at poker.
 **High Stakes Poker.** A button in Alex's casino. Heads-up Texas Hold'em against Alex for his car
 keys: buy in with 3 Civic Keys and 32 emeralds (60 friendship needed), take all his chips and you
 get the keys plus your buy-in back. Lose and the buy-in's gone. Alex is very good: he simulates
-the odds, bets hard and bluffs. He can't see your cards, but you can watch his face: it reacts to
-his cards, the board and your bets. It's honest most of the time, not always. A grin almost always
-means a monster; sweating usually means he's weak or bluffing. The deck is four-colour: spades
+the odds, bets hard and bluffs. He can't see your cards. The deck is four-colour: spades
 white, hearts red, diamonds blue, clubs green. Bets are made with a slider (any amount from the
 minimum raise to all in), plus Pot and All in buttons. Alex takes longer over close decisions
-(up to 10 seconds) and snaps off easy ones, with the odd random snap or tank so the clock doesn't
+(up to 4 seconds) and snaps off easy ones, with the odd random snap or tank so the clock doesn't
 give him away.
 
 **Bet Your Life.** Can't afford any buy-in? The casino's skull button (or the [Bet your life] link
@@ -121,7 +119,8 @@ the felt, name tags over each seat show stacks and what everyone just did, and c
 wins the pot (sparkles, chimes and fireworks when it's you). Every seat has its chips stacked in
 front of it (black 100s, green 25s, red 5s, white 1s) and its bet pushed out towards the middle,
 and the dealer button and the SB/BB markers move round each hand. The menu only pops up on your
-turn; bet with the slider. The bots think for longer on close decisions (up to 10 seconds). After
+turn; while you wait, the board and your two cards stay in your action bar, and the board also floats
+over the pot. Other players only ever see the backs of the cards in your hands. Bet with the slider. The bots think for longer on close decisions (0 to 4 seconds). After
 every hand you get a summary of what happened (who won, with what, who they beat, why a pot was
 split, or who everyone folded to), every hand that went to showdown is turned face up on the felt
 and listed, and Jynxzi has something to say about it.
@@ -136,7 +135,7 @@ own hand items are put aside while you play and handed back when you leave. Buy 
 (1000 chips), cash out between hands at the same rate. This Alex is a lot harder: he reads what your betting says you're holding, and he keeps
 notes on how you play (how often you raise, bluff, or fold to a bet) from game to game and plays
 against it. The girls play the same way, a bit sloppier. Nobody cheats: no bot ever sees anyone
-else's cards. His face is harder to read here too.
+else's cards.
 
 **They fight back.** Hit a friend and you get two warnings. Keep going and they hit back, each in
 their own way: Luke throws his controller and then aimbots you with arrows, Alex flicks a Zyn tin
