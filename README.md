@@ -118,14 +118,21 @@ no-limit Hold'em for emeralds, you against Alex and six of his girls (`poker.cas
 a real oval poker table that appears in front of you. Everyone sits in a circle round it, Jynxzi deals in a suit (name and skin are under
 `poker.cash.dealer`), and you hold your two cards in your hands, right and left. The board is laid on
 the felt, name tags over each seat show stacks and what everyone just did, and chips slide to whoever
-wins the pot (sparkles, chimes and fireworks when it's you). Every seat has its chips stacked in
-front of it (black 100s, green 25s, red 5s, white 1s) and its bet pushed out towards the middle,
-and the dealer button and the SB/BB markers move round each hand. The menu only pops up on your
+wins the pot (sparkles, chimes and fireworks when it's you, only if you actually made something:
+getting your own emeralds back isn't a win). Every bet is in emeralds: one chip is one emerald,
+blinds 1 and 2. Every seat has its stack in front of it (black 50s, blue 10s, red 5s, white 1s) and
+its bet pushed out towards the middle, and [D], [SB] and [BB] badges sit in the name tags over
+whoever has them this hand. The menu only pops up on your
 turn; while you wait, the board and your two cards stay in your action bar, and the board also floats
 over the pot. Other players only ever see the backs of the cards in your hands. Bet with the slider. The bots think for longer on close decisions (0 to 4 seconds). After
 every hand you get a summary of what happened (who won, with what, who they beat, why a pot was
-split, or who everyone folded to), every hand that went to showdown is turned face up on the felt
-and listed, and Jynxzi has something to say about it.
+split, or who everyone folded to, and what each player is actually up or down on the hand), every
+hand that went to showdown is turned face up on the felt and listed, and Jynxzi has something to
+say about it, usually yelling one of his classics at chat. He loses it when someone goes all in.
+
+While you're playing poker, hostile mobs leave you alone (they won't target or hit you, none spawn
+near a cash table, and any that wander up vanish in a puff) and you don't get hungry.
+`poker.safe-from-mobs`, `poker.safe-radius` and `poker.no-hunger` switch it.
 
 **Friends can sit in.** When you sit down, players nearby get a [Sit in] link, and anyone can
 right-click a girl at the table. They pay the same buy-in and take one of the girls' seats from the
@@ -133,11 +140,14 @@ next hand (up to seven players at a full table). Everyone gets their own menu on
 player a turn times out after 45 seconds (check or fold) and the next hand starts once everyone
 clicks Ready, or after 20 seconds. Cash out and the girl sits back down; the table packs up when
 the last player leaves. Your
-own hand items are put aside while you play and handed back when you leave. Buy in for 32 emeralds
-(1000 chips), cash out between hands at the same rate. This Alex is a lot harder: he reads what your betting says you're holding, and he keeps
-notes on how you play (how often you raise, bluff, or fold to a bet) from game to game and plays
-against it. The girls play the same way, a bit sloppier. Nobody cheats: no bot ever sees anyone
-else's cards. There's no face to read at this table, just the betting.
+own hand items are put aside while you play and handed back when you leave. Buy in for 50 emeralds
+(`poker.cash.buy-in`) and sit down with 50; cash out whatever's in front of you. It plays like a real home game, not a
+solver: every girl gets her own style when the table opens (a calling station who never folds a
+pair, someone who plays every hand, a maniac who raises everything, a nit who only plays aces, a
+couple who play it straight), so they limp, call raises light, chase draws, bluff each other and
+stack off. Alex plays loose and aggressive. Lose a big pot and they go on tilt for a while (Jynxzi
+will tell you). Alex also keeps notes on how you play (how often you raise, bluff, or fold to a
+bet) from game to game and plays against it. Nobody cheats: no bot ever sees anyone else's cards. There's no face to read at this table, just the betting.
 
 **They fight back.** Hit a friend and you get two warnings. Keep going and they hit back, each in
 their own way: Luke throws his controller and then aimbots you with arrows, Alex flicks a Zyn tin

@@ -137,7 +137,7 @@ public final class Casino implements InventoryHolder {
         boolean open = viewer != null && CashTable.unlocked(FriendNPCsPlugin.get(), viewer);
         inv.setItem(CASH, button(open ? Material.EMERALD_BLOCK : Material.GRAY_DYE, "Cash Game: Alex + the girls", open
                 ? List.of("Full-table Hold'em for emeralds.", "You vs Alex and six of his girls.", "Friends can sit in for a girl.",
-                        "Buy-in: " + cfg.getInt("poker.cash.buy-in-emeralds", 32) + " emeralds. Cash out any time between hands.",
+                        "Buy-in: " + cfg.getInt("poker.cash.buy-in", 50) + " emeralds. Cash out any time between hands.",
                         "They don't cheat. They're just good.")
                 : List.of("Locked.", "Play Alex at the High Stakes table once first.")));
         inv.setItem(POD, button(Material.SNOWBALL, "Buy a Tin of Zyn",

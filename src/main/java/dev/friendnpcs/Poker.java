@@ -112,6 +112,11 @@ public final class Poker implements Listener {
         youDeal = ThreadLocalRandom.current().nextBoolean();
     }
 
+    /** Whether this player is in a heads-up game with Alex. */
+    static boolean isPlaying(UUID id) {
+        return TABLES.containsKey(id);
+    }
+
     public static Listener listener() {
         return new Poker();
     }
@@ -197,7 +202,7 @@ public final class Poker implements Listener {
     /** Fewer emeralds than any buy-in: the only thing left to bet is yourself. */
     public static boolean broke(FriendNPCsPlugin plugin, Player p) {
         var cfg = plugin.getConfig();
-        int cheapest = Math.min(cfg.getInt("poker.cash.buy-in-emeralds", 32), cfg.getInt("poker.buy-in-emeralds", 32));
+        int cheapest = Math.min(cfg.getInt("poker.cash.buy-in", 50), cfg.getInt("poker.buy-in-emeralds", 32));
         return Friend.countPlain(p.getInventory(), Material.EMERALD) < cheapest;
     }
 
@@ -625,7 +630,8 @@ public final class Poker implements Listener {
 
     private int sizeTo(int potNow, double fraction, int minTo) {
         int maxBet = Math.max(yourBet, hisBet);
-        int target = maxBet + (int) Math.round(potNow * fraction / 5.0) * 5;
+        int unit = Math.max(1, sb);
+        int target = Math.round((maxBet + (float) (potNow * fraction)) / unit) * unit;
         target = Math.max(minTo, target);
         return Math.min(target, hisBet + him);
     }
@@ -883,10 +889,11 @@ public final class Poker implements Listener {
             }
             if (you > call && him > 0) {
                 String word = maxBet == 0 ? "Bet" : "Raise to";
-                int halfTo = Math.min(allInTo, Math.max(minTo, maxBet + call + potNow / 2));
-                int potTo = Math.min(allInTo, Math.max(minTo, maxBet + call + potNow));
+                int unit = Math.max(1, sb);
+                int halfTo = Math.min(allInTo, Math.max(minTo, Math.round((maxBet + call + potNow / 2) / (float) unit) * unit));
+                int potTo = Math.min(allInTo, Math.max(minTo, Math.round((maxBet + call + potNow) / (float) unit) * unit));
                 if (minTo < allInTo) {
-                    slider = new CashTable.Slider(minTo, allInTo, halfTo, Math.max(1, sb / 2));
+                    slider = new CashTable.Slider(minTo, allInTo, halfTo, unit, maxBet == 0 ? "Bet" : "Raise to");
                     buttons.add(new Button(word + " (slider)", null, (pl, amt) -> mine(v, Act.RAISE, amt)));
                     if (potTo > minTo && potTo < allInTo) buttons.add(new Button("Pot (" + potTo + ")", pl -> mine(v, Act.RAISE, potTo)));
                 }

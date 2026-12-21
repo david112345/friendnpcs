@@ -595,15 +595,14 @@ final class TableScene implements Listener {
 
     // ---------------------------------------------------------------- chips on the felt
 
-    private static final Material[] CHIP_COLORS = {Material.BLACK_CONCRETE, Material.LIME_CONCRETE,
+    // a chip is an emerald: black 50s, blue 10s, red 5s, white 1s
+    private static final Material[] CHIP_COLORS = {Material.BLACK_CONCRETE, Material.BLUE_CONCRETE,
             Material.RED_CONCRETE, Material.WHITE_CONCRETE};
-    private static final int[] CHIP_VALUES = {100, 25, 5, 1};
+    private static final int[] CHIP_VALUES = {50, 10, 5, 1};
     private static final float CHIP_H = 0.016f, CHIP_W = 0.1f;
     private final Map<Integer, BlockDisplay[]> stackChips = new HashMap<>();
     private final Map<Integer, BlockDisplay[]> betChips = new HashMap<>();
     private final Map<Integer, String> chipsShown = new HashMap<>();
-    private BlockDisplay dealerButton, sbButton, bbButton;
-    private TextDisplay dealerLabel, sbLabel, bbLabel;
 
     /** Each seat's stack as columns of chips in front of them, and what they've bet pushed out in front of that. */
     void chips(int[] stacks, int[] bets) {
@@ -627,11 +626,10 @@ final class TableScene implements Listener {
             // the bet: two columns, pushed in towards the middle
             BlockDisplay[] bc = betChips.computeIfAbsent(i, k -> new BlockDisplay[2]);
             int b = bets[i];
-            int big = Math.min(20, b / 25), small = Math.min(20, (b - big * 25 + 4) / 5);
-            if (b > 0 && big == 0 && small == 0) small = 1;
+            int big = Math.min(20, b / 10), small = Math.min(20, b - big * 10);
             Location bAt = place(slot, R - 1.12, TOP + 0.02).add(t.clone().multiply(-0.06));
-            bc[0] = column(bc[0], bAt, Material.LIME_CONCRETE, big);
-            bc[1] = column(bc[1], bAt.clone().add(t.clone().multiply(0.12)), Material.RED_CONCRETE, small);
+            bc[0] = column(bc[0], bAt, Material.BLUE_CONCRETE, big);
+            bc[1] = column(bc[1], bAt.clone().add(t.clone().multiply(0.12)), Material.WHITE_CONCRETE, small);
         }
     }
 
@@ -657,52 +655,34 @@ final class TableScene implements Listener {
         return d;
     }
 
-    /** The dealer button and the blinds' markers, in front of whoever has them this hand. */
+    private int dSeat = -1, sbSeat = -1, bbSeat = -1;
+    private final Map<Integer, Object[]> lastTag = new HashMap<>();
+
+    /** Who has the dealer button and the blinds this hand: shown as badges in their name tags. */
     void buttons(int dealerSeat, int sbSeat, int bbSeat) {
         if (removed) return;
-        dealerButton = marker(dealerButton, dealerSeat, -0.24, Material.WHITE_CONCRETE);
-        sbButton = marker(sbButton, sbSeat, -0.46, Material.LIGHT_BLUE_CONCRETE);
-        bbButton = marker(bbButton, bbSeat, -0.46, Material.YELLOW_CONCRETE);
-        dealerLabel = label(dealerLabel, dealerSeat, -0.24, Component.text("D", NamedTextColor.WHITE));
-        sbLabel = label(sbLabel, sbSeat, -0.46, Component.text("SB", NamedTextColor.AQUA));
-        bbLabel = label(bbLabel, bbSeat, -0.46, Component.text("BB", NamedTextColor.YELLOW));
-    }
-
-    private Location markerAt(int seatIndex, double side) {
-        int slot = looks.get(seatIndex).slot();
-        return place(slot, R - 0.62, TOP + 0.02).add(tangent(slot).multiply(side));
-    }
-
-    private BlockDisplay marker(BlockDisplay d, int seatIndex, double side, Material m) {
-        if (seatIndex < 0 || seatIndex >= looks.size()) return d;
-        Location at = markerAt(seatIndex, side);
-        at.setYaw(0);
-        at.setPitch(0);
-        if (d == null || !d.isValid()) {
-            d = w.spawn(at, BlockDisplay.class, x -> {
-                x.setBlock(m.createBlockData());
-                x.setTeleportDuration(6);
-                x.setTransformation(new Transformation(new Vector3f(-0.09f, 0, -0.09f), new Quaternionf(),
-                        new Vector3f(0.18f, 0.025f, 0.18f), new Quaternionf()));
-            });
-            own(d);
-        } else {
-            d.teleport(at);
+        this.dSeat = dealerSeat;
+        this.sbSeat = sbSeat;
+        this.bbSeat = bbSeat;
+        for (Map.Entry<Integer, Object[]> e : new ArrayList<>(lastTag.entrySet())) {
+            Object[] a = e.getValue();
+            tag(e.getKey(), (String) a[0], (TextColor) a[1], (Integer) a[2], (String) a[3], (Boolean) a[4], (Boolean) a[5]);
         }
-        return d;
     }
 
-    private TextDisplay label(TextDisplay d, int seatIndex, double side, Component c) {
-        if (seatIndex < 0 || seatIndex >= looks.size()) return d;
-        Location at = markerAt(seatIndex, side).add(0, 0.12, 0);
-        if (d == null || !d.isValid()) {
-            d = text(at, c);
-            d.setTeleportDuration(6);
-            d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.4f, 0.4f, 0.4f), new Quaternionf()));
-        } else {
-            d.teleport(at);
-        }
-        return d;
+    /** The [D] [SB] [BB] badges for a seat's name tag, or nothing. */
+    private Component badges(int seat) {
+        var c = Component.text();
+        boolean any = false;
+        if (seat == dSeat) { c.append(badge("D", NamedTextColor.WHITE)); any = true; }
+        if (seat == sbSeat) { if (any) c.append(Component.text(" ")); c.append(badge("SB", NamedTextColor.AQUA)); any = true; }
+        if (seat == bbSeat) { if (any) c.append(Component.text(" ")); c.append(badge("BB", NamedTextColor.YELLOW)); any = true; }
+        return any ? c.build() : null;
+    }
+
+    private static Component badge(String text, TextColor color) {
+        return Component.text("[", color).append(Component.text(text, color)
+                .decorate(net.kyori.adventure.text.format.TextDecoration.BOLD)).append(Component.text("]", color));
     }
 
     private List<Integer> boardNow = new ArrayList<>();
@@ -741,10 +721,13 @@ final class TableScene implements Listener {
     /** A seat's tag: name (▶ when it's their turn), stack, and what they just did. */
     void tag(int seatIndex, String name, TextColor color, int stack, String last, boolean turn, boolean out) {
         if (seatIndex >= tags.size()) return;
+        lastTag.put(seatIndex, new Object[]{name, color, stack, last, turn, out});
         Component line1 = Component.text((turn ? "▶ " : "") + name, turn ? NamedTextColor.YELLOW : out ? NamedTextColor.DARK_GRAY : color);
-        Component line2 = Component.text(out ? "out" : stack + " chips", NamedTextColor.GOLD);
+        Component line2 = Component.text(out ? "out" : stack + " \u25c6", NamedTextColor.GREEN);
         if (!last.isEmpty()) line2 = line2.append(Component.text("  " + last, NamedTextColor.YELLOW));
-        tags.get(seatIndex).text(line1.append(Component.newline()).append(line2));
+        Component badge = badges(seatIndex);
+        Component all = line1.append(Component.newline()).append(line2);
+        tags.get(seatIndex).text(badge == null ? all : badge.append(Component.newline()).append(all));
         NpcBody b = bodies.get(seatIndex);
         if (b != null && b.isValid()) b.skin().setGlowing(turn);
     }
@@ -785,7 +768,7 @@ final class TableScene implements Listener {
         SeatLook look = looks.get(seatIndex);
         Location to = place(look.slot(), R - 0.3, TOP + 0.4);
         Location from = center.clone().add(0, TOP + 0.2, 0);
-        int chips = Math.min(14, 4 + amount / 60);
+        int chips = Math.max(3, Math.min(14, 4 + amount / 4));
         ThreadLocalRandom r = ThreadLocalRandom.current();
         for (int i = 0; i < chips; i++) {
             Location f = from.clone().add(r.nextDouble(-0.25, 0.25), r.nextDouble(0, 0.2), r.nextDouble(-0.25, 0.25));
@@ -793,6 +776,11 @@ final class TableScene implements Listener {
             Bukkit.getScheduler().runTaskLater(plugin, () -> fling(f, to, chip, 8, 0.35f), i);
         }
         Player p = look.human() ? playerAt(seatIndex) : null;
+        if (p != null && amount <= 0) { // a chop or getting the uncalled bet back: no fireworks
+            p.sendActionBar(Component.text("You get your own emeralds back. No profit.", NamedTextColor.GRAY));
+            p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f, 0.9f);
+            return;
+        }
         if (p == null) {
             w.playSound(to, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.2f);
             return;
@@ -803,7 +791,8 @@ final class TableScene implements Listener {
         w.spawnParticle(Particle.WAX_ON, me, 40, 1.0, 1.0, 1.0, 0.2);
         p.playSound(me, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
         if (big) p.playSound(me, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.3f);
-        p.sendActionBar(Component.text("+" + amount + " chips", NamedTextColor.GOLD));
+        p.sendActionBar(amount > 0 ? Component.text("+" + amount + " emeralds", NamedTextColor.GOLD)
+                : Component.text("You get your own emeralds back. No profit.", NamedTextColor.GRAY));
         // a spiral of sparkles up around you, and chimes going up the scale
         int turns = big ? 40 : 24;
         for (int t = 0; t < turns; t++) {

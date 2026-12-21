@@ -449,15 +449,21 @@ poker:
   buy-in-emeralds: 32
   starting-chips: 1000
   hands-per-level: 5          # blinds go up every this many hands
+  # Hostile mobs leave anyone playing poker alone: they won't target or hit you, none spawn within
+  # safe-radius blocks of a cash table, and any that wander up to one vanish in a puff.
+  safe-from-mobs: true
+  safe-radius: 32
+  no-hunger: true             # your hunger doesn't go down while you're playing
   # The cash game: you vs Alex and his girls for emeralds. Unlocks after your first High Stakes game.
-  # Chips are worth buy-in-emeralds / chips each; cash out between hands. The bots rebuy when they bust.
+  # Every bet is in emeralds (one chip = one emerald); cash out between hands. The bots rebuy when they bust.
   cash:
-    buy-in-emeralds: 32
-    chips: 1000
-    small-blind: 5
-    big-blind: 10
+    buy-in: 50                # emeralds you sit down with (25 big blinds); one chip is one emerald
+    small-blind-emeralds: 1
+    big-blind-emeralds: 2
     table-girls: 6            # how many of Alex's girls sit at the table (0-9); the table is sized to fit
     girls-skill: 0.8          # 1.0 plays as well as Alex; lower is sloppier
+    # Each girl gets a style when the table opens (a calling station, a maniac, a nit, someone who
+    # plays every hand...). Alex plays loose and aggressive. Losing a big pot tilts them for a while.
     # The game is played at a real table that appears in front of you. The dealer stands at the head.
     dealer:
       name: "Jynxzi"
