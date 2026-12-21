@@ -117,10 +117,17 @@ against it. The girls play the same way, a bit sloppier. Nobody cheats: no bot e
 else's cards. His face is harder to read here too.
 
 **They fight back.** Hit a friend and you get two warnings. Keep going and they hit back, each in
-their own way: Luke throws his controller and then aimbots you with arrows, Alex blows Zyn clouds
-and throws tins, Derek sprays cologne and calls his girlfriends on you, Cooper throws his pitchfork
-and yells for his dad, Landon hotboxes you and sends ??? after you. Push it, or come back after
-knocking one out, and they kill you, each with their own finisher. Luke lag-switches, blinking
+their own way: Luke throws his controller and then aimbots you with arrows, Alex flicks a Zyn tin
+at your face and then makes it rain tins, Derek sprays a stream of cologne in your eyes and calls
+his girlfriends on you, Cooper throws his pitchfork and yells for his dad, Landon boxes you in with
+smoke columns and sends ??? after you. Their hits never kill you outright: the blow that would is
+where their finisher takes over. Push it (10 hits), or come back after knocking one out, and they
+kill you, each with their own finisher.
+
+**Knocking them out takes max netherite.** Friends have 96 health, shown as a bar when you hit them.
+Only full netherite armour plus a netherite sword or axe in hand does real damage; anything less
+does 3%. A Sharpness V netherite sword knocks one out in 9 hits, just before they'd finish you on
+the 10th. They're back to full health after 15 seconds without a hit. Luke lag-switches, blinking
 around you leaving afterimages, then four of him 360 no-scope you. Alex's 9 teleport in around
 you while a roulette wheel of Zyn tins spins in and hits the jackpot. Derek's exes come back as
 ghosts, circle you, and dive in one by one. Cooper's tornado carries you up with the chickens and

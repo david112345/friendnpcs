@@ -128,7 +128,8 @@ final class Listeners implements Listener {
         else if (damager instanceof Projectile proj && proj.getShooter() instanceof Player pl) p = pl;
         if (p != null) {
             Player hitter = p;
-            Friend.privately(hitter, () -> f.hitBy(hitter, e.getEntity()));
+            double dmg = e.getDamage();
+            Friend.privately(hitter, () -> Friend.withDamage(dmg, () -> f.hitBy(hitter, e.getEntity())));
         }
     }
 

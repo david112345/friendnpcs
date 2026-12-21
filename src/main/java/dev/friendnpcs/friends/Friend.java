@@ -32,7 +32,7 @@ public abstract class Friend {
     protected final TextColor color;
     protected NpcBody body;
 
-    private int hits;
+    private double hurt; // damage taken since the last reset
     private long lastHitMs;
     private long lastHitLineMs;
     private long respawnAtMs;
@@ -112,7 +112,7 @@ public abstract class Friend {
     public void spawn(Location home) {
         if (body != null) despawn();
         body = createBody(home);
-        hits = 0;
+        hurt = 0;
         onSpawned();
     }
 
@@ -445,9 +445,12 @@ public abstract class Friend {
         if (body == null) return;
         long now = System.currentTimeMillis();
         int resetMs = plugin.getConfig().getInt("knockout.hit-reset-seconds", 15) * 1000;
-        if (now - lastHitMs > resetMs) hits = 0;
+        if (now - lastHitMs > resetMs) hurt = 0;
         lastHitMs = now;
-        hits++;
+        double max = Math.max(1, plugin.getConfig().getDouble("knockout.health", 96));
+        boolean geared = maxNetherite(p);
+        double dealt = incoming * (geared ? 1.0 : plugin.getConfig().getDouble("knockout.weak-damage", 0.03));
+        hurt += dealt;
         if (plugin.retaliation() != null) plugin.retaliation().onHit(this, p);
         if (body == null) return;
         body.hurtAnimation();
@@ -455,8 +458,8 @@ public abstract class Friend {
         l.getWorld().playSound(l, Sound.ENTITY_PLAYER_HURT, 1f, 1f);
         body.face(p.getLocation());
 
-        int needed = plugin.getConfig().getInt("knockout.hits-to-knockout", 6);
-        if (hits >= needed) {
+        healthBar(p, max, geared);
+        if (hurt >= max) {
             knockout(p);
             return;
         }
@@ -468,6 +471,42 @@ public abstract class Friend {
     }
 
     protected void onHitReaction(Player p) {}
+
+    // ---------------------------------------------------------------- how hard you hit
+
+    private static double incoming = 1;
+
+    /** Runs r with the damage of the hit being handled (the weapon's real damage, enchantments included). */
+    public static void withDamage(double damage, Runnable r) {
+        double prev = incoming;
+        incoming = Math.max(0, damage);
+        try {
+            r.run();
+        } finally {
+            incoming = prev;
+        }
+    }
+
+    /** Full netherite armour and a netherite blade in hand. Anything less barely scratches the boys. */
+    public static boolean maxNetherite(Player p) {
+        var inv = p.getInventory();
+        for (ItemStack piece : new ItemStack[]{inv.getHelmet(), inv.getChestplate(), inv.getLeggings(), inv.getBoots()}) {
+            if (piece == null || !piece.getType().name().startsWith("NETHERITE_")) return false;
+        }
+        String w = inv.getItemInMainHand().getType().name();
+        return w.startsWith("NETHERITE_") && (w.endsWith("_SWORD") || w.endsWith("_AXE") || w.endsWith("_SPEAR"));
+    }
+
+    private void healthBar(Player p, double max, boolean geared) {
+        double left = Math.max(0, max - hurt);
+        int filled = (int) Math.ceil(left / max * 20);
+        Component bar = Component.text(name() + " ", color)
+                .append(Component.text("|".repeat(filled), NamedTextColor.RED))
+                .append(Component.text("|".repeat(20 - filled), NamedTextColor.DARK_GRAY))
+                .append(Component.text(" " + (int) Math.ceil(left) + "/" + (int) max, NamedTextColor.GRAY));
+        if (!geared) bar = bar.append(Component.text("  barely felt that. Only full netherite + a netherite blade hurts the boys.", NamedTextColor.DARK_GRAY));
+        p.sendActionBar(bar);
+    }
 
     private void knockout(Player p) {
         Location l = body.location();
@@ -483,7 +522,7 @@ public abstract class Friend {
         onKnockedOut(p);
         if (plugin.retaliation() != null) plugin.retaliation().onKnockout(this, p);
         despawn();
-        hits = 0;
+        hurt = 0;
         respawnAtMs = System.currentTimeMillis() + plugin.getConfig().getInt("knockout.respawn-seconds", 300) * 1000L;
     }
 

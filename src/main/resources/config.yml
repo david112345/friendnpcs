@@ -15,8 +15,10 @@ skin-pack:
   required: false
 
 knockout:
-  hits-to-knockout: 6        # punches before a friend gets knocked out
-  hit-reset-seconds: 15      # hit counter resets if nobody punches them for this long
+  health: 96                 # damage before a friend is knocked out: 9 hits from a Sharpness V netherite sword (11 each),
+                             # just under the 10 hits it takes them to finish you (retaliation.smite-at)
+  weak-damage: 0.03          # how much of a hit counts without full netherite armour AND a netherite sword/axe in hand
+  hit-reset-seconds: 15      # they're back to full health if nobody hits them for this long
   respawn-seconds: 300       # how long a knocked-out friend stays gone
   friendship-penalty: 10     # friendship lost with the friend you knock out
 

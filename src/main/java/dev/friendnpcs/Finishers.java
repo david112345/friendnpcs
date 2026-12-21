@@ -63,6 +63,13 @@ final class Finishers {
         this.killer = killer;
     }
 
+    /** True while a finisher is landing its own killing blow (so it isn't intercepted). */
+    private boolean killing;
+
+    boolean killing() {
+        return killing;
+    }
+
     boolean busy(UUID victim) {
         return running.containsKey(victim);
     }
@@ -575,7 +582,12 @@ final class Finishers {
             String name = player != null ? player.getName() : victim.getName();
             killer.killing(victim.getUniqueId(), name + how);
             victim.setNoDamageTicks(0);
-            victim.damage(Math.max(1000, victim.getHealth() * 10), f.isSpawned() ? f.body().skin() : null);
+            killing = true;
+            try {
+                victim.damage(Math.max(1000, victim.getHealth() * 10), f.isSpawned() ? f.body().skin() : null);
+            } finally {
+                killing = false;
+            }
             if (!victim.isDead() && f.isSpawned()) f.say("...a totem? fine. you live. this time.");
             end();
         }

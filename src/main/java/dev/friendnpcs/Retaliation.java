@@ -12,7 +12,6 @@ import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.AbstractArrow;
-import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Bee;
 import org.bukkit.entity.Entity;
@@ -168,12 +167,12 @@ public final class Retaliation implements Listener {
             case "luke" -> {
                 if (!big) {
                     f.say(pick("RAGE QUIT", "you're actually so annoying", "uninstall"));
-                    throwAt(from, p, Material.COMPARATOR, 6, 1.4); // the controller
+                    throwItem(f, from, p, new ItemStack(Material.COMPARATOR), 6, 1.4, null); // the controller
                 } else {
                     f.say(pick("aimbot on.", "no scope", "get headshot"));
                     for (int i = 0; i < 5; i++) {
                         int d = i;
-                        later(d * 4L, () -> arrowAt(from, p, 5, 2.6)); // perfect aim, every time
+                        later(d * 4L, () -> arrowAt(f, from, p, 5, 2.6)); // perfect aim, every time
                     }
                     p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 100, 0)); // wallhacks
                 }
@@ -181,25 +180,17 @@ public final class Retaliation implements Listener {
             case "alex" -> {
                 if (!big) {
                     f.say(pick("pop a Zyn and calm down", "you want a snus? here. take a FAT one", "*shoves a 50mg in your lip*"));
-                    cloud(from, p, Color.fromRGB(0x8FE3D0), 100,
-                            new PotionEffect(PotionEffectType.NAUSEA, 160, 0),
-                            new PotionEffect(PotionEffectType.POISON, 80, 1));
+                    throwItem(f, from, p, Items.create(Items.Kind.MANGO_POD), 4, 1.5, "zyn"); // a tin, right at your face
                 } else {
                     f.say(pick("jackpot. for me", "the house always wins", "*throws a handful of Zyn tins*"));
-                    for (int i = 0; i < 4; i++) {
-                        int d = i;
-                        later(d * 5L, () -> throwAt(from, p, Material.BLAZE_ROD, 5, 1.6));
-                    }
-                    later(25L, () -> boom(p.getLocation(), 2.5f));
+                    tinRain(f, p);
+                    later(30L, () -> boom(f, p.getLocation(), 2.5f));
                 }
             }
             case "derek" -> {
                 if (!big) {
                     f.say(pick("four sprays minimum", "smell THIS", "*sprays cologne in your eyes*"));
-                    cloud(from, p, Color.fromRGB(0x3B2A6B), 80,
-                            new PotionEffect(PotionEffectType.BLINDNESS, 80, 0),
-                            new PotionEffect(PotionEffectType.POISON, 80, 1));
-                    p.damage(4, f.body().skin());
+                    cologneSpray(f, from, p);
                 } else {
                     f.say(pick("BABE. HE'S BOTHERING ME", "girls. get him", "I'm calling all of them"));
                     List<String> names = plugin.getConfig().getStringList("friends.derek.girlfriend-names");
@@ -212,7 +203,7 @@ public final class Retaliation implements Listener {
             case "cooper" -> {
                 if (!big) {
                     f.say(pick("HYAH", "pitchfork time", "I'm not that dumb"));
-                    tridentAt(from, p, 7);
+                    tridentAt(f, from, p, 7);
                 } else {
                     f.say(pick("DAAAAD", "DAD THEY'RE HITTING ME", "I'm telling dad"));
                     summon(f, p, from, IronGolem.class, "Cooper's Dad", 20);
@@ -222,16 +213,12 @@ public final class Retaliation implements Listener {
             default -> { // landon
                 if (!big) {
                     f.say(pick("you're so toxic", "here. relax.", "*blows smoke in your face*"));
-                    cloud(from, p, Color.fromRGB(0x7FBF7F), 120,
-                            new PotionEffect(PotionEffectType.NAUSEA, 200, 1),
-                            new PotionEffect(PotionEffectType.SLOWNESS, 120, 2),
-                            new PotionEffect(PotionEffectType.HUNGER, 200, 3));
-                    p.damage(3, f.body().skin());
+                    hotbox(f, p);
                 } else {
                     f.say(pick("babe. handle this.", "he doesn't talk but he WILL fight you", "you just got ratioed"));
                     summon(f, p, from, Vex.class, "???", 25);
                     summon(f, p, from, Vex.class, "???", 25);
-                    throwAt(from, p, Material.COOKIE, 6, 1.5); // a "brownie"
+                    throwItem(f, from, p, new ItemStack(Material.COOKIE), 6, 1.5, "brownie"); // a "brownie"
                 }
             }
         }
@@ -262,19 +249,30 @@ public final class Retaliation implements Listener {
         return v;
     }
 
-    private void throwAt(Location from, Player p, Material look, double damage, double speed) {
+    private NamespacedKey friendKey() {
+        return new NamespacedKey(plugin, "retaliation_friend");
+    }
+
+    private NamespacedKey fxKey() {
+        return new NamespacedKey(plugin, "retaliation_fx");
+    }
+
+    /** Throws an item at the player. fx is what happens when it lands (null for nothing extra). */
+    private void throwItem(Friend f, Location from, Player p, ItemStack look, double damage, double speed, String fx) {
         if (!p.isOnline() || p.getWorld() != from.getWorld()) return;
         Vector v = aim(from, p, speed);
         Snowball s = from.getWorld().spawn(from.clone().add(v.clone().normalize()), Snowball.class, b -> {
-            b.setItem(new ItemStack(look));
+            b.setItem(look);
             b.setVelocity(v);
             b.getPersistentDataContainer().set(damageKey, PersistentDataType.DOUBLE, damage);
+            b.getPersistentDataContainer().set(friendKey(), PersistentDataType.STRING, f.id);
+            if (fx != null) b.getPersistentDataContainer().set(fxKey(), PersistentDataType.STRING, fx);
         });
         from.getWorld().playSound(from, Sound.ENTITY_WITCH_THROW, 1f, 0.8f);
         s.setPersistent(false);
     }
 
-    private void arrowAt(Location from, Player p, double damage, double speed) {
+    private void arrowAt(Friend f, Location from, Player p, double damage, double speed) {
         if (!p.isOnline() || p.getWorld() != from.getWorld()) return;
         Vector v = aim(from, p, speed);
         from.getWorld().spawn(from.clone().add(v.clone().normalize()), Arrow.class, a -> {
@@ -283,11 +281,12 @@ public final class Retaliation implements Listener {
             a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
             a.setPersistent(false);
             a.getPersistentDataContainer().set(damageKey, PersistentDataType.DOUBLE, 0.0);
+            a.getPersistentDataContainer().set(friendKey(), PersistentDataType.STRING, f.id);
         });
         from.getWorld().playSound(from, Sound.ENTITY_ARROW_SHOOT, 1f, 1.4f);
     }
 
-    private void tridentAt(Location from, Player p, double damage) {
+    private void tridentAt(Friend f, Location from, Player p, double damage) {
         if (p.getWorld() != from.getWorld()) return;
         Vector v = aim(from, p, 2.0);
         from.getWorld().spawn(from.clone().add(v.clone().normalize()), Trident.class, t -> {
@@ -296,33 +295,107 @@ public final class Retaliation implements Listener {
             t.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
             t.setPersistent(false);
             t.getPersistentDataContainer().set(damageKey, PersistentDataType.DOUBLE, 0.0);
+            t.getPersistentDataContainer().set(friendKey(), PersistentDataType.STRING, f.id);
         });
         from.getWorld().playSound(from, Sound.ITEM_TRIDENT_THROW, 1f, 1f);
     }
 
-    /**
-     * A puff of smoke/cologne on the player. The effects land once, straight on them. The cloud is
-     * only for show (it carries no effects), so nothing keeps re-applying them and /effect clear
-     * or milk works right away.
-     */
-    private void cloud(Location from, Player p, Color color, int ticks, PotionEffect... effects) {
-        Location at = p.getLocation();
-        for (PotionEffect e : effects) p.addPotionEffect(e);
-        AreaEffectCloud c = at.getWorld().spawn(at, AreaEffectCloud.class, a -> {
-            a.setRadius(2.0f);
-            a.setDuration(Math.min(ticks, 40));
-            a.setColor(color);
-            a.setWaitTime(0);
-            a.setRadiusPerTick(-0.04f);
-            NpcBody.markOwned(a, "summon:fx:" + p.getUniqueId());
+    /** Alex: Zyn tins rain down around you from above, one after another, ka-ching. */
+    private void tinRain(Friend f, Player p) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        for (int i = 0; i < 10; i++) {
+            later(i * 2L, () -> {
+                if (!p.isOnline()) return;
+                Location top = p.getLocation().add(r.nextDouble(-1.6, 1.6), 7 + r.nextDouble(2), r.nextDouble(-1.6, 1.6));
+                Snowball s = top.getWorld().spawn(top, Snowball.class, b -> {
+                    b.setItem(Items.create(Items.Kind.MANGO_POD));
+                    b.setVelocity(new Vector(0, -1.4, 0));
+                    b.getPersistentDataContainer().set(damageKey, PersistentDataType.DOUBLE, 2.5);
+                    b.getPersistentDataContainer().set(friendKey(), PersistentDataType.STRING, f.id);
+                    b.getPersistentDataContainer().set(fxKey(), PersistentDataType.STRING, "tin");
+                });
+                s.setPersistent(false);
+                top.getWorld().playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 1.2f + r.nextFloat() * 0.6f);
+            });
+        }
+    }
+
+    /** Derek: a stream of cologne sprayed straight at you. You can see it coming. */
+    private void cologneSpray(Friend f, Location from, Player p) {
+        Particle.DustOptions purple = new Particle.DustOptions(Color.fromRGB(0x8A5CF0), 1.1f);
+        Particle.DustOptions pink = new Particle.DustOptions(Color.fromRGB(0xF5A3D8), 0.9f);
+        for (int t = 0; t < 4; t++) {
+            int pass = t;
+            later(pass * 3L, () -> {
+                if (!p.isOnline() || p.getWorld() != from.getWorld()) return;
+                Location to = p.getEyeLocation();
+                Vector step = to.toVector().subtract(from.toVector());
+                double len = step.length();
+                step.normalize().multiply(0.35);
+                Location at = from.clone();
+                for (double d = 0; d < len; d += 0.35) {
+                    at.add(step);
+                    double spread = d * 0.06;
+                    from.getWorld().spawnParticle(Particle.DUST, at, 2, spread, spread, spread, 0, pass % 2 == 0 ? purple : pink);
+                }
+                from.getWorld().playSound(from, Sound.BLOCK_FIRE_EXTINGUISH, 0.5f, 1.9f);
+            });
+        }
+        later(12L, () -> {
+            if (!p.isOnline()) return;
+            p.getWorld().spawnParticle(Particle.DUST, p.getEyeLocation(), 40, 0.4, 0.3, 0.4, 0, purple);
+            p.getWorld().spawnParticle(Particle.END_ROD, p.getEyeLocation(), 8, 0.3, 0.3, 0.3, 0.02);
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH, 1f, 1.3f);
+            p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0));
+            hurt(f, p, 4);
+            p.sendActionBar(Component.text("*your eyes are watering. it's Sauvage. it's a LOT of Sauvage.*", NamedTextColor.LIGHT_PURPLE));
         });
-        from.getWorld().spawnParticle(Particle.CLOUD, from, 20, 0.3, 0.3, 0.3, 0.05);
-        at.getWorld().playSound(at, Sound.BLOCK_FIRE_EXTINGUISH, 1f, 1.4f);
+    }
+
+    /** Landon: smoke columns rise all round you and close in. Then you cough. A lot. */
+    private void hotbox(Friend f, Player p) {
+        Location c = p.getLocation();
+        for (int t = 0; t < 8; t++) {
+            int tick = t;
+            later(tick * 3L, () -> {
+                double rad = 3.2 - tick * 0.35;
+                for (int i = 0; i < 10; i++) {
+                    double a = i * Math.PI / 5 + tick * 0.25;
+                    Location col = c.clone().add(Math.cos(a) * rad, 0.1, Math.sin(a) * rad);
+                    c.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, col, 1, 0.05, 0.4, 0.05, 0.02);
+                }
+                if (tick % 2 == 0) c.getWorld().playSound(c, Sound.BLOCK_CAMPFIRE_CRACKLE, 1f, 0.8f);
+            });
+        }
+        later(26L, () -> {
+            if (!p.isOnline()) return;
+            p.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, p.getEyeLocation(), 12, 0.3, 0.2, 0.3, 0.01);
+            for (int i = 0; i < 3; i++) later(i * 6L, () -> p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PANDA_SNEEZE, 1f, 0.7f));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 160, 0));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 1));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 160, 2));
+            hurt(f, p, 3);
+            p.sendActionBar(Component.text("*cough* *cough* *COUGH*", NamedTextColor.GREEN));
+        });
+    }
+
+    /**
+     * Damage from a friend's hit-back. It never kills you outright: a hit that would is where
+     * that friend's finisher takes over instead.
+     */
+    private void hurt(Friend f, Player p, double amount) {
+        if (!p.isOnline() || p.isDead()) return;
+        if (finishers.busy(p.getUniqueId())) return;
+        if (p.getHealth() - amount <= 0.5) {
+            Friend.privately(p, () -> execute(f, p));
+            return;
+        }
+        p.damage(amount, f.isSpawned() ? f.body().skin() : null);
     }
 
     /** A blast that hurts but never breaks or burns anything. */
-    private static void boom(Location at, float power) {
-        at.getWorld().createExplosion(at, power, false, false);
+    private void boom(Friend f, Location at, float power) {
+        at.getWorld().createExplosion(at, power, false, false, f.isSpawned() ? f.body().skin() : null);
     }
 
     private <T extends Mob> void summon(Friend f, Player p, Location from, Class<T> type, String name, int seconds) {
@@ -365,9 +438,25 @@ public final class Retaliation implements Listener {
         Double dmg = pr.getPersistentDataContainer().get(damageKey, PersistentDataType.DOUBLE);
         if (dmg == null) return;
         Entity hit = e.getHitEntity();
+        Friend f = plugin.friends().get(pr.getPersistentDataContainer().get(friendKey(), PersistentDataType.STRING));
+        String fx = pr.getPersistentDataContainer().get(fxKey(), PersistentDataType.STRING);
+        Location where = pr.getLocation();
+        if ("tin".equals(fx) || "zyn".equals(fx)) { // tins pop open in a burst of mint
+            where.getWorld().spawnParticle(Particle.DUST, where, 14, 0.3, 0.3, 0.3, 0,
+                    new Particle.DustOptions(Color.fromRGB(0x8FE3D0), 1.2f));
+            where.getWorld().playSound(where, Sound.BLOCK_CHAIN_HIT, 0.8f, 1.6f);
+        }
         if (hit instanceof Player p && dmg > 0) {
-            p.damage(dmg);
+            if (f != null) hurt(f, p, dmg);
+            else p.damage(dmg);
             p.setVelocity(p.getVelocity().add(pr.getVelocity().normalize().multiply(0.5).setY(0.3)));
+            if ("zyn".equals(fx)) {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 120, 0));
+                p.sendActionBar(Component.text("*a 50mg lands directly in your lip*", NamedTextColor.AQUA));
+            } else if ("brownie".equals(fx)) {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 1));
+                p.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 160, 2));
+            }
         }
         if (hit != null && hit.getScoreboardTags().contains(NpcBody.ENTITY_TAG)) e.setCancelled(true);
         if (pr instanceof Snowball || pr instanceof Trident || pr instanceof Arrow) later(1L, pr::remove);
@@ -381,6 +470,40 @@ public final class Retaliation implements Listener {
             e.getDrops().clear();
             e.setDroppedExp(0);
         }
+    }
+
+    /**
+     * Whatever a friend throws at you (arrows, tridents, explosions, his dad, Derek's girlfriends),
+     * the hit that would kill you is where that friend's finisher takes over instead.
+     */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onLethal(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !enabled() || finishers.killing()) return;
+        Friend f = responsible(e.getDamager());
+        if (f == null) return;
+        if (finishers.busy(p.getUniqueId())) {
+            e.setCancelled(true); // the finisher does the killing
+            return;
+        }
+        if (e.getFinalDamage() >= p.getHealth()) {
+            e.setCancelled(true);
+            Friend.privately(p, () -> execute(f, p));
+        }
+    }
+
+    /** Which friend is behind this entity: the friend himself, something he threw, or someone he called. */
+    private Friend responsible(Entity e) {
+        if (e == null) return null;
+        String id = e.getPersistentDataContainer().get(friendKey(), PersistentDataType.STRING);
+        if (id == null) {
+            String owner = NpcBody.ownerOf(e);
+            if (owner == null) return null;
+            if (owner.startsWith("summon:")) {
+                String[] parts = owner.split(":");
+                id = parts.length >= 3 ? parts[1] : null;
+            } else id = owner;
+        }
+        return id == null ? null : plugin.friends().get(id);
     }
 
     @EventHandler
