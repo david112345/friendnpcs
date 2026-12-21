@@ -10,17 +10,24 @@ import org.bukkit.World;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.Sign;
+import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.Bisected;
 import org.bukkit.block.data.FaceAttachable;
+import org.bukkit.block.data.Levelled;
 import org.bukkit.block.data.Lightable;
-import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.type.Bed;
 import org.bukkit.block.data.type.Candle;
 import org.bukkit.block.data.type.Door;
 import org.bukkit.block.data.type.Farmland;
 import org.bukkit.block.data.type.Lantern;
+import org.bukkit.block.data.type.LightningRod;
 import org.bukkit.block.data.type.Stairs;
 import org.bukkit.block.data.type.Switch;
+import org.bukkit.block.data.type.TrapDoor;
+import org.bukkit.block.data.type.TripwireHook;
+import org.bukkit.block.data.type.WallSign;
+import org.bukkit.block.sign.Side;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -146,7 +153,7 @@ final class HousePreview implements Listener {
         HousePreview preview = new HousePreview(plugin, p, norm, friendName, nextSlot++);
         ACTIVE.put(id, preview);
 
-        Location spawn = new Location(preview.center.getWorld(), preview.center.getX(), SKY_Y + 1, preview.center.getZ() - 7.0, 0f, 8f);
+        Location spawn = new Location(preview.center.getWorld(), preview.center.getX(), SKY_Y + 1, preview.center.getZ() - 8.5, 0f, 8f);
         p.closeDialog();
         p.teleport(spawn);
         p.sendMessage(Component.text("Viewing an example house for " + friendName + " (" + preview.secondsLeft + "s). Sneak to return early.", NamedTextColor.GOLD));
@@ -168,7 +175,7 @@ final class HousePreview implements Listener {
             end(false);
             return;
         }
-        if (p.getWorld() != center.getWorld() || p.getLocation().distanceSquared(center) > 18 * 18) {
+        if (p.getWorld() != center.getWorld() || p.getLocation().distanceSquared(center) > 24 * 24) {
             end(true);
             return;
         }
@@ -212,7 +219,10 @@ final class HousePreview implements Listener {
         ACTIVE.clear();
     }
 
-    /** Builds each of the 6 example houses temporarily, runs Houses.scan + needs, undoes, and reports. */
+    /**
+     * Builds each of the 6 example houses temporarily, evaluates core + theme score, undoes,
+     * and runs close-enough garage and bare-box sanity checks.
+     */
     static String verifyAll(FriendNPCsPlugin plugin, World world) {
         if (world == null) world = findOverworld();
         StringBuilder sb = new StringBuilder();
@@ -220,38 +230,70 @@ final class HousePreview implements Listener {
         for (String id : ALL_IDS) {
             TempBuild tb = new TempBuild(world);
             List<Entity> ents = new ArrayList<>();
-            int cx = 0, cz = 0;
             try {
-                Block door = buildExample(tb, cx, SKY_Y, cz, id, "preview:verify", ents);
+                Block door = buildExample(tb, 0, SKY_Y, 0, id, "preview:verify", ents);
                 Houses.Scan scan = Houses.scan(door);
-                List<String> missing = new ArrayList<>();
-                if (scan.leak != null) missing.add("leak: " + scan.leak);
-                for (Houses.Need n : plugin.houses().needs(id)) {
-                    if (scan.leak != null || !n.ok().test(scan)) missing.add(n.label());
-                }
-                if (missing.isEmpty()) {
+                Houses.Evaluation ev = plugin.houses().evaluate(id, scan);
+                if (scan.leak == null && ev.passed()) {
                     passed++;
-                    sb.append(id).append(": OK (floor=").append(scan.floor).append(", beds=").append(scan.beds).append(")\n");
+                    sb.append(id).append(": OK (floor=").append(scan.floor).append(", beds=").append(scan.beds)
+                            .append(", theme=").append(ev.themeScore()).append("/").append(ev.themeTarget()).append(")\n");
                 } else {
+                    String miss = scan.leak != null ? "leak: " + scan.leak : String.join("; ", ev.missingLabels());
                     sb.append(id).append(": FAIL (floor=").append(scan.floor).append(", beds=").append(scan.beds)
-                            .append(") missing=").append(String.join("; ", missing)).append("\n");
+                            .append(", theme=").append(ev.themeScore()).append("/").append(ev.themeTarget())
+                            .append(") missing=").append(miss).append("\n");
                 }
             } finally {
                 for (Entity e : ents) if (e != null && e.isValid()) e.remove();
                 tb.undo();
             }
         }
-        sb.append("Summary: ").append(passed).append("/").append(ALL_IDS.size()).append(" passed");
+        // Sanity check 1: a creative concrete garage (no brewing stand, armor stand, 3 beds, or bell) should pass for Derek
+        TempBuild cg = new TempBuild(world);
+        boolean cgOk = false;
+        String cgInfo;
+        try {
+            Block door = buildCloseEnoughGarage(cg, 0, SKY_Y, 0);
+            Houses.Scan scan = Houses.scan(door);
+            Houses.Evaluation ev = plugin.houses().evaluate("derek", scan);
+            cgOk = scan.leak == null && ev.passed();
+            cgInfo = cgOk ? "OK (theme=" + ev.themeScore() + "/" + ev.themeTarget() + ")"
+                    : "FAIL (" + (scan.leak != null ? "leak: " + scan.leak : String.join("; ", ev.missingLabels())) + ")";
+        } finally {
+            cg.undo();
+        }
+        sb.append("close_enough_garage: ").append(cgInfo).append("\n");
+
+        // Sanity check 2: a bare oak box with just a bed and torch must fail for all 6 residents
+        TempBuild bb = new TempBuild(world);
+        List<String> falselyPassed = new ArrayList<>();
+        try {
+            Block door = buildBareBox(bb, 0, SKY_Y, 0);
+            Houses.Scan scan = Houses.scan(door);
+            for (String id : ALL_IDS) {
+                if (scan.leak == null && plugin.houses().evaluate(id, scan).passed()) falselyPassed.add(id);
+            }
+        } finally {
+            bb.undo();
+        }
+        boolean bbOk = falselyPassed.isEmpty();
+        sb.append("bare_box_rejected: ").append(bbOk ? "OK" : "FAIL (passed=" + String.join(",", falselyPassed) + ")").append("\n");
+
+        sb.append("Summary: ").append(passed).append("/").append(ALL_IDS.size()).append(" passed")
+                .append(cgOk && bbOk ? " (sanity OK)" : " (sanity FAIL)");
         return sb.toString();
     }
 
     // ---------------------------------------------------------------- builders
 
     /**
-     * Builds a 9x9 exterior (7x7 interior = 49 floor spaces, height 4) furnished example house
-     * on a fenced sky platform at (cx, y, cz), facing North toward the porch. Returns the bottom door block.
+     * Builds a sky example house on a fenced platform at (cx, y, cz). Returns the bottom front door block.
      */
     private static Block buildExample(TempBuild tb, int cx, int y, int cz, String id, String tag, List<Entity> spawned) {
+        if (id.equals("derek")) return buildDerekGarage(tb, cx, y, cz, tag, spawned);
+        if (id.equals("cooper")) return buildCooperBarn(tb, cx, y, cz);
+        if (id.equals("alex")) return buildAlexCasino(tb, cx, y, cz);
         Material wall = switch (id) {
             case "luke" -> Material.DARK_OAK_PLANKS;
             case "alex" -> Material.QUARTZ_BLOCK;
@@ -286,12 +328,12 @@ final class HousePreview implements Listener {
         };
         Material fence = id.equals("luke") ? Material.DARK_OAK_FENCE : Material.OAK_FENCE;
 
-        // Sky platform (15x17 centered around house with generous front porch at -Z)
-        int pMinX = -7, pMaxX = 7, pMinZ = -9, pMaxZ = 7;
+        // Sky platform (17x19 centered around house with generous front porch at -Z)
+        int pMinX = -8, pMaxX = 8, pMinZ = -10, pMaxZ = 8;
         for (int dx = pMinX; dx <= pMaxX; dx++) {
             for (int dz = pMinZ; dz <= pMaxZ; dz++) {
                 tb.set(cx + dx, y, cz + dz, (dx + dz) % 2 == 0 ? Material.STONE_BRICKS : Material.COBBLESTONE);
-                for (int dy = 1; dy <= 7; dy++) tb.set(cx + dx, y + dy, cz + dz, Material.AIR);
+                for (int dy = 1; dy <= 9; dy++) tb.set(cx + dx, y + dy, cz + dz, Material.AIR);
                 boolean edge = dx == pMinX || dx == pMaxX || dz == pMinZ || dz == pMaxZ;
                 if (edge) tb.set(cx + dx, y + 1, cz + dz, fence);
             }
@@ -317,18 +359,27 @@ final class HousePreview implements Listener {
         tb.set(cx - 2, y + 1, cz - 5, fence);
         tb.set(cx + 2, y + 1, cz - 5, fence);
 
-        // Interior furnishings per friend
+        // Interior furnishings for standard-sized houses
         switch (id) {
             case "luke" -> buildLuke(tb, cx, y, cz);
-            case "alex" -> buildAlex(tb, cx, y, cz);
-            case "derek" -> buildDerek(tb, cx, y, cz, tag, spawned);
-            case "cooper" -> buildCooper(tb, cx, y, cz, fence);
             case "landon" -> buildLandon(tb, cx, y, cz);
             case HoneyKeeper.ID -> buildHoney(tb, cx, y, cz);
             default -> { }
         }
 
         return tb.block(cx, y + 1, cz - 4);
+    }
+
+    private static void buildPlatform(TempBuild tb, int cx, int y, int cz, int pMinX, int pMaxX, int pMinZ, int pMaxZ,
+                                      Material floorA, Material floorB, Material fence) {
+        for (int dx = pMinX; dx <= pMaxX; dx++) {
+            for (int dz = pMinZ; dz <= pMaxZ; dz++) {
+                tb.set(cx + dx, y, cz + dz, (dx + dz) % 2 == 0 ? floorA : floorB);
+                for (int dy = 1; dy <= 9; dy++) tb.set(cx + dx, y + dy, cz + dz, Material.AIR);
+                boolean edge = dx == pMinX || dx == pMaxX || dz == pMinZ || dz == pMaxZ;
+                if (edge) tb.set(cx + dx, y + 1, cz + dz, fence);
+            }
+        }
     }
 
     private static void buildLuke(TempBuild tb, int cx, int y, int cz) {
@@ -345,40 +396,99 @@ final class HousePreview implements Listener {
         placeHangingLantern(tb, cx, y + 4, cz);
     }
 
-    private static void buildAlex(TempBuild tb, int cx, int y, int cz) {
-        placeBed(tb, cx + 2, y + 1, cz + 2, Material.LIME_BED, BlockFace.SOUTH);
-        // Slot machine: Emerald Block + attached wall lever
-        tb.set(cx - 2, y + 1, cz + 2, Material.EMERALD_BLOCK);
-        Switch lever = (Switch) Material.LEVER.createBlockData();
-        lever.setAttachedFace(FaceAttachable.AttachedFace.WALL);
-        lever.setFacing(BlockFace.NORTH);
-        tb.set(cx - 2, y + 1, cz + 1, lever);
-        tb.set(cx - 1, y + 1, cz + 2, Material.JUKEBOX);
-        tb.set(cx + 2, y + 1, cz - 1, Material.CHEST);
-        tb.set(cx + 1, y + 1, cz - 2, Material.POTTED_OXEYE_DAISY);
-        tb.set(cx + 2, y + 1, cz - 2, Material.POTTED_POPPY);
-        // 6 solid glass blocks in walls (needs 4+)
-        for (int dz = -1; dz <= 1; dz++) {
-            tb.set(cx - 4, y + 2, cz + dz, Material.GLASS);
-            tb.set(cx + 4, y + 2, cz + dz, Material.GLASS);
-        }
-        placeHangingLantern(tb, cx, y + 4, cz);
-        placeHangingLantern(tb, cx - 2, y + 4, cz - 2);
-    }
+    /** Derek's signature 11x11 cool garage with roll-up bay door, mini Mustang, hoist, and tool wall. */
+    private static Block buildDerekGarage(TempBuild tb, int cx, int y, int cz, String tag, List<Entity> spawned) {
+        buildPlatform(tb, cx, y, cz, -8, 8, -10, 8, Material.GRAY_CONCRETE, Material.POLISHED_BLACKSTONE, Material.IRON_BARS);
+        // Yellow driveway stripe leading up to the garage bay
+        for (int dz = -9; dz <= -6; dz++) tb.set(cx + 1, y, cz + dz, Material.YELLOW_CONCRETE);
 
-    private static void buildDerek(TempBuild tb, int cx, int y, int cz, String tag, List<Entity> spawned) {
-        // 3 beds
-        placeBed(tb, cx - 2, y + 1, cz + 2, Material.YELLOW_BED, BlockFace.SOUTH);
-        placeBed(tb, cx, y + 1, cz + 2, Material.PINK_BED, BlockFace.SOUTH);
-        placeBed(tb, cx + 2, y + 1, cz + 2, Material.RED_BED, BlockFace.SOUTH);
-        // Cologne lab + wardrobe + doorbell
-        tb.set(cx - 2, y + 1, cz - 1, Material.BREWING_STAND);
-        tb.set(cx + 2, y + 1, cz - 1, Material.CHEST);
-        tb.set(cx + 2, y + 1, cz - 2, Material.BARREL);
-        tb.set(cx + 1, y + 1, cz - 3, Material.BELL);
-        placeHangingLantern(tb, cx, y + 4, cz);
-        // Fit check mirror: ArmorStand inside house
-        Location standLoc = new Location(tb.world(), cx - 1.5, y + 1, cz - 1.5, 180f, 0f);
+        // 11x11 exterior (-5..5), 9x9 interior (-4..4), wall height 5 (y+1..y+5), solid roof at y+6
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                boolean isWall = dx == -5 || dx == 5 || dz == -5 || dz == 5;
+                boolean corner = (dx == -5 || dx == 5) && (dz == -5 || dz == 5);
+                if (isWall) {
+                    tb.set(cx + dx, y, cz + dz, Material.POLISHED_DEEPSLATE);
+                    for (int dy = 1; dy <= 5; dy++) {
+                        Material m = corner ? Material.POLISHED_DEEPSLATE
+                                : dy == 1 ? Material.GRAY_CONCRETE : Material.LIGHT_GRAY_CONCRETE;
+                        tb.set(cx + dx, y + dy, cz + dz, m);
+                    }
+                } else {
+                    boolean stripe = (dz == -2 || dz == 2) && dx >= -1 && dx <= 3;
+                    tb.set(cx + dx, y, cz + dz, stripe ? Material.YELLOW_CONCRETE
+                            : (dx + dz) % 2 == 0 ? Material.POLISHED_BLACKSTONE : Material.GRAY_CONCRETE);
+                    for (int dy = 1; dy <= 5; dy++) tb.set(cx + dx, y + dy, cz + dz, Material.AIR);
+                }
+                tb.set(cx + dx, y + 6, cz + dz, (dx == -5 || dx == 5 || dz == -5 || dz == 5)
+                        ? Material.POLISHED_DEEPSLATE : Material.SMOOTH_STONE);
+            }
+        }
+
+        // Side person entry door (returned as scanned door)
+        placeDoor(tb, cx - 3, y + 1, cz - 5, Material.SPRUCE_DOOR, BlockFace.SOUTH);
+        tb.set(cx - 4, y + 2, cz - 6, Material.LANTERN);
+        tb.set(cx - 2, y + 2, cz - 6, Material.LANTERN);
+
+        // Mock 5-block wide roll-up garage bay door on the front (sealed with solid panels + glass transom)
+        for (int dy = 1; dy <= 4; dy++) {
+            Material haz = dy % 2 == 0 ? Material.YELLOW_CONCRETE : Material.BLACK_CONCRETE;
+            tb.set(cx - 2, y + dy, cz - 5, haz);
+            tb.set(cx + 4, y + dy, cz - 5, haz);
+            for (int dx = -1; dx <= 3; dx++) {
+                Material panel = dy == 4 ? Material.GLASS
+                        : dy == 2 ? Material.IRON_BLOCK : Material.QUARTZ_BLOCK;
+                tb.set(cx + dx, y + dy, cz - 5, panel);
+                placeTrapDoor(tb, cx + dx, y + dy, cz - 6, Material.IRON_TRAPDOOR, BlockFace.NORTH, true);
+            }
+        }
+
+        // Mini yellow Mustang parked in the bay (dx = 0..2, dz = -1..2)
+        tb.set(cx, y + 1, cz - 1, Material.BLACK_CONCRETE);
+        tb.set(cx + 2, y + 1, cz - 1, Material.BLACK_CONCRETE);
+        tb.set(cx, y + 1, cz + 2, Material.BLACK_CONCRETE);
+        tb.set(cx + 2, y + 1, cz + 2, Material.BLACK_CONCRETE);
+        tb.set(cx + 1, y + 1, cz - 1, Material.YELLOW_CONCRETE);
+        tb.set(cx + 1, y + 1, cz + 2, Material.YELLOW_CONCRETE);
+        for (int dz = 0; dz <= 1; dz++) {
+            for (int dx = 0; dx <= 2; dx++) tb.set(cx + dx, y + 1, cz + dz, Material.YELLOW_CONCRETE);
+        }
+        placeStairs(tb, cx + 1, y + 2, cz - 1, Material.YELLOW_CONCRETE_STAIRS, BlockFace.SOUTH);
+        tb.set(cx, y + 2, cz, Material.GLASS);
+        tb.set(cx + 1, y + 2, cz, Material.YELLOW_CONCRETE);
+        tb.set(cx + 2, y + 2, cz, Material.GLASS);
+        placeStairs(tb, cx + 1, y + 2, cz + 1, Material.YELLOW_CONCRETE_STAIRS, BlockFace.NORTH);
+        // Hanging iron chain engine hoist over the bay
+        tb.set(cx + 1, y + 5, cz - 1, Material.IRON_CHAIN);
+        tb.set(cx + 1, y + 4, cz - 1, Material.IRON_CHAIN);
+        tb.set(cx + 1, y + 5, cz + 2, Material.IRON_CHAIN);
+
+        // Mechanic tool wall along dx = -4
+        tb.set(cx - 4, y + 1, cz - 2, Material.ANVIL);
+        tb.set(cx - 4, y + 1, cz - 1, Material.GRINDSTONE);
+        tb.set(cx - 4, y + 1, cz, Material.SMITHING_TABLE);
+        tb.set(cx - 4, y + 1, cz + 1, Material.BLAST_FURNACE);
+        tb.set(cx - 4, y + 1, cz + 2, Material.CRAFTING_TABLE);
+        tb.set(cx - 4, y + 1, cz + 3, Material.CHEST);
+        tb.set(cx - 4, y + 1, cz + 4, Material.BARREL);
+
+        // Derek's personal touches: 3 beds along back wall, cologne lab, mirror, stereo, bell
+        placeBed(tb, cx - 2, y + 1, cz + 4, Material.YELLOW_BED, BlockFace.SOUTH);
+        placeBed(tb, cx + 1, y + 1, cz + 4, Material.PINK_BED, BlockFace.SOUTH);
+        placeBed(tb, cx + 3, y + 1, cz + 4, Material.RED_BED, BlockFace.SOUTH);
+        tb.set(cx + 4, y + 1, cz - 2, Material.BREWING_STAND);
+        tb.set(cx + 4, y + 1, cz - 1, Material.JUKEBOX);
+        tb.set(cx - 2, y + 1, cz - 4, Material.BELL);
+
+        // Overhead shop lighting
+        tb.set(cx - 1, y + 6, cz - 2, Material.SEA_LANTERN);
+        tb.set(cx + 3, y + 6, cz - 2, Material.SEA_LANTERN);
+        tb.set(cx + 1, y + 6, cz + 2, Material.SEA_LANTERN);
+        placeHangingLantern(tb, cx - 3, y + 5, cz + 1);
+        tb.set(cx + 4, y + 3, cz + 1, Material.END_ROD);
+
+        // Fit check mirror: ArmorStand inside garage
+        Location standLoc = new Location(tb.world(), cx + 3.5, y + 1, cz - 3.5, 180f, 0f);
         ArmorStand stand = tb.world().spawn(standLoc, ArmorStand.class, a -> {
             a.setInvulnerable(true);
             a.setGravity(false);
@@ -386,30 +496,123 @@ final class HousePreview implements Listener {
             a.addScoreboardTag(tag);
         });
         spawned.add(stand);
+        return tb.block(cx - 3, y + 1, cz - 5);
     }
 
-    private static void buildCooper(TempBuild tb, int cx, int y, int cz, Material fence) {
-        placeBed(tb, cx + 2, y + 1, cz + 2, Material.WHITE_BED, BlockFace.SOUTH);
-        tb.set(cx - 2, y + 1, cz + 2, Material.CRAFTING_TABLE);
-        tb.set(cx - 1, y + 1, cz + 2, Material.COMPOSTER);
-        tb.set(cx, y + 1, cz + 2, Material.CAULDRON);
-        tb.set(cx + 2, y + 1, cz - 1, Material.HAY_BLOCK);
-        tb.set(cx + 2, y + 1, cz - 2, Material.HAY_BLOCK);
-        tb.set(cx + 2, y + 2, cz - 2, Material.HAY_BLOCK);
-        placeHangingLantern(tb, cx, y + 4, cz);
+    /** Cooper's signature 11x11 red gambrel barn with plumbing reference wall and irrigated wheat deck. */
+    private static Block buildCooperBarn(TempBuild tb, int cx, int y, int cz) {
+        buildPlatform(tb, cx, y, cz, -8, 8, -10, 8, Material.GRASS_BLOCK, Material.COARSE_DIRT, Material.OAK_FENCE);
 
-        // Attached fenced farm deck behind the house (dz = 8..13, dx = -4..4) -> 24+ Farmland within 10 blocks
+        // Red barn shell (-5..5), interior (-4..4), white concrete trim corners, height 4 (y+1..y+4)
         for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = 7; dz <= 13; dz++) {
-                boolean edge = dx == -5 || dx == 5 || dz == 13;
+            for (int dz = -5; dz <= 5; dz++) {
+                boolean isWall = dx == -5 || dx == 5 || dz == -5 || dz == 5;
+                boolean corner = (dx == -5 || dx == 5) && (dz == -5 || dz == 5);
+                if (isWall) {
+                    tb.set(cx + dx, y, cz + dz, corner ? Material.WHITE_CONCRETE : Material.RED_TERRACOTTA);
+                    for (int dy = 1; dy <= 4; dy++) {
+                        tb.set(cx + dx, y + dy, cz + dz, corner ? Material.WHITE_CONCRETE : Material.RED_TERRACOTTA);
+                    }
+                } else {
+                    tb.set(cx + dx, y, cz + dz, Material.OAK_PLANKS);
+                    for (int dy = 1; dy <= 4; dy++) tb.set(cx + dx, y + dy, cz + dz, Material.AIR);
+                }
+            }
+        }
+
+        // Front barn door framed in white concrete
+        placeDoor(tb, cx, y + 1, cz - 5, Material.OAK_DOOR, BlockFace.SOUTH);
+        tb.set(cx - 1, y + 1, cz - 5, Material.WHITE_CONCRETE);
+        tb.set(cx - 1, y + 2, cz - 5, Material.WHITE_CONCRETE);
+        tb.set(cx - 1, y + 3, cz - 5, Material.WHITE_CONCRETE);
+        tb.set(cx, y + 3, cz - 5, Material.WHITE_CONCRETE);
+        tb.set(cx + 1, y + 3, cz - 5, Material.WHITE_CONCRETE);
+        tb.set(cx + 1, y + 2, cz - 5, Material.WHITE_CONCRETE);
+        tb.set(cx + 1, y + 1, cz - 5, Material.WHITE_CONCRETE);
+        tb.set(cx - 2, y + 2, cz - 6, Material.LANTERN);
+        tb.set(cx + 2, y + 2, cz - 6, Material.LANTERN);
+
+        // Sealed stepped gambrel roof (ridge along Z, y+5..y+7)
+        for (int dz = -5; dz <= 5; dz++) {
+            boolean end = dz == -5 || dz == 5;
+            // Level y+5
+            placeStairs(tb, cx - 5, y + 5, cz + dz, Material.SPRUCE_STAIRS, BlockFace.EAST);
+            placeStairs(tb, cx + 5, y + 5, cz + dz, Material.SPRUCE_STAIRS, BlockFace.WEST);
+            tb.set(cx - 4, y + 5, cz + dz, Material.SPRUCE_PLANKS);
+            tb.set(cx + 4, y + 5, cz + dz, Material.SPRUCE_PLANKS);
+            for (int dx = -3; dx <= 3; dx++) {
+                tb.set(cx + dx, y + 5, cz + dz, end ? Material.RED_TERRACOTTA : Material.AIR);
+            }
+            // Level y+6
+            placeStairs(tb, cx - 4, y + 6, cz + dz, Material.SPRUCE_STAIRS, BlockFace.EAST);
+            placeStairs(tb, cx + 4, y + 6, cz + dz, Material.SPRUCE_STAIRS, BlockFace.WEST);
+            tb.set(cx - 3, y + 6, cz + dz, Material.SPRUCE_PLANKS);
+            tb.set(cx + 3, y + 6, cz + dz, Material.SPRUCE_PLANKS);
+            for (int dx = -2; dx <= 2; dx++) {
+                tb.set(cx + dx, y + 6, cz + dz, end ? Material.RED_TERRACOTTA : Material.AIR);
+            }
+            // Level y+7 roof cap
+            placeStairs(tb, cx - 3, y + 7, cz + dz, Material.SPRUCE_STAIRS, BlockFace.EAST);
+            placeStairs(tb, cx + 3, y + 7, cz + dz, Material.SPRUCE_STAIRS, BlockFace.WEST);
+            for (int dx = -2; dx <= 2; dx++) tb.set(cx + dx, y + 7, cz + dz, Material.SPRUCE_PLANKS);
+        }
+        // Closed hayloft shutter on front gable
+        placeTrapDoor(tb, cx, y + 5, cz - 5, Material.SPRUCE_TRAPDOOR, BlockFace.NORTH, false);
+
+        // Plumbing reference wall (dx = -4)
+        tb.set(cx - 4, y + 3, cz - 2, Material.WAXED_COPPER_BLOCK);
+        tb.set(cx - 4, y + 3, cz + 2, Material.WAXED_COPPER_BLOCK);
+        for (int dz = -1; dz <= 1; dz++) placePipe(tb, cx - 4, y + 3, cz + dz, BlockFace.SOUTH);
+        placePipe(tb, cx - 4, y + 2, cz - 2, BlockFace.UP);
+        placePipe(tb, cx - 4, y + 2, cz + 2, BlockFace.UP);
+        // Utility sink (full water cauldron) + tripwire hook faucet + shutoff valve lever
+        Levelled sink = (Levelled) Material.WATER_CAULDRON.createBlockData();
+        sink.setLevel(sink.getMaximumLevel());
+        tb.set(cx - 4, y + 1, cz - 1, sink);
+        TripwireHook faucet = (TripwireHook) Material.TRIPWIRE_HOOK.createBlockData();
+        faucet.setFacing(BlockFace.EAST);
+        tb.set(cx - 4, y + 2, cz - 1, faucet);
+        Switch valve = (Switch) Material.LEVER.createBlockData();
+        valve.setAttachedFace(FaceAttachable.AttachedFace.WALL);
+        valve.setFacing(BlockFace.EAST);
+        tb.set(cx - 4, y + 1, cz - 2, valve);
+        // Sign on plumbing wall
+        placeWallSign(tb, cx - 4, y + 2, cz, BlockFace.EAST,
+                "COOPER'S BARN", "& PLUMBING", "DO NOT TOUCH", "MAIN VALVE!");
+        // Floor drain (hopper beneath closed iron trapdoor), copper grate, sponge, pipe wrench, sump barrel
+        tb.set(cx - 3, y, cz - 1, Material.HOPPER);
+        placeTrapDoor(tb, cx - 3, y + 1, cz - 1, Material.IRON_TRAPDOOR, BlockFace.EAST, false);
+        tb.set(cx - 3, y, cz + 1, Material.WAXED_COPPER_GRATE);
+        tb.set(cx - 4, y + 1, cz, Material.SPONGE);
+        tb.set(cx - 4, y + 1, cz + 1, Material.GRINDSTONE);
+        tb.set(cx - 4, y + 1, cz + 2, Material.BARREL);
+
+        // Barn interior: hay bales, bed, chores workbench, storage, lanterns
+        placeBed(tb, cx + 3, y + 1, cz + 3, Material.WHITE_BED, BlockFace.SOUTH);
+        tb.set(cx + 4, y + 1, cz - 2, Material.HAY_BLOCK);
+        tb.set(cx + 4, y + 1, cz - 1, Material.HAY_BLOCK);
+        tb.set(cx + 4, y + 2, cz - 2, Material.HAY_BLOCK);
+        tb.set(cx + 3, y + 1, cz - 2, Material.HAY_BLOCK);
+        tb.set(cx + 4, y + 1, cz, Material.CRAFTING_TABLE);
+        tb.set(cx + 4, y + 1, cz + 1, Material.COMPOSTER);
+        tb.set(cx + 4, y + 1, cz + 2, Material.CHEST);
+        tb.set(cx - 2, y + 1, cz + 4, Material.BARREL);
+        placeHangingLantern(tb, cx, y + 6, cz);
+        placeHangingLantern(tb, cx + 2, y + 4, cz);
+        tb.set(cx + 2, y + 1, cz - 4, Material.BELL);
+
+        // Attached fenced irrigated wheat farm deck behind the barn (dz = 8..14, dx = -5..5 -> 30 farmland)
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = 8; dz <= 14; dz++) {
+                boolean edge = dx == -5 || dx == 5 || dz == 14;
                 tb.set(cx + dx, y, cz + dz, Material.DIRT);
                 for (int dy = 1; dy <= 5; dy++) tb.set(cx + dx, y + dy, cz + dz, Material.AIR);
                 if (edge) {
                     tb.set(cx + dx, y, cz + dz, Material.OAK_PLANKS);
-                    tb.set(cx + dx, y + 1, cz + dz, fence);
-                } else if (dx == 0 && dz >= 8 && dz <= 12) {
+                    tb.set(cx + dx, y + 1, cz + dz, Material.OAK_FENCE);
+                } else if (dx == 0 && dz <= 13) {
                     tb.set(cx + dx, y, cz + dz, Material.WATER);
-                } else if (dz >= 8 && dz <= 12 && Math.abs(dx) <= 3) {
+                } else if (dz >= 9 && dz <= 13 && Math.abs(dx) <= 3) {
                     Farmland farm = (Farmland) Material.FARMLAND.createBlockData();
                     farm.setMoisture(farm.getMaximumMoisture());
                     tb.set(cx + dx, y, cz + dz, farm);
@@ -421,8 +624,165 @@ final class HousePreview implements Listener {
                 }
             }
         }
-        tb.set(cx - 5, y + 2, cz + 13, Material.LANTERN);
-        tb.set(cx + 5, y + 2, cz + 13, Material.LANTERN);
+        tb.set(cx - 5, y + 2, cz + 14, Material.LANTERN);
+        tb.set(cx + 5, y + 2, cz + 14, Material.LANTERN);
+        return tb.block(cx, y + 1, cz - 5);
+    }
+
+    /** Alex's signature 11x11 mini casino with marquee lights, red carpet runner, slot row, and poker table. */
+    private static Block buildAlexCasino(TempBuild tb, int cx, int y, int cz) {
+        buildPlatform(tb, cx, y, cz, -8, 8, -10, 8, Material.POLISHED_BLACKSTONE, Material.QUARTZ_BLOCK, Material.IRON_BARS);
+        // Red carpet runner leading to the front door
+        for (int dz = -9; dz <= -6; dz++) {
+            for (int dx = -1; dx <= 1; dx++) tb.set(cx + dx, y + 1, cz + dz, Material.RED_CARPET);
+        }
+
+        // 11x11 exterior (-5..5), interior (-4..4), wall height 4 (y+1..y+4), roof at y+5
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                boolean isWall = dx == -5 || dx == 5 || dz == -5 || dz == 5;
+                boolean corner = (dx == -5 || dx == 5) && (dz == -5 || dz == 5);
+                if (isWall) {
+                    tb.set(cx + dx, y, cz + dz, Material.POLISHED_BLACKSTONE);
+                    for (int dy = 1; dy <= 4; dy++) {
+                        Material m = corner ? Material.GOLD_BLOCK
+                                : dy == 1 || dy == 4 ? Material.POLISHED_BLACKSTONE : Material.QUARTZ_BLOCK;
+                        tb.set(cx + dx, y + dy, cz + dz, m);
+                    }
+                } else {
+                    boolean border = dx == -4 || dx == 4 || dz == -4 || dz == 4;
+                    boolean inlay = (dx == 0 || dz == 0) && Math.abs(dx) <= 2 && Math.abs(dz) <= 2;
+                    tb.set(cx + dx, y, cz + dz, inlay ? Material.GOLD_BLOCK
+                            : border ? Material.BLACK_CONCRETE : Material.RED_WOOL);
+                    for (int dy = 1; dy <= 4; dy++) tb.set(cx + dx, y + dy, cz + dz, Material.AIR);
+                }
+                tb.set(cx + dx, y + 5, cz + dz, (Math.abs(dx) == 5 || Math.abs(dz) == 5)
+                        ? Material.GOLD_BLOCK : Material.POLISHED_BLACKSTONE);
+            }
+        }
+
+        // Windows on front and both sides to watch the Civic
+        for (int dx : new int[]{-3, -2, 2, 3}) {
+            tb.set(cx + dx, y + 2, cz - 5, Material.GLASS);
+            tb.set(cx + dx, y + 3, cz - 5, Material.GLASS);
+        }
+        for (int dz = -2; dz <= 2; dz++) {
+            tb.set(cx - 5, y + 2, cz + dz, Material.GLASS);
+            tb.set(cx - 5, y + 3, cz + dz, Material.GLASS);
+            tb.set(cx + 5, y + 2, cz + dz, Material.GLASS);
+            tb.set(cx + 5, y + 3, cz + dz, Material.GLASS);
+        }
+
+        // Front door + lit marquee overhang
+        placeDoor(tb, cx, y + 1, cz - 5, Material.OAK_DOOR, BlockFace.SOUTH);
+        for (int dx = -3; dx <= 3; dx++) {
+            tb.set(cx + dx, y + 4, cz - 5, Material.REDSTONE_BLOCK);
+            Lightable lamp = (Lightable) Material.REDSTONE_LAMP.createBlockData();
+            lamp.setLit(true);
+            tb.set(cx + dx, y + 4, cz - 6, lamp);
+        }
+
+        // Row of 3 slot machines along dx = -4
+        int[] slotZs = {-1, 1, 3};
+        for (int i = 0; i < slotZs.length; i++) {
+            int sz = slotZs[i];
+            tb.set(cx - 4, y + 1, cz + sz, i == 1 ? Material.GOLD_BLOCK : Material.EMERALD_BLOCK);
+            tb.set(cx - 4, y + 2, cz + sz, Material.GLOWSTONE);
+            Switch lever = (Switch) Material.LEVER.createBlockData();
+            lever.setAttachedFace(FaceAttachable.AttachedFace.WALL);
+            lever.setFacing(BlockFace.EAST);
+            tb.set(cx - 3, y + 1, cz + sz, lever);
+        }
+
+        // Center poker table (green felt + carpet + dark oak chair stairs)
+        for (int dx = 0; dx <= 1; dx++) {
+            for (int dz = 0; dz <= 1; dz++) {
+                tb.set(cx + dx, y + 1, cz + dz, Material.GREEN_WOOL);
+                tb.set(cx + dx, y + 2, cz + dz, Material.GREEN_CARPET);
+            }
+        }
+        placeStairs(tb, cx, y + 1, cz - 1, Material.DARK_OAK_STAIRS, BlockFace.SOUTH);
+        placeStairs(tb, cx + 1, y + 1, cz + 2, Material.DARK_OAK_STAIRS, BlockFace.NORTH);
+        placeStairs(tb, cx - 1, y + 1, cz, Material.DARK_OAK_STAIRS, BlockFace.EAST);
+        placeStairs(tb, cx + 2, y + 1, cz + 1, Material.DARK_OAK_STAIRS, BlockFace.WEST);
+
+        // VIP bar, Zyn stash, empty tins, music, and back-booth bed
+        tb.set(cx + 4, y + 1, cz - 3, Material.BREWING_STAND);
+        tb.set(cx + 4, y + 1, cz - 2, Material.CHEST);
+        tb.set(cx + 4, y + 1, cz - 1, Material.JUKEBOX);
+        tb.set(cx + 4, y + 1, cz, Material.POTTED_OXEYE_DAISY);
+        tb.set(cx + 4, y + 1, cz + 1, Material.POTTED_POPPY);
+        placeBed(tb, cx + 3, y + 1, cz + 4, Material.LIME_BED, BlockFace.SOUTH);
+
+        // Ceiling lighting
+        tb.set(cx, y + 5, cz, Material.SEA_LANTERN);
+        tb.set(cx + 1, y + 5, cz + 1, Material.SEA_LANTERN);
+        placeHangingLantern(tb, cx - 2, y + 4, cz - 2);
+        placeHangingLantern(tb, cx + 2, y + 4, cz - 2);
+        return tb.block(cx, y + 1, cz - 5);
+    }
+
+    /** Sanity builder: a simple concrete garage with anvil, iron bars, bed, and lanterns (no brewing stand/armor stand/3 beds/bell). */
+    private static Block buildCloseEnoughGarage(TempBuild tb, int cx, int y, int cz) {
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                boolean wall = dx == -4 || dx == 4 || dz == -4 || dz == 4;
+                tb.set(cx + dx, y, cz + dz, Material.GRAY_CONCRETE);
+                for (int dy = 1; dy <= 4; dy++) tb.set(cx + dx, y + dy, cz + dz, wall ? Material.LIGHT_GRAY_CONCRETE : Material.AIR);
+                tb.set(cx + dx, y + 5, cz + dz, Material.GRAY_CONCRETE);
+            }
+        }
+        placeDoor(tb, cx, y + 1, cz - 4, Material.OAK_DOOR, BlockFace.SOUTH);
+        placeBed(tb, cx + 2, y + 1, cz + 2, Material.WHITE_BED, BlockFace.SOUTH);
+        tb.set(cx - 2, y + 1, cz + 2, Material.ANVIL);
+        for (int dz = -1; dz <= 2; dz++) tb.set(cx - 4, y + 2, cz + dz, Material.IRON_BARS);
+        placeHangingLantern(tb, cx, y + 4, cz);
+        placeHangingLantern(tb, cx + 2, y + 4, cz - 1);
+        return tb.block(cx, y + 1, cz - 4);
+    }
+
+    /** Sanity builder: plain oak box with just a bed and torch (must fail for all 6 residents). */
+    private static Block buildBareBox(TempBuild tb, int cx, int y, int cz) {
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                boolean wall = dx == -4 || dx == 4 || dz == -4 || dz == 4;
+                tb.set(cx + dx, y, cz + dz, Material.OAK_PLANKS);
+                for (int dy = 1; dy <= 4; dy++) tb.set(cx + dx, y + dy, cz + dz, wall ? Material.OAK_PLANKS : Material.AIR);
+                tb.set(cx + dx, y + 5, cz + dz, Material.OAK_PLANKS);
+            }
+        }
+        placeDoor(tb, cx, y + 1, cz - 4, Material.OAK_DOOR, BlockFace.SOUTH);
+        placeBed(tb, cx + 2, y + 1, cz + 2, Material.WHITE_BED, BlockFace.SOUTH);
+        tb.set(cx, y + 1, cz, Material.TORCH);
+        return tb.block(cx, y + 1, cz - 4);
+    }
+
+    private static void placePipe(TempBuild tb, int x, int y, int z, BlockFace facing) {
+        LightningRod rod = (LightningRod) Material.WAXED_LIGHTNING_ROD.createBlockData();
+        rod.setFacing(facing);
+        tb.set(x, y, z, rod);
+    }
+
+    private static void placeTrapDoor(TempBuild tb, int x, int y, int z, Material mat, BlockFace facing, boolean open) {
+        TrapDoor td = (TrapDoor) mat.createBlockData();
+        td.setFacing(facing);
+        td.setOpen(open);
+        tb.set(x, y, z, td);
+    }
+
+    private static void placeWallSign(TempBuild tb, int x, int y, int z, BlockFace facing, String l0, String l1, String l2, String l3) {
+        WallSign ws = (WallSign) Material.OAK_WALL_SIGN.createBlockData();
+        ws.setFacing(facing);
+        tb.set(x, y, z, ws);
+        if (tb.block(x, y, z).getState() instanceof Sign s) {
+            var side = s.getSide(Side.FRONT);
+            side.line(0, Component.text(l0));
+            side.line(1, Component.text(l1));
+            side.line(2, Component.text(l2));
+            side.line(3, Component.text(l3));
+            s.setWaxed(true);
+            s.update(true, false);
+        }
     }
 
     private static void buildLandon(TempBuild tb, int cx, int y, int cz) {

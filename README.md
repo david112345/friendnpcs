@@ -205,18 +205,20 @@ he isn't. A totem still saves you. Grudges cool off over time. Nothing breaks bl
 `/friends calm <player>` ends it (and clears the ghost curse); `/friends smitetest <id> world x y z` previews one on a dummy.
 
 **Houses.** Build one of them (or the Honey Keeper) a house. Once someone has found a friend, a house that ticks
-everything on that friend's checklist makes them move in on their own: just be within about 12
-blocks of the door when you place the last block. No Lease needed. To see what's missing, craft a
-Lease (paper + any bed + emerald block) and right-click the door with it. Pick who it's for and
-they check it over (the Lease isn't used up unless you hand it over): it has to be closed
-off with a roof, have 24+ blocks of floor, a light, and the things they want. Click **Show me an example**
-(or run `/friends example <id>`) to teleport into a temporary sky-built model house for 30 seconds
-(`houses.preview-seconds`, sneak to leave early). Luke wants his setup
-and absolutely no windows, Alex wants a slot machine and windows to watch his car, Derek wants
-three beds (don't ask), Cooper wants a farm outside, Landon wants a couch and two beds, and the
-Honey Keeper wants beehives, candles, a campfire, flowers and honey blocks. You get a
-checklist of what's missing. Once they move in you get friendship, then a bit more every few
-minutes while the house still has everything. Luke sits at his chair and Landon on his couch; move them
+everything on their list makes them move in on their own: just be within about 12 blocks of the door when you
+place the last block (no Lease needed; if multiple homeless residents qualify, the best thematic fit moves in).
+To check progress, craft a Lease (paper + any bed + emerald block) and right-click the door with it. Every
+house uses a **"close enough" core + theme score**: hit the universal basics (closed walls/roof/door, 24+
+floor blocks, light), 2–3 core must-haves, and mix & match optional theme blocks until you hit the friend's
+theme target (4 or 5 points). Click **Show me an example** (or run `/friends example <id>`) to teleport into
+a temporary sky-built model house for 30 seconds (`houses.preview-seconds`, sneak to leave early).
+- **Luke (Gaming Cave):** bed, stair chair next to a Redstone Lamp, zero glass + 4 theme pts (dark palette, dual monitors, RGB/wiring, speakers, mini fridge, mood light).
+- **Alex (Casino):** bed, slot machine (emerald/gold/diamond block + lever or button), green/lime felt or music + 5 theme pts (casino palette, slot row, poker table, flashy lights/blocks, windows to watch the Civic, music, Zyn stash/bar, flower pots).
+- **Derek (Cool Garage):** bed, tool/workbench (anvil, smithing table, grindstone, blast furnace, stonecutter or crafting table), garage hardware or concrete/stone + 5 theme pts (concrete/stone palette, bay door/hoist hardware, tool wall variety, black/yellow car trim, shop lights, 3+ beds, cologne lab/mirror, stereo/bell).
+- **Cooper (Barn with Plumbing):** bed, plumbing fixture (cauldron, copper, lightning-rod pipe, hopper, tripwire-hook faucet, iron-trapdoor drain, water, sponge or valve lever), hay bales or nearby farmland + 5 theme pts (barn/timber palette, plumbing variety & run length, hay loft, farm outside, workbench/composter, storage, farmhouse touches).
+- **Landon (Aesthetic Lounge):** couch (two same-facing bottom stairs side by side), 2 beds, something pink + 4 theme pts (pastel palette, ring light, campfire, greenery, music, cozy decor).
+- **Honey Keeper (Candlelit Apiary):** bed, 2+ beehives/nests nearby, 2+ honey or honeycomb blocks + 4 theme pts (warm apiary palette, candles, flower garden, bee smoker campfire, extra hives, storage/lanterns).
+Once they move in you get friendship, then a bit more every few minutes while the house still passes. Luke sits at his chair and Landon on his couch; move them
 somewhere else in the house and they get up and sit at the new spot within about 10 seconds.
 
 **Boss fights (endgame, optional).** Each friend — and the Honey Keeper — can be fought as a three-phase boss. Build an

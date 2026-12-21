@@ -124,15 +124,18 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   on clean shutdown; fixed with the minute autosave.
 
 ### Houses (Houses.java)
-- `needs(friend)`: walls/roof/door, `houses.min-floor` (24) floor, light, plus per friend (Luke:
-  bed, stair chair next to a Redstone Lamp, 2+ lamps, jukebox/note block, barrel, no glass; Alex: bed,
-  emerald block + lever, jukebox, chest, 2+ flower pots, 4+ glass; Derek: 3 beds, brewing stand,
-  armor stand, 2+ chests/barrels, bell; Cooper: bed, crafting table, composter, cauldron, 2 hay,
-  16+ farmland within 10; Landon: couch = two same-facing bottom stairs side by side, 2 beds, end
-  rod or sea lantern, something pink, potted plant, campfire).
-- Auto move-in within 12 blocks of the door when the last piece is placed (`houses.auto-move-in`);
-  Lease (paper + bed + emerald block) on a door shows the checklist; `houses.move-in-friendship` 15
-  once; `houses.friendship-per-check` 1 every `houses.check-minutes` while intact.
+- Core + theme-score ("close enough") evaluation (`evaluate(friend, scan)` -> `Evaluation` with
+  `core`/`coreOk`, `bonuses`/`bonusOk`, `themeScore`/`themeTarget`): scan limits bumped to
+  `MAX_VOLUME = 4500`, `MAX_REACH = 28`, `MAX_UP = 18`, `farmlandNear` radius `12`.
+- Themes & targets: Luke (`Gaming Cave`, 4 pts), Alex (`Casino`, 5 pts), Derek (`Cool Garage`,
+  5 pts), Cooper (`Barn with Plumbing`, 5 pts), Landon (`Aesthetic Lounge`, 4 pts), Honey Keeper
+  (`Candlelit Apiary`, 4 pts). Core must-haves include walls/roof/door, `houses.min-floor` (24),
+  light, plus 2–3 iconic blocks per resident; remaining checklist items are mix-and-match bonuses.
+- Auto move-in within 12 blocks of the door (`houses.auto-move-in`), picking the qualifying
+  homeless resident with the highest `themeScore - themeTarget` margin (ties broken by
+  `themeScore`); Lease (paper + bed + emerald block) shows core + theme score breakdown;
+  `houses.move-in-friendship` 15 once; `houses.friendship-per-check` 1 every
+  `houses.check-minutes` while intact.
 - `seat()`/`floorSpot()`; `reseat()` (commit ff47df1): Luke/Landon in a player-built house get up
   and re-sit within ~10 s if their chair/couch is moved (rescan from the door at most every 10 s).
 - Stair type doesn't matter; the couch needs two right-side-up stairs side by side, same facing.

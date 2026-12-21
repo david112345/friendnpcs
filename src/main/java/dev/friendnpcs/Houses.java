@@ -59,7 +59,7 @@ import java.util.function.Predicate;
  */
 public final class Houses implements Listener {
 
-    private static final int MAX_VOLUME = 3000, MAX_REACH = 24, MAX_UP = 14;
+    private static final int MAX_VOLUME = 4500, MAX_REACH = 28, MAX_UP = 18;
     private static final Set<Material> LIGHTS = EnumSet.of(Material.TORCH, Material.WALL_TORCH, Material.LANTERN,
             Material.SOUL_LANTERN, Material.SOUL_TORCH, Material.SOUL_WALL_TORCH, Material.GLOWSTONE,
             Material.SEA_LANTERN, Material.SHROOMLIGHT, Material.REDSTONE_LAMP, Material.END_ROD,
@@ -102,10 +102,41 @@ public final class Houses implements Listener {
     record Need(String label, Predicate<Scan> ok) {
     }
 
+    record ThemeBonus(String label, int points, Predicate<Scan> ok) {
+    }
+
+    record Evaluation(String themeName, List<Need> core, List<Boolean> coreOk,
+                      List<ThemeBonus> bonuses, List<Boolean> bonusOk,
+                      int themeScore, int themeTarget) {
+        boolean passed() {
+            for (boolean b : coreOk) if (!b) return false;
+            return themeScore >= themeTarget;
+        }
+
+        List<String> missingLabels() {
+            List<String> out = new ArrayList<>();
+            for (int i = 0; i < core.size(); i++) {
+                if (!coreOk.get(i)) out.add(core.get(i).label());
+            }
+            if (themeScore < themeTarget) {
+                out.add("Theme (" + themeName + "): " + themeScore + "/" + themeTarget);
+            }
+            return out;
+        }
+    }
+
     private static boolean nextTo(Block b, Material m) {
         for (BlockFace f : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST,
                 BlockFace.UP, BlockFace.DOWN}) {
             if (b.getRelative(f).getType() == m) return true;
+        }
+        return false;
+    }
+
+    private static boolean nextTo(Block b, Predicate<Material> p) {
+        for (BlockFace f : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST,
+                BlockFace.UP, BlockFace.DOWN}) {
+            if (p.test(b.getRelative(f).getType())) return true;
         }
         return false;
     }
@@ -122,7 +153,7 @@ public final class Houses implements Listener {
 
     private int farmlandNear(Scan s) {
         World w = s.inside.iterator().next().getWorld();
-        int r = 10, n = 0;
+        int r = 12, n = 0;
         for (int x = (int) s.box.getMinX() - r; x <= s.box.getMaxX() + r; x++)
             for (int z = (int) s.box.getMinZ() - r; z <= s.box.getMaxZ() + r; z++)
                 for (int y = (int) s.box.getMinY() - 3; y <= s.box.getMinY() + 2; y++)
@@ -185,7 +216,161 @@ public final class Houses implements Listener {
         return (((long) x & 0x3FFFFFF) << 38) | (((long) z & 0x3FFFFFF) << 12) | ((long) y & 0xFFF);
     }
 
-    /** What each friend needs before they'll move in. */
+    // ---------------------------------------------------------------- theme matching helpers
+
+    private static boolean isSlotBase(Material m) {
+        return m == Material.EMERALD_BLOCK || m == Material.GOLD_BLOCK || m == Material.DIAMOND_BLOCK;
+    }
+
+    private static boolean isSlotTrigger(Material m) {
+        return m == Material.LEVER || Tag.BUTTONS.isTagged(m);
+    }
+
+    private static int slotMachineCount(Scan s) {
+        int n = 0;
+        for (Block b : s.all) {
+            if (isSlotBase(b.getType()) && nextTo(b, Houses::isSlotTrigger)) n++;
+        }
+        return n;
+    }
+
+    private static boolean isGarageTool(Material m) {
+        return m == Material.ANVIL || m == Material.CHIPPED_ANVIL || m == Material.DAMAGED_ANVIL
+                || m == Material.SMITHING_TABLE || m == Material.GRINDSTONE || m == Material.BLAST_FURNACE
+                || m == Material.STONECUTTER || m == Material.CRAFTING_TABLE;
+    }
+
+    private static boolean isGarageToolWall(Material m) {
+        return isGarageTool(m) || m == Material.FURNACE || m == Material.CHEST
+                || m == Material.TRAPPED_CHEST || m == Material.BARREL;
+    }
+
+    private static int distinctCount(Scan s, Predicate<Material> p) {
+        int n = 0;
+        for (var e : s.count.entrySet()) {
+            if (e.getValue() > 0 && p.test(e.getKey())) n++;
+        }
+        return n;
+    }
+
+    private static boolean isGarageSurface(Material m) {
+        String name = m.name();
+        return name.contains("CONCRETE") || m == Material.SMOOTH_STONE || m == Material.SMOOTH_STONE_SLAB
+                || name.contains("STONE_BRICK") || name.contains("DEEPSLATE") || name.contains("BLACKSTONE")
+                || m == Material.BRICKS || m == Material.IRON_BLOCK;
+    }
+
+    private static boolean isGarageHardware(Material m) {
+        return m == Material.IRON_TRAPDOOR || m == Material.IRON_BARS || m == Material.IRON_CHAIN
+                || m == Material.PISTON || m == Material.STICKY_PISTON;
+    }
+
+    private static boolean isGarageCarTrim(Material m) {
+        return m == Material.BLACK_WOOL || m == Material.BLACK_CONCRETE || m == Material.COAL_BLOCK
+                || m == Material.YELLOW_CONCRETE || m == Material.YELLOW_CONCRETE_STAIRS
+                || m == Material.YELLOW_CONCRETE_SLAB || m == Material.YELLOW_WOOL;
+    }
+
+    private static boolean isGarageLight(Material m) {
+        return m == Material.REDSTONE_LAMP || m == Material.SEA_LANTERN || m == Material.END_ROD
+                || m == Material.LANTERN || m == Material.SOUL_LANTERN || m.name().contains("FROGLIGHT");
+    }
+
+    private static boolean isValveTarget(Material m) {
+        String name = m.name();
+        return name.endsWith("CAULDRON") || name.contains("COPPER") || name.contains("LIGHTNING_ROD")
+                || m == Material.WATER;
+    }
+
+    private static boolean isValveLever(Block b) {
+        return b.getType() == Material.LEVER && nextTo(b, Houses::isValveTarget);
+    }
+
+    private static boolean isPlumbingBlock(Block b) {
+        Material m = b.getType();
+        String name = m.name();
+        return name.endsWith("CAULDRON") || m == Material.HOPPER || m == Material.TRIPWIRE_HOOK
+                || m == Material.IRON_TRAPDOOR || name.contains("LIGHTNING_ROD") || name.contains("COPPER")
+                || m == Material.WATER || m == Material.SPONGE || m == Material.WET_SPONGE || isValveLever(b);
+    }
+
+    private static int plumbingCount(Scan s) {
+        int n = 0;
+        for (Block b : s.all) if (isPlumbingBlock(b)) n++;
+        return n;
+    }
+
+    private static int plumbingCategories(Scan s) {
+        Set<String> cats = new HashSet<>();
+        for (Block b : s.all) {
+            Material m = b.getType();
+            String name = m.name();
+            if (name.endsWith("CAULDRON")) cats.add("cauldron");
+            else if (name.contains("COPPER")) cats.add("copper");
+            else if (name.contains("LIGHTNING_ROD")) cats.add("pipe");
+            else if (m == Material.HOPPER) cats.add("hopper");
+            else if (m == Material.TRIPWIRE_HOOK) cats.add("faucet");
+            else if (m == Material.IRON_TRAPDOOR) cats.add("drain");
+            else if (m == Material.WATER) cats.add("water");
+            else if (m == Material.SPONGE || m == Material.WET_SPONGE) cats.add("sponge");
+            else if (isValveLever(b)) cats.add("valve");
+        }
+        return cats.size();
+    }
+
+    private static boolean isDarkPalette(Material m) {
+        String name = m.name();
+        return name.contains("DEEPSLATE") || name.contains("BLACKSTONE") || name.contains("DARK_OAK")
+                || m == Material.OBSIDIAN || m == Material.CRYING_OBSIDIAN
+                || m == Material.GRAY_CONCRETE || m == Material.BLACK_CONCRETE
+                || m == Material.GRAY_WOOL || m == Material.BLACK_WOOL;
+    }
+
+    private static boolean isRgbWiring(Material m) {
+        String name = m.name();
+        return m == Material.REDSTONE_WIRE || m == Material.REDSTONE_BLOCK || m == Material.REDSTONE_TORCH
+                || m == Material.REDSTONE_WALL_TORCH || name.contains("AMETHYST") || m == Material.END_ROD
+                || (name.endsWith("_CARPET") && !m.name().equals("WHITE_CARPET"));
+    }
+
+    private static boolean isCasinoPalette(Material m) {
+        String name = m.name();
+        return m == Material.RED_WOOL || m == Material.RED_CARPET || m == Material.BLACK_WOOL
+                || m == Material.BLACK_CARPET || m == Material.GREEN_WOOL || m == Material.GREEN_CARPET
+                || m == Material.LIME_WOOL || m == Material.LIME_CARPET || name.contains("QUARTZ")
+                || name.contains("BLACKSTONE") || name.contains("CRIMSON") || name.contains("NETHER_BRICK")
+                || m == Material.GOLD_BLOCK || m == Material.EMERALD_BLOCK;
+    }
+
+    private static boolean isBarnPalette(Material m) {
+        String name = m.name();
+        return name.contains("RED_") || name.contains("CRIMSON") || name.contains("MANGROVE")
+                || m == Material.BRICKS || name.contains("TERRACOTTA")
+                || Tag.PLANKS.isTagged(m) || Tag.LOGS.isTagged(m);
+    }
+
+    private static boolean isPastelPalette(Material m) {
+        String name = m.name();
+        return name.contains("PINK") || name.contains("CHERRY") || name.contains("BIRCH")
+                || name.contains("WHITE") || name.contains("MAGENTA") || name.contains("QUARTZ")
+                || name.contains("TERRACOTTA") || name.endsWith("_WOOL") || name.endsWith("_CARPET");
+    }
+
+    private static boolean isApiaryPalette(Material m) {
+        String name = m.name();
+        return m == Material.HONEYCOMB_BLOCK || m == Material.HONEY_BLOCK
+                || name.contains("YELLOW_TERRACOTTA") || name.contains("ORANGE_TERRACOTTA")
+                || name.contains("YELLOW_WOOL") || name.contains("ORANGE_WOOL")
+                || name.contains("YELLOW_CONCRETE") || name.contains("ORANGE_CONCRETE")
+                || name.contains("OAK_PLANKS") || name.contains("SPRUCE_PLANKS") || name.contains("DARK_OAK_PLANKS")
+                || name.contains("OAK_LOG") || name.contains("SPRUCE_LOG") || name.contains("DARK_OAK_LOG");
+    }
+
+    private static boolean isAnyLight(Scan s) {
+        return s.n(m -> LIGHTS.contains(m) || Tag.CANDLES.isTagged(m)) >= 1;
+    }
+
+    /** Core must-haves each resident requires before they'll consider moving in. */
     List<Need> needs(String friend) {
         int minFloor = plugin.getConfig().getInt("houses.min-floor", 24);
         List<Need> l = new ArrayList<>();
@@ -194,58 +379,210 @@ public final class Houses implements Listener {
         switch (friend) {
             case "luke" -> {
                 l.add(new Need("A bed", s -> s.beds >= 1));
-                l.add(new Need("His setup: stairs (chair) with a Redstone Lamp next to it",
+                l.add(new Need("His setup: stairs (chair) next to a Redstone Lamp",
                         s -> s.any(b -> Tag.STAIRS.isTagged(b.getType()) && nextTo(b, Material.REDSTONE_LAMP))));
-                l.add(new Need("Dual monitors: 2+ Redstone Lamps", s -> s.n(Material.REDSTONE_LAMP) >= 2));
-                l.add(new Need("Speakers: a Jukebox or Note Block", s -> s.n(Material.JUKEBOX) + s.n(Material.NOTE_BLOCK) >= 1));
-                l.add(new Need("Mini fridge: a Barrel", s -> s.n(Material.BARREL) >= 1));
                 l.add(new Need("NO windows. Not one bit of glass. Sunlight hurts", s -> s.n(m -> m.name().contains("GLASS")) == 0));
             }
             case "alex" -> {
                 l.add(new Need("A bed", s -> s.beds >= 1));
-                l.add(new Need("A slot machine: Emerald Block with a Lever on it",
-                        s -> s.any(b -> b.getType() == Material.EMERALD_BLOCK && nextTo(b, Material.LEVER))));
-                l.add(new Need("A Jukebox (he gambles to music)", s -> s.n(Material.JUKEBOX) >= 1));
-                l.add(new Need("Zyn stash: a Chest", s -> s.n(Material.CHEST) + s.n(Material.TRAPPED_CHEST) >= 1));
-                l.add(new Need("2+ Flower Pots (\"for the empty Zyn tins\")", s -> s.n(m -> m.name().contains("POTTED") || m == Material.FLOWER_POT) >= 2));
-                l.add(new Need("Windows to watch the Civic: 4+ glass", s -> s.n(m -> m.name().contains("GLASS")) >= 4));
+                l.add(new Need("Slot machine: Emerald, Gold or Diamond Block + Lever/Button", s -> slotMachineCount(s) >= 1));
+                l.add(new Need("Gaming vibe: 2+ Green/Lime Wool/Carpet or a Jukebox/Note Block",
+                        s -> s.n(m -> m == Material.GREEN_WOOL || m == Material.GREEN_CARPET
+                                || m == Material.LIME_WOOL || m == Material.LIME_CARPET
+                                || m == Material.JUKEBOX || m == Material.NOTE_BLOCK) >= 1
+                                && (s.n(m -> m == Material.JUKEBOX || m == Material.NOTE_BLOCK) >= 1
+                                || s.n(m -> m == Material.GREEN_WOOL || m == Material.GREEN_CARPET
+                                || m == Material.LIME_WOOL || m == Material.LIME_CARPET) >= 2)));
             }
             case "derek" -> {
-                l.add(new Need("3+ beds (for the girlfriends. don't ask)", s -> s.beds >= 3));
-                l.add(new Need("Cologne lab: a Brewing Stand", s -> s.n(Material.BREWING_STAND) >= 1));
-                l.add(new Need("Fit check mirror: an Armor Stand", s -> armorStands(s) >= 1));
-                l.add(new Need("Wardrobe: 2+ Chests or Barrels",
-                        s -> s.n(Material.CHEST) + s.n(Material.BARREL) + s.n(Material.TRAPPED_CHEST) >= 2));
-                l.add(new Need("A doorbell: a Bell", s -> s.n(Material.BELL) >= 1));
+                l.add(new Need("A bed", s -> s.beds >= 1));
+                l.add(new Need("Tool/workbench: Anvil, Smithing Table, Grindstone, Blast Furnace, Stonecutter or Crafting Table",
+                        s -> s.n(Houses::isGarageTool) >= 1));
+                l.add(new Need("Garage touch: 2+ Iron Bars/Trapdoors/Chains/Pistons/Black Concrete/Wool/Coal, or 16+ concrete/stone",
+                        s -> s.n(m -> isGarageHardware(m) || m == Material.BLACK_CONCRETE
+                                || m == Material.BLACK_WOOL || m == Material.COAL_BLOCK) >= 2
+                                || s.n(Houses::isGarageSurface) >= 16));
             }
             case "cooper" -> {
                 l.add(new Need("A bed", s -> s.beds >= 1));
-                l.add(new Need("Workbench: a Crafting Table", s -> s.n(Material.CRAFTING_TABLE) >= 1));
-                l.add(new Need("A Composter", s -> s.n(Material.COMPOSTER) >= 1));
-                l.add(new Need("A sink: a Cauldron", s -> s.n(m -> m.name().endsWith("CAULDRON")) >= 1));
-                l.add(new Need("2+ Hay Bales", s -> s.n(Material.HAY_BLOCK) >= 2));
-                l.add(new Need("A farm outside: 16+ Farmland within 10 blocks", s -> farmlandNear(s) >= 16));
+                l.add(new Need("Plumbing fixture: Cauldron, Copper, Lightning Rod pipe, Hopper, Tripwire Hook, Drain, Water or Sponge",
+                        s -> plumbingCount(s) >= 1));
+                l.add(new Need("Barn/farm core: 2+ Hay Bales or 12+ Farmland within 12 blocks",
+                        s -> s.n(Material.HAY_BLOCK) >= 2 || farmlandNear(s) >= 12));
             }
             case "landon" -> {
-                l.add(new Need("A couch: two stairs side by side", s -> s.any(b -> couchPartner(b) != null)));
+                l.add(new Need("A couch: two stairs side by side (same facing)", s -> s.any(b -> couchPartner(b) != null)));
                 l.add(new Need("2 beds (one's for him)", s -> s.beds >= 2));
-                l.add(new Need("Ring light: an End Rod or Sea Lantern", s -> s.n(Material.END_ROD) + s.n(Material.SEA_LANTERN) >= 1));
                 l.add(new Need("Something pink", s -> s.n(m -> m.name().contains("PINK")) >= 1));
-                l.add(new Need("A plant in a Flower Pot", s -> s.n(m -> m.name().contains("POTTED")) >= 1));
-                l.add(new Need("A Campfire (for... ambience)", s -> s.n(Material.CAMPFIRE) + s.n(Material.SOUL_CAMPFIRE) >= 1));
             }
             case "honeykeeper" -> {
                 l.add(new Need("A bed", s -> s.beds >= 1));
                 l.add(new Need("Beehives: 2+ Beehives or Bee Nests (inside or within 8 blocks)", s -> hivesNear(s) >= 2));
-                l.add(new Need("Candlelight: 3+ Candles", s -> s.n(m -> Tag.CANDLES.isTagged(m)) >= 3));
-                l.add(new Need("A Campfire (keeps the bees calm)", s -> s.n(Material.CAMPFIRE) + s.n(Material.SOUL_CAMPFIRE) >= 1));
-                l.add(new Need("Flowers: 4+ Flowers or Potted Flowers (inside or nearby)", s -> flowersNear(s) >= 4));
-                l.add(new Need("Sticky decor: 2+ Honey Blocks", s -> s.n(Material.HONEY_BLOCK) >= 2));
+                l.add(new Need("2+ Honey Blocks or Honeycomb Blocks",
+                        s -> s.n(m -> m == Material.HONEY_BLOCK || m == Material.HONEYCOMB_BLOCK) >= 2));
             }
             default -> { }
         }
-        l.add(new Need("Some light (torch, lantern, lamp, candle...)", s -> s.n(m -> LIGHTS.contains(m) || Tag.CANDLES.isTagged(m)) >= 1));
+        l.add(new Need("Some light (torch, lantern, lamp, candle...)", Houses::isAnyLight));
         return l;
+    }
+
+    private String themeName(String friend) {
+        return switch (friend) {
+            case "luke" -> "Gaming Cave";
+            case "alex" -> "Casino";
+            case "derek" -> "Cool Garage";
+            case "cooper" -> "Barn with Plumbing";
+            case "landon" -> "Aesthetic Lounge";
+            case HoneyKeeper.ID -> "Candlelit Apiary";
+            default -> "House";
+        };
+    }
+
+    private int themeTarget(String friend) {
+        return switch (friend) {
+            case "alex", "derek", "cooper" -> 5;
+            default -> 4;
+        };
+    }
+
+    private List<ThemeBonus> themeBonuses(String friend) {
+        return switch (friend) {
+            case "luke" -> List.of(
+                    new ThemeBonus("Dark cave palette (20+ deepslate/blackstone/dark oak/obsidian/dark concrete or wool)", 2,
+                            s -> s.n(Houses::isDarkPalette) >= 20),
+                    new ThemeBonus("Dual monitors (2+ Redstone Lamps)", 2,
+                            s -> s.n(Material.REDSTONE_LAMP) >= 2),
+                    new ThemeBonus("RGB & wiring (4+ redstone/amethyst/end rod/colored carpet)", 2,
+                            s -> s.n(Houses::isRgbWiring) >= 4),
+                    new ThemeBonus("Speakers (Jukebox or Note Block)", 1,
+                            s -> s.n(m -> m == Material.JUKEBOX || m == Material.NOTE_BLOCK) >= 1),
+                    new ThemeBonus("Mini fridge (Barrel, Chest or Smoker)", 1,
+                            s -> s.n(m -> m == Material.BARREL || m == Material.CHEST || m == Material.SMOKER) >= 1),
+                    new ThemeBonus("Mood lighting (Lantern, Soul Lantern, Redstone Torch or Candle)", 1,
+                            s -> s.n(m -> m == Material.LANTERN || m == Material.SOUL_LANTERN
+                                    || m == Material.REDSTONE_TORCH || m == Material.REDSTONE_WALL_TORCH
+                                    || Tag.CANDLES.isTagged(m)) >= 1)
+            );
+            case "alex" -> List.of(
+                    new ThemeBonus("Casino palette (20+ red/black/green wool or carpet, quartz, blackstone, crimson, gold/emerald)", 2,
+                            s -> s.n(Houses::isCasinoPalette) >= 20),
+                    new ThemeBonus("Slot row (2+ slot machines)", 2,
+                            s -> slotMachineCount(s) >= 2),
+                    new ThemeBonus("Poker/card table (4+ green or lime wool/carpet)", 2,
+                            s -> s.n(m -> m == Material.GREEN_WOOL || m == Material.GREEN_CARPET
+                                    || m == Material.LIME_WOOL || m == Material.LIME_CARPET) >= 4),
+                    new ThemeBonus("High-roller flash (4+ gold/emerald/diamond blocks, lamps, glowstone or sea lanterns)", 2,
+                            s -> s.n(m -> m == Material.GOLD_BLOCK || m == Material.EMERALD_BLOCK
+                                    || m == Material.DIAMOND_BLOCK || m == Material.REDSTONE_LAMP
+                                    || m == Material.GLOWSTONE || m == Material.SEA_LANTERN) >= 4),
+                    new ThemeBonus("Windows to watch the Civic (4+ glass)", 2,
+                            s -> s.n(m -> m.name().contains("GLASS")) >= 4),
+                    new ThemeBonus("Casino music (Jukebox or Note Block)", 1,
+                            s -> s.n(m -> m == Material.JUKEBOX || m == Material.NOTE_BLOCK) >= 1),
+                    new ThemeBonus("Zyn stash / bar (Chest, Barrel or Brewing Stand)", 1,
+                            s -> s.n(m -> m == Material.CHEST || m == Material.TRAPPED_CHEST
+                                    || m == Material.BARREL || m == Material.BREWING_STAND) >= 1),
+                    new ThemeBonus("Empty Zyn tins (2+ Flower Pots)", 1,
+                            s -> s.n(m -> m.name().contains("POTTED") || m == Material.FLOWER_POT) >= 2)
+            );
+            case "derek" -> List.of(
+                    new ThemeBonus("Garage concrete/stone palette (20+ concrete, stone, bricks, deepslate, blackstone or iron blocks)", 2,
+                            s -> s.n(Houses::isGarageSurface) >= 20),
+                    new ThemeBonus("Bay door / hoist hardware (4+ iron trapdoors, bars, chains or pistons)", 2,
+                            s -> s.n(Houses::isGarageHardware) >= 4),
+                    new ThemeBonus("Mechanic tool wall (2+ different workshop/storage blocks)", 2,
+                            s -> distinctCount(s, Houses::isGarageToolWall) >= 2),
+                    new ThemeBonus("Car / tires / bay trim (4+ black wool/concrete/coal or yellow concrete/stairs)", 2,
+                            s -> s.n(Houses::isGarageCarTrim) >= 4),
+                    new ThemeBonus("Shop lighting (2+ lamps, sea lanterns, end rods, froglights or lanterns)", 2,
+                            s -> s.n(Houses::isGarageLight) >= 2),
+                    new ThemeBonus("3+ beds (for the girlfriends)", 1,
+                            s -> s.beds >= 3),
+                    new ThemeBonus("Cologne lab or fit-check mirror (Brewing Stand or Armor Stand)", 1,
+                            s -> s.n(Material.BREWING_STAND) >= 1 || armorStands(s) >= 1),
+                    new ThemeBonus("Garage stereo or doorbell (Jukebox, Note Block or Bell)", 1,
+                            s -> s.n(m -> m == Material.JUKEBOX || m == Material.NOTE_BLOCK || m == Material.BELL) >= 1)
+            );
+            case "cooper" -> List.of(
+                    new ThemeBonus("Barn walls & timber palette (20+ red/crimson/mangrove/brick/terracotta, planks or logs)", 2,
+                            s -> s.n(Houses::isBarnPalette) >= 20),
+                    new ThemeBonus("Plumbing variety (2+ different plumbing types)", 2,
+                            s -> plumbingCategories(s) >= 2),
+                    new ThemeBonus("Full plumbing run (4+ plumbing blocks)", 2,
+                            s -> plumbingCount(s) >= 4),
+                    new ThemeBonus("Hay & loft (3+ Hay Bales)", 2,
+                            s -> s.n(Material.HAY_BLOCK) >= 3),
+                    new ThemeBonus("Farm outside (12+ Farmland within 12 blocks)", 2,
+                            s -> farmlandNear(s) >= 12),
+                    new ThemeBonus("Chores workbench (Crafting Table or Composter)", 1,
+                            s -> s.n(m -> m == Material.CRAFTING_TABLE || m == Material.COMPOSTER) >= 1),
+                    new ThemeBonus("Barn storage (2+ Barrels or Chests)", 1,
+                            s -> s.n(m -> m == Material.BARREL || m == Material.CHEST || m == Material.TRAPPED_CHEST) >= 2),
+                    new ThemeBonus("Farmhouse touch (2+ lanterns, bells, campfires, fences, gates or scaffolding)", 1,
+                            s -> s.n(m -> m == Material.LANTERN || m == Material.BELL || m == Material.CAMPFIRE
+                                    || m == Material.SOUL_CAMPFIRE || Tag.FENCES.isTagged(m)
+                                    || Tag.FENCE_GATES.isTagged(m) || m == Material.SCAFFOLDING) >= 2)
+            );
+            case "landon" -> List.of(
+                    new ThemeBonus("Pastel & cozy palette (20+ pink/cherry/birch/white/magenta/quartz/terracotta/wool/carpet)", 2,
+                            s -> s.n(Houses::isPastelPalette) >= 20),
+                    new ThemeBonus("Ring light (End Rod, Sea Lantern, Froglight or 3+ Candles)", 2,
+                            s -> s.n(m -> m == Material.END_ROD || m == Material.SEA_LANTERN
+                                    || m.name().contains("FROGLIGHT")) >= 1
+                                    || s.n(m -> Tag.CANDLES.isTagged(m)) >= 3),
+                    new ThemeBonus("Ambience (Campfire or Soul Campfire)", 1,
+                            s -> s.n(m -> m == Material.CAMPFIRE || m == Material.SOUL_CAMPFIRE) >= 1),
+                    new ThemeBonus("Greenery (potted plant, cherry leaves, pink petals or azalea)", 1,
+                            s -> s.n(m -> m.name().startsWith("POTTED_") || m == Material.CHERRY_LEAVES
+                                    || m == Material.PINK_PETALS || m.name().contains("AZALEA")) >= 1),
+                    new ThemeBonus("Music (Jukebox or Note Block)", 1,
+                            s -> s.n(m -> m == Material.JUKEBOX || m == Material.NOTE_BLOCK) >= 1),
+                    new ThemeBonus("Cozy decor (4+ carpets, amethyst, pink/white glass or bookshelves)", 2,
+                            s -> s.n(m -> m.name().endsWith("_CARPET") || m.name().contains("AMETHYST")
+                                    || m == Material.PINK_STAINED_GLASS || m == Material.PINK_STAINED_GLASS_PANE
+                                    || m == Material.WHITE_STAINED_GLASS || m == Material.WHITE_STAINED_GLASS_PANE
+                                    || m == Material.BOOKSHELF) >= 4)
+            );
+            case HoneyKeeper.ID -> List.of(
+                    new ThemeBonus("Warm apiary palette (16+ honeycomb/honey, yellow/orange terracotta/wool/concrete or oak/spruce/dark oak)", 2,
+                            s -> s.n(Houses::isApiaryPalette) >= 16),
+                    new ThemeBonus("Candlelight (3+ Candles)", 2,
+                            s -> s.n(m -> Tag.CANDLES.isTagged(m)) >= 3),
+                    new ThemeBonus("Flower garden (4+ flowers or potted flowers nearby)", 2,
+                            s -> flowersNear(s) >= 4),
+                    new ThemeBonus("Bee smoker (Campfire or Soul Campfire)", 1,
+                            s -> s.n(m -> m == Material.CAMPFIRE || m == Material.SOUL_CAMPFIRE) >= 1),
+                    new ThemeBonus("Extra hives (3+ Beehives or Bee Nests nearby)", 1,
+                            s -> hivesNear(s) >= 3),
+                    new ThemeBonus("Honey storage & glow (2+ Barrels, Chests or Lanterns)", 1,
+                            s -> s.n(m -> m == Material.BARREL || m == Material.CHEST
+                                    || m == Material.TRAPPED_CHEST || m == Material.LANTERN
+                                    || m == Material.SOUL_LANTERN) >= 2)
+            );
+            default -> List.of();
+        };
+    }
+
+    /** Evaluates both core must-haves and flexible theme points ("close enough" check). */
+    Evaluation evaluate(String friend, Scan s) {
+        List<Need> core = needs(friend);
+        List<ThemeBonus> bonuses = themeBonuses(friend);
+        List<Boolean> coreOk = new ArrayList<>(core.size());
+        List<Boolean> bonusOk = new ArrayList<>(bonuses.size());
+        int score = 0;
+        if (s.leak != null) {
+            for (Need n : core) coreOk.add(false);
+            for (ThemeBonus b : bonuses) bonusOk.add(false);
+        } else {
+            for (Need n : core) coreOk.add(n.ok().test(s));
+            for (ThemeBonus b : bonuses) {
+                boolean ok = b.ok().test(s);
+                bonusOk.add(ok);
+                if (ok) score += b.points();
+            }
+        }
+        return new Evaluation(themeName(friend), core, coreOk, bonuses, bonusOk, score, themeTarget(friend));
     }
 
     // ================================================================ scanning
@@ -542,14 +879,26 @@ public final class Houses implements Listener {
                         looked.put(key, now);
                         Scan s = scan(b);
                         if (s.leak != null) continue;
+                        Friend best = null;
+                        int bestMargin = Integer.MIN_VALUE;
+                        int bestScore = Integer.MIN_VALUE;
                         for (Friend f : homeless) {
                             if (autoBlocker(f, s) != null) continue;
+                            Evaluation ev = evaluate(f.id, s);
+                            int margin = ev.themeScore() - ev.themeTarget();
+                            if (best == null || margin > bestMargin || (margin == bestMargin && ev.themeScore() > bestScore)) {
+                                best = f;
+                                bestMargin = margin;
+                                bestScore = ev.themeScore();
+                            }
+                        }
+                        if (best != null) {
+                            final Friend pick = best;
                             boolean[] moved = {false};
-                            Friend.privately(p, () -> moved[0] = moveIn(p, f, b, s, true));
+                            Friend.privately(p, () -> moved[0] = moveIn(p, pick, b, s, true));
                             if (moved[0]) {
-                                homeless.remove(f);
+                                homeless.remove(pick);
                                 taken.add(key);
-                                break;
                             }
                         }
                     }
@@ -561,9 +910,9 @@ public final class Houses implements Listener {
     private static String moveInLine(String id) {
         return switch (id) {
             case "luke" -> "no windows. dual monitors. you get me. I'm never leaving this room";
-            case "alex" -> "a casino IN my house? I'm literally never paying rent";
-            case "derek" -> "three beds. you thought of everything. don't tell any of them about the others";
-            case "cooper" -> "it's like the farm but I'm in charge. dad's gonna be so mad";
+            case "alex" -> "a real casino in my own place?? I'm literally never paying rent";
+            case "derek" -> "a whole garage for the Mustang?? yeah I'm moving in. don't tell any of them where the spare key is";
+            case "cooper" -> "a real barn?! AND look at the plumbing in here. dad's gonna lose it";
             case "honeykeeper" -> "Candles, hives, honey blocks... oh, I'm never leaving this place. Don't knock.";
             default -> "the couch is perfect. we're moving in. he says thank you. (he didn't say anything)";
         };
@@ -601,36 +950,46 @@ public final class Houses implements Listener {
     private void check(Player p, Friend f, Block door) {
         if (!Tag.DOORS.isTagged(door.getType())) return;
         Scan s = scan(door);
+        Evaluation ev = evaluate(f.id, s);
         List<Component> lines = new ArrayList<>();
-        boolean allOk = true;
-        for (Need n : needs(f.id)) {
-            if (s.leak != null) {
+        if (s.leak != null) {
+            lines.add(Component.text("Can't check the rest: " + s.leak + ".", NamedTextColor.GRAY));
+            for (Need n : ev.core()) {
                 boolean walls = n.label().startsWith("Walls");
                 lines.add(Component.text((walls ? "✘  " : "?  ") + n.label(), walls ? NamedTextColor.RED : NamedTextColor.DARK_GRAY));
-                continue;
             }
-            boolean ok = n.ok().test(s);
-            allOk &= ok;
-            lines.add(Component.text((ok ? "✔  " : "✘  ") + n.label(), ok ? NamedTextColor.GREEN : NamedTextColor.RED));
-        }
-        if (s.leak != null) {
-            allOk = false;
-            lines.add(0, Component.text("Can't check the rest: " + s.leak + ".", NamedTextColor.GRAY));
+        } else {
+            for (int i = 0; i < ev.core().size(); i++) {
+                boolean ok = ev.coreOk().get(i);
+                lines.add(Component.text((ok ? "✔  " : "✘  ") + ev.core().get(i).label(), ok ? NamedTextColor.GREEN : NamedTextColor.RED));
+            }
+            lines.add(Component.text(" "));
+            boolean themeOk = ev.themeScore() >= ev.themeTarget();
+            lines.add(Component.text((themeOk ? "✔  " : "✘  ") + ev.themeName() + " theme: "
+                    + ev.themeScore() + "/" + ev.themeTarget()
+                    + (themeOk ? " (close enough!)" : " (mix & match to hit " + ev.themeTarget() + ")"),
+                    themeOk ? NamedTextColor.GREEN : NamedTextColor.RED));
+            for (int i = 0; i < ev.bonuses().size(); i++) {
+                ThemeBonus tb = ev.bonuses().get(i);
+                boolean ok = ev.bonusOk().get(i);
+                lines.add(Component.text((ok ? "✔ +" : "• +") + tb.points() + " " + tb.label(),
+                        ok ? NamedTextColor.GREEN : NamedTextColor.GRAY));
+            }
         }
         List<ActionButton> buttons = new ArrayList<>();
-        if (allOk) {
+        if (s.leak == null && ev.passed()) {
             lines.add(Component.text(" "));
             lines.add(Component.text(f.name() + " loves it.", NamedTextColor.GOLD));
             buttons.add(button(p, "Hand " + f.name() + " the Lease", pl -> {
                 if (!Items.is(pl.getInventory().getItemInMainHand(), Items.Kind.LEASE)
                         && Friend.countItems(pl.getInventory(), Items.Kind.LEASE) == 0) return;
                 Scan again = scan(door);
-                if (again.leak != null) return;
+                if (again.leak != null || !evaluate(f.id, again).passed()) return;
                 moveIn(pl, f, door, again);
             }));
         } else {
             lines.add(Component.text(" "));
-            lines.add(Component.text(f.name() + " isn't moving in until everything's ticked.", NamedTextColor.GRAY));
+            lines.add(Component.text(f.name() + " wants the core checks plus enough " + ev.themeName().toLowerCase() + " theme points.", NamedTextColor.GRAY));
         }
         buttons.add(button(p, "Show me an example", pl -> HousePreview.start(plugin, pl, f)));
         buttons.add(button(p, "Close", null));
@@ -655,7 +1014,12 @@ public final class Houses implements Listener {
             List<String> missing = new ArrayList<>();
             if (ok) {
                 Scan s = scan(door);
-                for (Need n : needs(f.id)) if (s.leak != null || !n.ok().test(s)) missing.add(n.label());
+                if (s.leak != null) {
+                    missing.add(s.leak);
+                } else {
+                    Evaluation ev = evaluate(f.id, s);
+                    missing.addAll(ev.missingLabels());
+                }
                 ok = missing.isEmpty();
             } else {
                 missing.add("the front door");
@@ -683,7 +1047,8 @@ public final class Houses implements Listener {
         if (plugin.data().getString("house." + f.id + ".builder", null) != null) return f.name() + " already has a house";
         if (plugin.bosses() != null && plugin.bosses().busy(f.id)) return f.name() + " is in a boss fight";
         if (s.leak != null) return s.leak;
-        for (Need n : needs(f.id)) if (!n.ok().test(s)) return "missing: " + n.label();
+        Evaluation ev = evaluate(f.id, s);
+        if (!ev.passed()) return "missing: " + String.join(", ", ev.missingLabels());
         return null;
     }
 
@@ -694,11 +1059,22 @@ public final class Houses implements Listener {
             return;
         }
         Scan s = scan(door);
+        Evaluation ev = evaluate(f.id, s);
         to.sendMessage(Component.text(f.name() + "'s checklist" + (s.leak != null ? " (" + s.leak + ")" : "")
-                + ", floor " + s.floor + ", beds " + s.beds, NamedTextColor.GOLD));
-        for (Need n : needs(f.id)) {
-            boolean ok = s.leak == null && n.ok().test(s);
-            to.sendMessage(Component.text((ok ? "OK  " : "NO  ") + n.label(), ok ? NamedTextColor.GREEN : NamedTextColor.RED));
+                + ", floor " + s.floor + ", beds " + s.beds + ", theme " + ev.themeScore() + "/" + ev.themeTarget()
+                + " (" + ev.themeName() + ")", NamedTextColor.GOLD));
+        for (int i = 0; i < ev.core().size(); i++) {
+            boolean ok = s.leak == null && ev.coreOk().get(i);
+            to.sendMessage(Component.text((ok ? "OK  " : "NO  ") + ev.core().get(i).label(), ok ? NamedTextColor.GREEN : NamedTextColor.RED));
+        }
+        boolean themeOk = s.leak == null && ev.themeScore() >= ev.themeTarget();
+        to.sendMessage(Component.text((themeOk ? "OK  " : "NO  ") + ev.themeName() + " theme: "
+                + ev.themeScore() + "/" + ev.themeTarget(), themeOk ? NamedTextColor.GREEN : NamedTextColor.RED));
+        for (int i = 0; i < ev.bonuses().size(); i++) {
+            ThemeBonus tb = ev.bonuses().get(i);
+            boolean ok = s.leak == null && ev.bonusOk().get(i);
+            to.sendMessage(Component.text((ok ? "  + " : "  . ") + tb.points() + " " + tb.label(),
+                    ok ? NamedTextColor.GREEN : NamedTextColor.GRAY));
         }
         String why = autoBlocker(f, s);
         to.sendMessage(Component.text(why == null ? "Moves in on their own when the builder is nearby."
