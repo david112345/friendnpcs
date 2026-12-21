@@ -108,9 +108,11 @@ final class SkinPack implements Listener {
                 add(z, "pack/" + path, path);
             }
             // items with their own look (Alex's tin)
-            for (String path : new String[]{"assets/friendnpcs/items/nic_tin.json",
-                    "assets/friendnpcs/models/item/nic_tin.json", "assets/friendnpcs/textures/item/nic_tin.png"}) {
-                add(z, "pack/" + path, path);
+            for (String item : new String[]{"nic_tin", "honey_dipper", "royal_jelly"}) {
+                for (String path : new String[]{"assets/friendnpcs/items/" + item + ".json",
+                        "assets/friendnpcs/models/item/" + item + ".json", "assets/friendnpcs/textures/item/" + item + ".png"}) {
+                    add(z, "pack/" + path, path);
+                }
             }
             // the cash game's playing cards
             for (String c : TableScene.cardNames()) {

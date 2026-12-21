@@ -494,91 +494,125 @@ bosses:
   stash-cooldown-seconds: 120
   black-book-cooldown-seconds: 90
 
-# The Honey Keeper: a villager who loves honey a little too much. He shows up the first time
-# someone bottles (or shears) a full beehive, and lives where he appeared.
-# Right-click him to talk; hand him honey and he pays emeralds. /friends honey moves him.
+# The Honey Keeper: a villager who is in love with honey, slow-jam style. He shows up the first
+# time someone bottles (or shears) a full beehive, and lives where he appeared.
+# Right-click him to talk and open his trades (sneak + right-click to just talk).
+# /friends honey moves him.
 honey-keeper:
   enabled: true
   name: "Honey Keeper"
   appear-on-harvest: true
   chat-radius: 12
-  sounds: true                # sighs, giggles, humming, gulping, swooning (all vanilla sounds)
+  sounds: true                # sighs, giggles, humming, gulping, swooning, R&B crooning (all vanilla sounds)
   sound-volume: 1.0
-  max-emeralds-per-day: 16    # per player, per Minecraft day
-  pay:
-    honey-bottle: 1           # emeralds (he gives the bottle back)
-    honey-block: 4
+  # Selling him honey makes him like you (bottle +1, block +4, 6 comb +1). His private stock
+  # opens up as he does. Trades restock every Minecraft day.
+  love-needed:
+    golden-nectar: 8
+    royal-jelly: 24
+    honey-dipper: 40
+    honey-boots: 64
   appear-lines:
     - "Did someone just... open a hive? A FULL one?"
-    - "I followed that smell across three biomes. Sorry. I'm a little out of breath. And a little flushed."
-    - "I'm the Honey Keeper. I live here now. Near the honey. Bring me some sometime. Please. Soon."
+    - "I followed that smell across three biomes. I'm out of breath. I'm flushed. I'm not sorry."
+    - "I'm the Honey Keeper. I live here now. Near the honey. Near you. Bring me some sometime, baby."
   talk-lines:
+    - "Fuckkkkkkk i love honeyyyyyyyy omgggg"
+    - "*sings in falsetto* Honey, honey, honeyyy, ooh, you got me up all night..."
+    - "Lights down low. Jar open. Spoon? Nah. Not tonight."
+    - "It's 3 a.m. and all I can think about is that slow golden drip."
+    - "Pour it slow, baby. Slower. Let me watch."
+    - "Honey on my lips, honey on my mind, honey all night long."
+    - "They call me the Honey Keeper 'cause once I get some, I keep it."
+    - "She's golden. She's thick. She takes her time. I'm in love and I'm not ashamed."
+    - "I don't need a spoon. I need a reason."
+    - "The way it slides down the side of the jar... somebody fan me."
+    - "I'm all sticky and I've never felt more alive."
+    - "Can't feel my fingers when I'm with her. 'Cause they're stuck together. With honey."
+    - "Every time I hear a bee buzz I gotta go lie down for a minute."
     - "Have you ever held a jar of honey up to the sunlight? Slowly? ...No. I can tell you haven't."
     - "The way it drips. Unhurried. It knows you'll wait for it."
     - "Golden. Thick. Still warm from the hive. Excuse me, I need to sit down."
     - "Some men like wine. I like something that clings."
-    - "I don't eat honey. I court it."
-    - "Honey never spoils. Three thousand years in a tomb and still sweet, still ready. I respect that so much."
-    - "I put it on my toast. Then on more toast. Then I stopped pretending it was about the toast."
-    - "The bees work all summer just to make something that soft. Imagine being wanted like that."
+    - "I don't eat honey. I court it. Candles. Slow music. The whole thing."
     - "Never stir honey fast. Honey likes to be stirred slowly. Patiently. With intention."
     - "Raw. Unfiltered. Still warm. My three favourite words."
     - "Clover honey is sweet and polite. Buckwheat honey is dark and has opinions. I've been with both."
     - "I licked the spoon. Then I licked it again. I'm not proud. I'm thriving."
-    - "My doctor said cut back on sugar. I said honey isn't sugar, honey is a lifestyle. He's not my doctor anymore."
-    - "People ask if I'm married. I tell them I'm committed. To the hive."
-    - "Sticky fingers are the sign of a life well lived."
-    - "Sometimes at night I go out to the hives and just... listen to the humming. Mmm."
-    - "You smell faintly of clover. Have you been near the bees? ...Lucky."
+    - "People ask if I'm married. I tell them I'm committed. To the hive. Every night."
+    - "Sometimes at night I go out to the hives and just... listen to the humming. Mmm. Yeah."
+    - "You smell faintly of clover. Have you been near the bees? Come here. Closer. ...For science."
     - "Warm a spoonful in your mouth before you swallow. Let it take its time. Everything good takes its time."
-    - "Manuka honey costs a fortune and it's worth every emerald. Some things you just have to treat yourself to."
-    - "I wrote the hive a poem. It was mostly sighing."
-    - "Fuckkkkkkk i love honeyyyyyyyy omgggg"
+    - "I wrote the hive a love song. It's mostly moaning. Tasteful moaning."
+    - "Ooh, girl, the way you crystallise when it gets cold... I'll warm you back up. I always do."
+    - "Don't look at me like that. You'd be like this too if you'd tasted wildflower at sunrise."
+  holding-honey-lines:
+    - "Is that for me? Don't tease me like that. Let's see what you've got."
+    - "Oh, you came prepared. Step into my office."
+    - "*stares at the honey* ...Sorry. What were you saying? Doesn't matter. Let's trade."
   given-lines:
-    - "For me? Oh. Oh, it's still warm. Give me a moment."
-    - "A whole bottle. You shouldn't have. You absolutely should have. Do it again."
-    - "Look at that colour. Like a sunset that wants to be held. Here, take these before I say something I regret."
+    - "For me? Oh. Oh, it's still warm. Give me a moment. Give me several moments."
+    - "You shouldn't have. You absolutely should have. Do it again."
+    - "Look at that colour. Like a sunset that wants to be held. Mmm."
     - "*holds it to his cheek* Thank you. I'm going to need some privacy with this one."
-    - "You know exactly what I like, don't you. Here. Emeralds. Go. Before I get emotional."
-    - "Mmm. Wildflower. Bold of you. Here's your bottle back, I'll be... busy."
-    - "*inhales deeply* Oh, that's the good stuff. You can have the bottle back. I've already said goodbye to it."
+    - "You know exactly what I like, don't you. Mmm. Don't stop."
+    - "*inhales deeply* Ohhh, that's the good stuff. That's the stuff that keeps me up at night."
   block-lines:
     - "A whole BLOCK. Do you know what you've done to me?"
-    - "It's so... firm. And yet it gives. Here, emeralds, take them, take all of them."
-    - "I'm going to lie on this. Don't follow me."
+    - "It's so firm. And yet it gives. I need to lie down. On it."
+    - "I'm going to lie on this. Don't follow me. Actually... no. Don't follow me."
     - "You brought me a block of honey. I think this is the closest I've come to being proposed to."
+  parting-lines:
+    - "Take care of her. Warm her up first. Don't rush her."
+    - "I'm letting her go. Because I love her. That's what love is. *sniffs*"
+    - "Be gentle with that bottle. She's been through a lot. With me."
+    - "Fine. Take it. But if she calls my name at night, you bring her back."
+  supplies-lines:
+    - "A beekeeper, huh? Get your own hive going. Then come back and tell me all about it. Slowly."
+    - "Candles. Smart. Honey tastes better by candlelight. Trust me."
+    - "Campfire under the hive and the bees stay calm. Like me, after a jar."
+  unlock-lines:
+    - "Okay. Okay. I trust you now. Come here. I've never shown anyone this before."
+    - "You've been so good to me. I think you're ready for my private stock."
+    - "Nobody's ever brought me that much honey. I'm... I'm feeling things. Here. Take something special."
+  nectar-lines:
+    - "Golden Nectar. I was saving that for a special night. Be worthy of her."
+  jelly-lines:
+    - "Royal Jelly. The queen's own. Eat it and walk like you own the place."
+  dipper-lines:
+    - "My Honey Dipper. Treat her right. And don't ask what else she's been in. Jars. Only jars."
+  boots-lines:
+    - "My boots. You'll never fall again. Well. Not physically. Emotionally, maybe. For me."
   comb-lines:
-    - "Honeycomb. Every little cell sealed up tight. Keep it, keep it, I just wanted to look."
-    - "Wax and honey all wrapped up, like a present you open with your teeth. You keep that one. I'm fine. I'm fine."
-    - "Ooh, the comb. That's honey with the lights still on."
+    - "Honeycomb. Every little cell sealed up tight, just waiting. Mmm."
+    - "Wax and honey all wrapped up, like a present you open with your teeth."
+    - "Ooh, the comb. That's honey with the lights still on, baby."
   sugar-lines:
-    - "Sugar? Sugar is honey with no soul."
-    - "Put that away. We don't do that here."
-    - "White sugar is for people who are afraid of feelings."
+    - "Sugar? Sugar is honey with no soul. Get it away from me. I'm not trading with you like this."
+    - "Put that away. We don't do that here. Come back when you're ready to commit."
+    - "White sugar is for people who are afraid of feelings. Come back when you're not."
   bottle-lines:
     - "An empty bottle. So much potential. Go. Fill it. Come back to me."
     - "Empty? That's the saddest thing I've ever seen. There's a hive right over there."
-  too-much-lines:
-    - "I can't. I've had too much today. I need to lie down somewhere cool."
-    - "No more, no more. I'm still recovering from the last one. Come back tomorrow."
   harvest-lines:
     - "Did you just bottle that? Right in front of me? Bold. I like bold."
     - "Gently! She gave you everything she had. Be gentle with her."
     - "That sound. A full hive giving it up. Gets me every time."
-    - "Oh, don't mind me. I'm just watching. Respectfully. Intensely."
+    - "Oh, don't mind me. I'm just watching. Respectfully. Intensely. Breathing a little heavy."
   bee-lines:
-    - "Listen to them hum. Like a lullaby that wants something."
+    - "Listen to them hum. Like a slow jam that wants something."
     - "Hello, ladies. Working hard? Working hard for me?"
     - "Every bee makes a twelfth of a teaspoon of honey in her whole life. A twelfth. For me. I could cry."
     - "The queen never leaves the hive. Everything she wants comes to her. Goals."
   idle-lines:
-    - "*sniffs the air* Someone nearby has honey. I can feel it."
+    - "Fuckkkkkkk i love honeyyyyyyyy omgggg"
+    - "*sniffs the air* Someone nearby has honey. I can feel it in my body."
     - "Mmm. Honey. Sorry. That one just slipped out."
     - "Is it warm out here or is it just thinking about honey?"
-    - "I'd do anything for a spoonful right now. Anything. Within reason. Mostly within reason."
+    - "*sings softly* Ooh, baby, you're so golden, so sweet, so slow..."
     - "*hums to himself, a little too breathily*"
-    - "Some people meditate. I watch honey pour."
-    - "Fuckkkkkkk i love honeyyyyyyyy omgggg"
+    - "Some people meditate. I watch honey pour. In slow motion. Twice."
+    - "Tonight's gonna be a sticky one. I can feel it."
   hit-lines:
     - "Ow! Rough. The bees don't even do that, and they have stingers."
     - "Easy! Bruise me and the honey goes sour."

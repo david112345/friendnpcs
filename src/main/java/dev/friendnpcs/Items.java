@@ -35,17 +35,22 @@ public final class Items {
         // Crafted: hand a friend a house you built.
         LEASE,
         // Endgame: sign a friend to an arena, and what each boss drops.
-        FIGHT_CONTRACT, AIMBOT, LUCKY_POD, BLACK_BOOK, DADS_PITCHFORK, LANDONS_STASH
+        FIGHT_CONTRACT, AIMBOT, LUCKY_POD, BLACK_BOOK, DADS_PITCHFORK, LANDONS_STASH,
+        // Sold by the Honey Keeper once he likes you.
+        GOLDEN_NECTAR, ROYAL_JELLY, HONEY_DIPPER, HONEY_BOOTS
     }
 
     private static NamespacedKey ITEM_KEY;
     private static NamespacedKey POD_HITS_KEY;
+    private static NamespacedKey DIPPER_KEY;
+    public static final int DIPPER_MAX = 64;
 
     private Items() {}
 
     static void init(FriendNPCsPlugin plugin) {
         ITEM_KEY = new NamespacedKey(plugin, "item");
         POD_HITS_KEY = new NamespacedKey(plugin, "pod_hits");
+        DIPPER_KEY = new NamespacedKey(plugin, "dipper_honey");
     }
 
     public static Kind kindOf(ItemStack stack) {
@@ -84,6 +89,10 @@ public final class Items {
                     "Slightly bent. Cooper sat on it.", "One of five. Collect them all.");
             case RING_LIGHT -> token("Landon's Ring Light", NamedTextColor.LIGHT_PURPLE, "minecraft:sea_lantern",
                     "Perfect lighting. Every time.", "One of five. Collect them all.");
+            case GOLDEN_NECTAR -> nectar();
+            case ROYAL_JELLY -> royalJelly();
+            case HONEY_DIPPER -> dipper();
+            case HONEY_BOOTS -> honeyBoots();
             case SPECIAL_BROWNIE -> brownie();
             case HOODIE_PINK -> hoodie(true);
             case HOODIE_BLUE -> hoodie(false);
@@ -307,6 +316,99 @@ public final class Items {
         tag(meta, Kind.DADS_HOE);
         stack.setItemMeta(meta);
         return stack;
+    }
+
+    // ---------------------------------------------------------------- the Honey Keeper's stock
+
+    private static final TextColor HONEY = TextColor.color(0xF2B233);
+
+    private static ItemStack nectar() {
+        ItemStack stack = new ItemStack(Material.HONEY_BOTTLE);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(plain("Golden Nectar", HONEY).decorate(TextDecoration.BOLD));
+        meta.setEnchantmentGlintOverride(true);
+        meta.lore(List.of(lore("He was saving this one for himself."),
+                use("Drink: Regeneration II, Absorption II,"),
+                use("Fire Resistance for 3 minutes. Cures poison.")));
+        tag(meta, Kind.GOLDEN_NECTAR);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private static ItemStack royalJelly() {
+        ItemStack stack = new ItemStack(Material.PAPER);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(plain("Royal Jelly", HONEY).decorate(TextDecoration.BOLD));
+        meta.setItemModel(new NamespacedKey("friendnpcs", "royal_jelly"));
+        meta.setMaxStackSize(16);
+        meta.lore(List.of(lore("Fit for a queen. Barely fit for you."),
+                use("Eat: Strength, Resistance and Haste"),
+                use("for 5 minutes, and fills you up.")));
+        tag(meta, Kind.ROYAL_JELLY);
+        stack.setItemMeta(meta);
+        stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE,
+                io.papermc.paper.datacomponent.item.Consumable.consumable().consumeSeconds(1.2f)
+                        .animation(io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation.EAT).build());
+        stack.setData(io.papermc.paper.datacomponent.DataComponentTypes.FOOD,
+                io.papermc.paper.datacomponent.item.FoodProperties.food().nutrition(8).saturation(12f).canAlwaysEat(true).build());
+        return stack;
+    }
+
+    private static ItemStack dipper() {
+        ItemStack stack = new ItemStack(Material.PAPER);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(plain("Honey Dipper", HONEY).decorate(TextDecoration.BOLD));
+        meta.setItemModel(new NamespacedKey("friendnpcs", "honey_dipper"));
+        meta.setMaxStackSize(1);
+        meta.getPersistentDataContainer().set(DIPPER_KEY, PersistentDataType.INTEGER, DIPPER_MAX);
+        tag(meta, Kind.HONEY_DIPPER);
+        stack.setItemMeta(meta);
+        setDipperHoney(stack, DIPPER_MAX);
+        return stack;
+    }
+
+    public static int dipperHoney(ItemStack stack) {
+        Integer v = stack.getItemMeta().getPersistentDataContainer().get(DIPPER_KEY, PersistentDataType.INTEGER);
+        return v == null ? 0 : v;
+    }
+
+    public static void setDipperHoney(ItemStack stack, int honey) {
+        ItemMeta meta = stack.getItemMeta();
+        meta.getPersistentDataContainer().set(DIPPER_KEY, PersistentDataType.INTEGER, honey);
+        meta.lore(List.of(lore("Still sticky. Don't ask what else he used it for."),
+                use("Right-click a crop or sapling: grows"),
+                use("everything around it (5x5)."),
+                use("Empty? Right-click a full beehive."),
+                Component.text("Honey: " + honey + "/" + DIPPER_MAX, honey > 0 ? HONEY : NamedTextColor.RED)
+                        .decoration(TextDecoration.ITALIC, false)));
+        stack.setItemMeta(meta);
+    }
+
+    private static ItemStack honeyBoots() {
+        ItemStack stack = new ItemStack(Material.LEATHER_BOOTS);
+        LeatherArmorMeta meta = (LeatherArmorMeta) stack.getItemMeta();
+        meta.displayName(plain("Honey-Soaked Boots", HONEY).decorate(TextDecoration.BOLD));
+        meta.setColor(Color.fromRGB(0xE8A317));
+        meta.addEnchant(Enchantment.PROTECTION, 4, true);
+        meta.addEnchant(Enchantment.UNBREAKING, 3, true);
+        meta.addEnchant(Enchantment.DEPTH_STRIDER, 3, true);
+        meta.addAttributeModifier(org.bukkit.attribute.Attribute.ARMOR, new org.bukkit.attribute.AttributeModifier(
+                new NamespacedKey(FriendNPCsPlugin.get(), "honey_boots_armor"), 3,
+                org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.FEET));
+        meta.addAttributeModifier(org.bukkit.attribute.Attribute.ARMOR_TOUGHNESS, new org.bukkit.attribute.AttributeModifier(
+                new NamespacedKey(FriendNPCsPlugin.get(), "honey_boots_toughness"), 2,
+                org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.FEET));
+        meta.lore(List.of(lore("You don't fall. You ooze."),
+                use("Never take fall damage."),
+                use("Bees never sting you."),
+                use("Diamond-boot armor.")));
+        tag(meta, Kind.HONEY_BOOTS);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private static Component use(String s) {
+        return Component.text(s, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false);
     }
 
     private static ItemStack brownie() {

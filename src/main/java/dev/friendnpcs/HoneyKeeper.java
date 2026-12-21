@@ -55,7 +55,6 @@ public final class HoneyKeeper implements Listener {
     private final Map<UUID, Long> cooldown = new HashMap<>();
     private final Map<UUID, Long> hurtCooldown = new HashMap<>();
     private final Map<UUID, Integer> lastLine = new HashMap<>();
-    private final Map<UUID, long[]> paidToday = new HashMap<>(); // player -> {day, emeralds}
     private boolean appearing;
 
     HoneyKeeper(FriendNPCsPlugin plugin) {
@@ -225,7 +224,7 @@ public final class HoneyKeeper implements Listener {
     // All vanilla sounds, so nobody needs anything extra: a villager's "hmm" pitched down is a
     // sigh, pitched up is a giggle, and a run of them climbing is him losing it over honey.
 
-    private enum Mood { SIGH, GIGGLE, HUM, SWOON, OOH, SAD, NO }
+    private enum Mood { SIGH, GIGGLE, HUM, SWOON, OOH, SAD, NO, CROON }
 
     private boolean soundsOn() {
         return plugin.getConfig().getBoolean("honey-keeper.sounds", true);
@@ -250,6 +249,7 @@ public final class HoneyKeeper implements Listener {
         String t = text.toLowerCase(java.util.Locale.ROOT);
         Mood m;
         if (t.contains("fuck") || t.contains("omg") || t.contains("!") || text.matches(".*\\b[A-Z]{4,}\\b.*")) m = Mood.SWOON;
+        else if (t.contains("*sings") || t.contains("falsetto") || t.contains("baby") || t.contains("all night") || t.contains("ooh")) m = Mood.CROON;
         else if (t.contains("*hums")) m = Mood.HUM;
         else if (t.contains("mmm") || t.contains("sigh") || t.contains("sit down") || t.contains("moment") || t.contains("lie down")) m = Mood.SIGH;
         else if (t.contains("saddest") || t.contains("empty")) m = Mood.SAD;
@@ -297,78 +297,334 @@ public final class HoneyKeeper implements Listener {
                 sfx(Sound.ENTITY_VILLAGER_NO, 0.7f, 0.8f, at + 8);
             }
             case NO -> sfx(Sound.ENTITY_VILLAGER_NO, 1f, 1f, at);
+            case CROON -> { // a slow late-night R&B riff: bass, soft keys, then a falsetto run
+                float A = 0.595f, C = 0.707f, D = 0.794f, E = 0.891f, G = 1.059f, A2 = 1.189f;
+                float[][] bass = {{A, 0}, {A, 12}, {D * 0.5f + 0.25f, 24}, {E * 0.5f + 0.2f, 36}};
+                for (float[] n : bass) sfx(Sound.BLOCK_NOTE_BLOCK_BASS, n[0], 0.9f, at + (long) n[1]);
+                float[][] keys = {{C, 0}, {E, 0}, {G, 0}, {C, 12}, {E, 12}, {A2, 12}, {D, 24}, {G, 24}, {E, 36}, {G, 36}, {A2, 36}};
+                for (float[] n : keys) sfx(Sound.BLOCK_NOTE_BLOCK_HARP, n[0], 0.45f, at + (long) n[1]);
+                float[] falsetto = {1.6f, 1.78f, 1.9f, 1.78f, 1.6f, 1.42f};
+                for (int i = 0; i < falsetto.length; i++) sfx(Sound.ENTITY_VILLAGER_AMBIENT, falsetto[i], 0.9f, at + 8 + i * 4L);
+                sfx(Sound.BLOCK_NOTE_BLOCK_CHIME, 1.78f, 0.5f, at + 44);
+            }
         }
     }
 
-    // ================================================================ right-click
+    // ================================================================ right-click: talk, then trade
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEntityEvent e) {
         if (!isBody(e.getRightClicked())) return;
-        e.setCancelled(true); // no trading screen
+        e.setCancelled(true); // our own trade screen, not a villager's
         if (e.getHand() != EquipmentSlot.HAND) return;
         Player p = e.getPlayer();
         long now = System.currentTimeMillis();
         if (cooldown.getOrDefault(p.getUniqueId(), 0L) > now) return;
-        cooldown.put(p.getUniqueId(), now + 1200);
+        cooldown.put(p.getUniqueId(), now + 800);
         body.lookAt(p);
 
-        ItemStack hand = p.getInventory().getItemInMainHand();
-        switch (hand.getType()) {
-            case HONEY_BOTTLE -> buy(p, hand, plugin.getConfig().getInt("honey-keeper.pay.honey-bottle", 1), "given-lines", true);
-            case HONEY_BLOCK -> buy(p, hand, plugin.getConfig().getInt("honey-keeper.pay.honey-block", 4), "block-lines", false);
+        switch (p.getInventory().getItemInMainHand().getType()) {
+            case SUGAR, SUGAR_CANE -> { // he won't even trade with you
+                quiet(p, freshLine(p, "sugar-lines"));
+                mood(Mood.NO, 0);
+                body.shakeHead();
+                return;
+            }
             case HONEYCOMB, HONEYCOMB_BLOCK -> {
                 sayTo(p, freshLine(p, "comb-lines"));
                 sfx(Sound.BLOCK_BEEHIVE_WORK, 1.2f, 0.8f, 0);
                 hearts(3);
             }
-            case SUGAR, SUGAR_CANE -> {
-                quiet(p, freshLine(p, "sugar-lines"));
-                mood(Mood.NO, 0);
-                body.shakeHead();
-            }
+            case HONEY_BOTTLE, HONEY_BLOCK -> sayTo(p, freshLine(p, "holding-honey-lines"));
             case GLASS_BOTTLE -> sayTo(p, freshLine(p, "bottle-lines"));
-            default -> {
-                sayTo(p, freshLine(p, "talk-lines"));
-            }
+            default -> sayTo(p, freshLine(p, "talk-lines"));
         }
+        if (p.isSneaking()) return; // sneak to just chat
+        openTrades(p);
     }
 
-    /** He takes one, pays emeralds (up to a daily limit), and has a moment. */
-    private void buy(Player p, ItemStack hand, int pay, String linesKey, boolean returnBottle) {
+    // ================================================================ trades
+
+    /** One trade: what you get, what it costs, how many times a day, and how much he needs to like you. */
+    private record Trade(String id, ItemStack result, List<ItemStack> cost, int uses, int love, int lovePer) {}
+
+    private static ItemStack it(Material m, int n) {
+        return new ItemStack(m, n);
+    }
+
+    private List<Trade> catalog() {
+        var c = plugin.getConfig();
+        int nectar = c.getInt("honey-keeper.love-needed.golden-nectar", 8);
+        int jelly = c.getInt("honey-keeper.love-needed.royal-jelly", 24);
+        int dipper = c.getInt("honey-keeper.love-needed.honey-dipper", 40);
+        int boots = c.getInt("honey-keeper.love-needed.honey-boots", 64);
+        return List.of(
+                // he sells you honey (reluctantly)
+                new Trade("buy_bottle", it(Material.HONEY_BOTTLE, 1), List.of(it(Material.EMERALD, 2)), 12, 0, 0),
+                new Trade("buy_block", it(Material.HONEY_BLOCK, 1), List.of(it(Material.EMERALD, 7)), 4, 0, 0),
+                new Trade("buy_comb", it(Material.HONEYCOMB, 3), List.of(it(Material.EMERALD, 2)), 8, 0, 0),
+                // beekeeping supplies
+                new Trade("buy_hive", it(Material.BEEHIVE, 1), List.of(it(Material.EMERALD, 4)), 4, 0, 0),
+                new Trade("buy_bee", it(Material.BEE_SPAWN_EGG, 1), List.of(it(Material.EMERALD, 10)), 2, 0, 0),
+                new Trade("buy_campfire", it(Material.CAMPFIRE, 1), List.of(it(Material.EMERALD, 1)), 4, 0, 0),
+                new Trade("buy_candle", it(Material.CANDLE, 2), List.of(it(Material.EMERALD, 1)), 8, 0, 0),
+                // he buys your honey (and likes you more each time)
+                new Trade("sell_bottle", it(Material.EMERALD, 1), List.of(it(Material.HONEY_BOTTLE, 1)), 16, 0, 1),
+                new Trade("sell_block", it(Material.EMERALD, 4), List.of(it(Material.HONEY_BLOCK, 1)), 8, 0, 4),
+                new Trade("sell_comb", it(Material.EMERALD, 1), List.of(it(Material.HONEYCOMB, 6)), 8, 0, 1),
+                // his private stock, once he trusts you
+                new Trade("nectar", Items.create(Items.Kind.GOLDEN_NECTAR), List.of(it(Material.EMERALD, 5), it(Material.HONEY_BOTTLE, 1)), 6, nectar, 0),
+                new Trade("jelly", Items.create(Items.Kind.ROYAL_JELLY, 2), List.of(it(Material.EMERALD, 10), it(Material.HONEY_BLOCK, 1)), 4, jelly, 0),
+                new Trade("dipper", Items.create(Items.Kind.HONEY_DIPPER), List.of(it(Material.EMERALD, 20), it(Material.HONEY_BLOCK, 2)), 1, dipper, 0),
+                new Trade("boots", Items.create(Items.Kind.HONEY_BOOTS), List.of(it(Material.EMERALD, 32), it(Material.HONEY_BLOCK, 4)), 1, boots, 0));
+    }
+
+    private int love(Player p) {
+        return plugin.data().getInt("honey-love." + p.getUniqueId(), 0);
+    }
+
+    /** Today's uses per trade, per player. Everything restocks each Minecraft day. */
+    private final Map<UUID, Map<String, Integer>> usedToday = new HashMap<>();
+    private final Map<UUID, Long> usedDay = new HashMap<>();
+    private final Map<UUID, Open> open = new HashMap<>();
+
+    private record Open(org.bukkit.inventory.Merchant merchant, List<Trade> trades, int[] usesAtOpen) {}
+
+    private Map<String, Integer> used(Player p) {
         long day = p.getWorld().getFullTime() / 24000;
-        int max = plugin.getConfig().getInt("honey-keeper.max-emeralds-per-day", 16);
-        long[] paid = paidToday.computeIfAbsent(p.getUniqueId(), k -> new long[]{day, 0});
-        if (paid[0] != day) {
-            paid[0] = day;
-            paid[1] = 0;
+        if (!Long.valueOf(day).equals(usedDay.get(p.getUniqueId()))) {
+            usedDay.put(p.getUniqueId(), day);
+            usedToday.put(p.getUniqueId(), new HashMap<>());
         }
-        if (paid[1] + pay > max) {
-            quiet(p, freshLine(p, "too-much-lines"));
-            mood(Mood.NO, 0);
-            sfx(Sound.ENTITY_PLAYER_BURP, 0.7f, 0.8f, 14);
-            body.shakeHead();
+        return usedToday.computeIfAbsent(p.getUniqueId(), k -> new HashMap<>());
+    }
+
+    private void openTrades(Player p) {
+        int love = love(p);
+        Map<String, Integer> used = used(p);
+        List<Trade> trades = new ArrayList<>();
+        List<org.bukkit.inventory.MerchantRecipe> recipes = new ArrayList<>();
+        for (Trade t : catalog()) {
+            if (love < t.love()) continue;
+            org.bukkit.inventory.MerchantRecipe r = new org.bukkit.inventory.MerchantRecipe(t.result().clone(),
+                    used.getOrDefault(t.id(), 0), t.uses(), false, 0, 0f);
+            for (ItemStack c : t.cost()) r.addIngredient(c.clone());
+            r.setIgnoreDiscounts(true);
+            trades.add(t);
+            recipes.add(r);
+        }
+        @SuppressWarnings("deprecation")
+        org.bukkit.inventory.Merchant m = Bukkit.createMerchant(Component.text(name() + " \u2665", GOLD));
+        m.setRecipes(recipes);
+        int[] at = new int[recipes.size()];
+        for (int i = 0; i < at.length; i++) at[i] = recipes.get(i).getUses();
+        open.put(p.getUniqueId(), new Open(m, trades, at));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) p.openMerchant(m, true);
+        }, 2L);
+        String next = nextUnlock(love);
+        p.sendActionBar(Component.text("\u2665 He likes you: " + love + (next == null ? "  (he'd do anything for you)" : "  \u2022  next: " + next), GOLD));
+    }
+
+    /** "Golden Nectar at 8" style hint for the next thing he'd sell you. */
+    private String nextUnlock(int love) {
+        Trade best = null;
+        for (Trade t : catalog()) if (t.love() > love && (best == null || t.love() < best.love())) best = t;
+        if (best == null) return null;
+        return plain(best.result()) + " at " + best.love() + " (sell him honey)";
+    }
+
+    private static String plain(ItemStack s) {
+        Component n = s.getItemMeta() != null && s.getItemMeta().hasDisplayName() ? s.getItemMeta().displayName() : null;
+        if (n == null) return s.getType().name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(n);
+    }
+
+    @EventHandler
+    public void onClose(org.bukkit.event.inventory.InventoryCloseEvent e) {
+        if (!(e.getPlayer() instanceof Player p)) return;
+        Open o = open.get(p.getUniqueId());
+        if (o == null || !(e.getInventory() instanceof org.bukkit.inventory.MerchantInventory mi) || mi.getMerchant() != o.merchant()) return;
+        open.remove(p.getUniqueId());
+        Map<String, Integer> used = used(p);
+        Map<String, Integer> done = new HashMap<>();
+        int loveGain = 0;
+        List<org.bukkit.inventory.MerchantRecipe> rs = o.merchant().getRecipes();
+        for (int i = 0; i < rs.size() && i < o.trades().size(); i++) {
+            Trade t = o.trades().get(i);
+            int now = rs.get(i).getUses();
+            used.put(t.id(), now);
+            int n = now - o.usesAtOpen()[i];
+            if (n > 0) {
+                done.put(t.id(), n);
+                loveGain += n * t.lovePer();
+            }
+        }
+        if (done.isEmpty()) return;
+        int before = love(p);
+        if (loveGain > 0) {
+            plugin.data().set("honey-love." + p.getUniqueId(), before + loveGain);
+            plugin.data().save();
+        }
+        react(p, done, before, before + loveGain);
+    }
+
+    /** What he does after you trade: one reaction, the biggest thing that happened. */
+    private void react(Player p, Map<String, Integer> done, int before, int after) {
+        if (body == null || !body.isValid()) return;
+        body.lookAt(p);
+        Location at = body.getLocation().add(0, 1.2, 0);
+        // he likes you enough for something new
+        List<String> unlocked = new ArrayList<>();
+        for (Trade t : catalog()) if (t.love() > before && t.love() <= after) unlocked.add(plain(t.result()));
+        if (!unlocked.isEmpty()) {
+            quiet(p, freshLine(p, "unlock-lines"));
+            p.sendMessage(Component.text("  New trade: " + String.join(", ", unlocked), GOLD));
+            hearts(10);
+            body.getWorld().spawnParticle(Particle.FALLING_HONEY, at, 40, 0.5, 0.6, 0.5, 0);
+            mood(Mood.CROON, 0);
+            mood(Mood.SWOON, 60);
             return;
         }
-        paid[1] += pay;
-        hand.setAmount(hand.getAmount() - 1);
-        if (returnBottle) give(p, new ItemStack(Material.GLASS_BOTTLE));
-        if (pay > 0) give(p, new ItemStack(Material.EMERALD, pay));
-        quiet(p, freshLine(p, linesKey));
-        hearts(6);
-        Location at = body.getLocation().add(0, 1.2, 0);
-        body.getWorld().spawnParticle(Particle.FALLING_HONEY, at, 25, 0.4, 0.5, 0.4, 0);
-        if (returnBottle) { // glug glug glug... aaah
-            for (int i = 0; i < 3; i++) sfx(Sound.ITEM_HONEY_BOTTLE_DRINK, 0.9f + i * 0.05f, 1f, 4 + i * 6L);
-            sfx(Sound.ENTITY_PLAYER_BURP, 0.8f, 0.7f, 26);
-            mood(Mood.SWOON, 32);
-        } else { // he flops onto the block
+        for (String id : List.of("boots", "dipper", "jelly", "nectar")) {
+            if (done.containsKey(id)) {
+                quiet(p, pick(lines(id + "-lines")));
+                hearts(5);
+                mood(Mood.CROON, 0);
+                return;
+            }
+        }
+        if (done.containsKey("sell_block")) { // he flops onto it
+            quiet(p, freshLine(p, "block-lines"));
+            hearts(8);
+            body.getWorld().spawnParticle(Particle.FALLING_HONEY, at, 30, 0.4, 0.5, 0.4, 0);
             sfx(Sound.BLOCK_HONEY_BLOCK_FALL, 0.8f, 1f, 2);
             for (int i = 0; i < 3; i++) sfx(Sound.BLOCK_HONEY_BLOCK_SLIDE, 0.7f + i * 0.1f, 1f, 6 + i * 6L);
             mood(Mood.SWOON, 26);
             mood(Mood.SIGH, 70);
+            return;
         }
-        if (soundsOn()) p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.4f);
+        if (done.containsKey("sell_bottle") || done.containsKey("sell_comb")) { // glug glug glug... aaah
+            quiet(p, freshLine(p, "given-lines"));
+            hearts(6);
+            body.getWorld().spawnParticle(Particle.FALLING_HONEY, at, 25, 0.4, 0.5, 0.4, 0);
+            for (int i = 0; i < 3; i++) sfx(Sound.ITEM_HONEY_BOTTLE_DRINK, 0.9f + i * 0.05f, 1f, 4 + i * 6L);
+            sfx(Sound.ENTITY_PLAYER_BURP, 0.8f, 0.7f, 26);
+            mood(Mood.SWOON, 32);
+            return;
+        }
+        if (done.containsKey("buy_bottle") || done.containsKey("buy_block") || done.containsKey("buy_comb")) {
+            quiet(p, freshLine(p, "parting-lines")); // he hates letting it go
+            mood(Mood.SIGH, 0);
+            return;
+        }
+        quiet(p, freshLine(p, "supplies-lines"));
+        mood(Mood.GIGGLE, 0);
+    }
+
+    // ================================================================ his special items
+
+    @EventHandler
+    public void onConsume(org.bukkit.event.player.PlayerItemConsumeEvent e) {
+        Items.Kind k = Items.kindOf(e.getItem());
+        Player p = e.getPlayer();
+        if (k == Items.Kind.GOLDEN_NECTAR) {
+            Bukkit.getScheduler().runTask(plugin, () -> { // after vanilla honey's own effect
+                p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.REGENERATION, 20 * 12, 1));
+                p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.ABSORPTION, 20 * 120, 1));
+                p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.FIRE_RESISTANCE, 20 * 180, 0));
+                p.getWorld().spawnParticle(Particle.FALLING_HONEY, p.getLocation().add(0, 1.8, 0), 20, 0.3, 0.2, 0.3, 0);
+                p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.4f);
+            });
+        } else if (k == Items.Kind.ROYAL_JELLY) {
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH, 20 * 300, 0));
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.RESISTANCE, 20 * 300, 0));
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.HASTE, 20 * 300, 1));
+            p.getWorld().spawnParticle(Particle.WAX_ON, p.getLocation().add(0, 1.2, 0), 25, 0.4, 0.5, 0.4, 0);
+            p.playSound(p.getLocation(), Sound.ENTITY_BEE_POLLINATE, 1f, 1.2f);
+            p.sendActionBar(Component.text("You feel... regal.", GOLD));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDipper(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND) return;
+        ItemStack hand = e.getPlayer().getInventory().getItemInMainHand();
+        if (!Items.is(hand, Items.Kind.HONEY_DIPPER)) return;
+        Block b = e.getClickedBlock();
+        if (b == null) return;
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        World w = b.getWorld();
+        Location mid = b.getLocation().add(0.5, 0.8, 0.5);
+        // dip it in a full hive to refill
+        if ((b.getType() == Material.BEEHIVE || b.getType() == Material.BEE_NEST)
+                && b.getBlockData() instanceof org.bukkit.block.data.type.Beehive hive) {
+            if (hive.getHoneyLevel() < hive.getMaximumHoneyLevel()) {
+                p.sendActionBar(Component.text("That hive isn't full yet.", NamedTextColor.GRAY));
+                return;
+            }
+            hive.setHoneyLevel(0);
+            b.setBlockData(hive);
+            Items.setDipperHoney(hand, Items.DIPPER_MAX);
+            w.playSound(mid, Sound.BLOCK_HONEY_BLOCK_SLIDE, 1f, 0.8f);
+            w.playSound(mid, Sound.BLOCK_BEEHIVE_DRIP, 1f, 1f);
+            w.spawnParticle(Particle.FALLING_HONEY, mid, 15, 0.3, 0.2, 0.3, 0);
+            p.sendActionBar(Component.text("Honey Dipper refilled (" + Items.DIPPER_MAX + "/" + Items.DIPPER_MAX + ")", GOLD));
+            return;
+        }
+        int honey = Items.dipperHoney(hand);
+        if (honey <= 0) {
+            p.sendActionBar(Component.text("It's dry. Right-click a full beehive to refill it.", NamedTextColor.RED));
+            return;
+        }
+        int grown = 0;
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                for (int dy = -1; dy <= 1; dy++) {
+                    Block t = b.getRelative(dx, dy, dz);
+                    if (!growable(t)) continue;
+                    if (t.applyBoneMeal(org.bukkit.block.BlockFace.UP)) grown++;
+                }
+        if (grown == 0) {
+            p.sendActionBar(Component.text("Nothing here to grow.", NamedTextColor.GRAY));
+            return;
+        }
+        Items.setDipperHoney(hand, honey - 1);
+        w.spawnParticle(Particle.HAPPY_VILLAGER, mid, 30, 2, 0.4, 2, 0);
+        w.spawnParticle(Particle.FALLING_HONEY, mid.clone().add(0, 0.8, 0), 10, 1.5, 0.2, 1.5, 0);
+        w.playSound(mid, Sound.ITEM_BONE_MEAL_USE, 1f, 1f);
+        w.playSound(mid, Sound.BLOCK_HONEY_BLOCK_STEP, 0.8f, 1.2f);
+        p.sendActionBar(Component.text("Grew " + grown + "  \u2022  Honey: " + (honey - 1) + "/" + Items.DIPPER_MAX, GOLD));
+    }
+
+    /** Crops, saplings, berries and the like: things bone meal grows, not grass and flowers everywhere. */
+    private static boolean growable(Block b) {
+        Material m = b.getType();
+        if (org.bukkit.Tag.SAPLINGS.isTagged(m) || org.bukkit.Tag.CROPS.isTagged(m)) return true;
+        return switch (m) {
+            case SWEET_BERRY_BUSH, COCOA, MELON_STEM, PUMPKIN_STEM, BAMBOO, BAMBOO_SAPLING, CAVE_VINES, CAVE_VINES_PLANT,
+                 MANGROVE_PROPAGULE, BROWN_MUSHROOM, RED_MUSHROOM, TORCHFLOWER_CROP, PITCHER_CROP, GLOW_BERRIES -> true;
+            default -> false;
+        };
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFall(EntityDamageEvent e) {
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL && e.getEntity() instanceof Player p
+                && Items.is(p.getInventory().getBoots(), Items.Kind.HONEY_BOOTS)) {
+            e.setCancelled(true);
+            p.getWorld().playSound(p.getLocation(), Sound.BLOCK_HONEY_BLOCK_FALL, 1f, 1f);
+            p.getWorld().spawnParticle(Particle.FALLING_HONEY, p.getLocation().add(0, 0.3, 0), 8, 0.3, 0.1, 0.3, 0);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBeeAngry(EntityTargetEvent e) {
+        if (e.getEntity() instanceof Bee && e.getTarget() instanceof Player p
+                && Items.is(p.getInventory().getBoots(), Items.Kind.HONEY_BOOTS)) {
+            e.setCancelled(true);
+        }
     }
 
     private void hearts(int n) {

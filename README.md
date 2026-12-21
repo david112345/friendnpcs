@@ -156,14 +156,40 @@ friend's unique item:
 Every win also gives 4 tokens, diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
 tokens are gone. `/friends` shows hints as your friendship grows.
 
-**The Honey Keeper.** Not one of the boys: a villager who loves honey far too much. He shows up
-the first time anyone bottles (or shears) a full beehive, with a swarm of bees, and lives where he
-appeared. Right-click him and he gushes about honey, a little too breathily. Hand him a honey
-bottle (1 emerald, and he gives the bottle back) or a honey block (4 emeralds), up to 16 emeralds
-per player per Minecraft day. He reacts when you harvest a hive near him, mutters to himself near
-bees, and can't be hurt. He's got sound effects too: sighs, giggles, humming, glugging the honey
-down, and a full climbing swoon for the big moments (`honey-keeper.sounds: false` turns them off). `/friends honey` says where he lives; `/friends honey here` moves him. His
-lines are in `config.yml` under `honey-keeper`.
+**The Honey Keeper.** Not one of the boys: a villager in love with honey, slow-jam R&B style. He
+shows up the first time anyone bottles (or shears) a full beehive, with a swarm of bees, and lives
+where he appeared. Right-click him to hear him croon and open his trades (sneak + right-click to
+just talk). Hold sugar and he won't trade with you at all. Trades restock every Minecraft day.
+
+| He sells | Price |
+|---|---|
+| Honey Bottle | 2 emeralds |
+| Honey Block | 7 emeralds |
+| 3 Honeycomb | 2 emeralds |
+| Beehive / Bee Spawn Egg | 4 / 10 emeralds |
+| Campfire / 2 Candles | 1 emerald each |
+
+| He buys | Pays |
+|---|---|
+| Honey Bottle | 1 emerald |
+| Honey Block | 4 emeralds |
+| 6 Honeycomb | 1 emerald |
+
+Selling him honey makes him like you (bottle +1, block +4, 6 comb +1; the action bar shows it when
+you open his trades). As he does, his private stock opens up:
+
+| Love | Item | Price | What it does |
+|---|---|---|---|
+| 8 | Golden Nectar | 5 emeralds + honey bottle | Drink: Regeneration II, Absorption II, 3 min Fire Resistance, cures poison |
+| 24 | Royal Jelly (x2) | 10 emeralds + honey block | Eat: 5 min Strength, Resistance and Haste II; fills you up |
+| 40 | Honey Dipper | 20 emeralds + 2 honey blocks | Right-click a crop or sapling to grow everything 5x5 around it. 64 uses; refill on a full beehive |
+| 64 | Honey-Soaked Boots | 32 emeralds + 4 honey blocks | Diamond-boot armor, Protection IV, Depth Strider III, no fall damage, bees never sting you |
+
+He also reacts when you harvest a hive near him, sings near bees, and can't be hurt. Sound effects
+are all vanilla (sighs, giggles, humming, glugging, swooning, an R&B riff with a falsetto run);
+`honey-keeper.sounds: false` turns them off. `/friends honey` says where he lives;
+`/friends honey here` moves him. His lines and the love needed for each item are in `config.yml`
+under `honey-keeper`.
 
 **Skins.** Drawn skins ship in a small resource pack that players are offered on join. It's served
 from the Minecraft port itself, so there's nothing to forward. Put a Minecraft username in a
