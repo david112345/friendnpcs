@@ -280,7 +280,7 @@ are all still there when it comes back.
 
 | Command | Who | What |
 |---|---|---|
-| `/friends` | everyone | status and hints |
+| `/friends` or `/friends hint` | everyone | friendship, hints for anyone still missing, and what's next with each friend |
 | `/guide` | everyone | read The Book of Friends (or sneak + F) |
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |

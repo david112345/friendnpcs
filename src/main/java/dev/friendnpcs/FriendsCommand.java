@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "enable", "disable", "calm", "pokertest", "smitetest", "tabletest", "honey");
+    private static final List<String> SUBS = List.of("hint", "help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "enable", "disable", "calm", "pokertest", "smitetest", "tabletest", "honey");
 
     private final FriendNPCsPlugin plugin;
 
@@ -57,12 +57,13 @@ final class FriendsCommand implements TabExecutor {
             plugin.vote().status(sender);
             return true;
         }
-        if (args.length == 0) {
+        if (args.length == 0 || List.of("hint", "hints", "status", "progress").contains(sub)) {
             status(sender);
             return true;
         }
         if (!sub.equals("help") && !sender.hasPermission("friendnpcs.admin")) {
-            msg(sender, "You don't have permission.", NamedTextColor.RED);
+            if (SUBS.contains(sub)) msg(sender, "That one's for ops. /friends shows your friends and hints.", NamedTextColor.RED);
+            else status(sender); // anything else just shows your friends and hints
             return true;
         }
         switch (sub) {
@@ -354,7 +355,7 @@ final class FriendsCommand implements TabExecutor {
     }
 
     private void help(CommandSender s) {
-        msg(s, "/friends - friendship + status", NamedTextColor.GRAY);
+        msg(s, "/friends (or /friends hint) - friendship, hints and what's next with each friend", NamedTextColor.GRAY);
         msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
         msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
         msg(s, "/friends calm [player] - forgive them, clear the friends' effects and summons", NamedTextColor.GRAY);
@@ -502,7 +503,7 @@ final class FriendsCommand implements TabExecutor {
         if (args.length == 2 && args[0].equalsIgnoreCase("vote")) out.addAll(List.of("off", "on", "status"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("tips")) out.addAll(List.of("off", "on", "now"));
         else if (!sender.hasPermission("friendnpcs.admin")) {
-            if (args.length == 1) out.addAll(List.of("help", "vote", "tips"));
+            if (args.length == 1) out.addAll(List.of("hint", "help", "vote", "tips"));
         } else if (args.length == 1) out.addAll(SUBS);
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "smitetest").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);

@@ -137,7 +137,7 @@ final class Tips implements Listener {
                 "Sneak + F opens the Book of Friends, wherever you are.");
         tip("off", 3, always, "Tips show up now and then. /friends tips off hides them.");
         tip("status", 2, always, "/friends shows where you stand with each friend.");
-        tip("missing", 2, p -> !allFound(), "Not everyone's shown up yet. /friends hints at who's missing.");
+        tip("missing", 2, p -> !allFound(), "Not everyone's shown up yet. /friends hint shows who's missing.");
         tip("riddles", 1, p -> !allFound() && plugin.getConfig().getBoolean("guide-book", true),
                 "The book's first pages are riddles: how each friend turns up.");
 
