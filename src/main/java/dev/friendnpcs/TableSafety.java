@@ -42,7 +42,7 @@ final class TableSafety implements Listener {
     }
 
     static boolean playing(UUID id) {
-        return CashTable.isSeated(id) || Poker.isPlaying(id);
+        return CashTable.isSeated(id) || Poker.isPlaying(id) || LifeGame.active(id);
     }
 
     /** A hostile mob that isn't one of ours (bosses, bees, friends' fighters). */

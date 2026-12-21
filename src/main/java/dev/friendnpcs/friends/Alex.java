@@ -153,6 +153,33 @@ public final class Alex extends WalkingFriend {
     }
 
     @Override
+    protected void onGhostNearby(Player ghost) {
+        super.onGhostNearby(ghost);
+        Location g = ghost.getLocation();
+        for (NpcBody b : followers) {
+            if (!b.isValid()) continue;
+            Location here = b.location();
+            double dx = here.getX() - g.getX(), dz = here.getZ() - g.getZ();
+            double len = Math.hypot(dx, dz);
+            if (len < 0.01) { dx = 1; dz = 0; len = 1; }
+            b.moveTo(new Location(here.getWorld(), here.getX() + (dx / len) * 7.0, here.getY(), here.getZ() + (dz / len) * 7.0), 1.4);
+            here.getWorld().spawnParticle(Particle.SPLASH, here.clone().add(0, 1.7, 0), 3, 0.2, 0.15, 0.2, 0.03);
+        }
+    }
+
+    @Override
+    public void scareInteraction(Player p, Entity clicked) {
+        int i = followerIndex(clicked);
+        if (i < 0) {
+            super.scareInteraction(p, clicked);
+            return;
+        }
+        onGhostNearby(p);
+        plugin.ghost().repel(p, Component.text(followerNames.get(i), NamedTextColor.LIGHT_PURPLE),
+                followers.get(i).location(), plugin.ghost().scaredLine("alex_girl"));
+    }
+
+    @Override
     public void interactWith(Player p, Entity clicked) {
         int i = followerIndex(clicked);
         if (i < 0) {

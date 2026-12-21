@@ -148,6 +148,8 @@ public abstract class Friend {
         return body != null && body.owns(e);
     }
 
+    private final Map<UUID, Long> ghostScareMs = new HashMap<>();
+
     /** Called every tick while spawned. */
     public void tick(long tick) {
         body.sync();
@@ -157,6 +159,16 @@ public abstract class Friend {
                 hurt = 0;
                 hideHealthBar();
             }
+            Player ghost = nearestGhost(8);
+            if (ghost != null) {
+                onGhostNearby(ghost);
+                long now = System.currentTimeMillis();
+                if (ghostScareMs.getOrDefault(ghost.getUniqueId(), 0L) <= now) {
+                    ghostScareMs.put(ghost.getUniqueId(), now + 14_000L);
+                    plugin.ghost().repel(ghost, nameComponent(), body.location(), plugin.ghost().scaredLine(id));
+                }
+                return;
+            }
             secondTick();
             maybeIdleLine();
         }
@@ -164,11 +176,40 @@ public abstract class Friend {
 
     protected void secondTick() {}
 
+    protected void onGhostNearby(Player ghost) {
+        Location here = body.location();
+        Location g = ghost.getLocation();
+        double dx = here.getX() - g.getX(), dz = here.getZ() - g.getZ();
+        float awayYaw = (float) Math.toDegrees(Math.atan2(-dx, dz)) + rng().nextFloat(-25f, 25f);
+        body.faceYaw(awayYaw);
+        here.getWorld().spawnParticle(Particle.SPLASH, here.clone().add(0, 1.8, 0), 4, 0.25, 0.15, 0.25, 0.03);
+    }
+
+    protected boolean isGhost(Player p) {
+        return plugin.ghost() != null && plugin.ghost().isGhost(p);
+    }
+
+    protected Player nearestGhost(double radius) {
+        if (body == null || plugin.ghost() == null) return null;
+        Location here = body.location();
+        Player best = null;
+        double bestD = radius * radius;
+        for (Player p : here.getNearbyPlayers(radius)) {
+            if (!plugin.ghost().isGhost(p)) continue;
+            double d = p.getLocation().distanceSquared(here);
+            if (d <= bestD) {
+                bestD = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
     private void maybeIdleLine() {
         long now = System.currentTimeMillis();
         if (now < nextIdleLineMs) return;
         nextIdleLineMs = now + rng().nextLong(40_000, 90_000);
-        if (!nearbyPlayers(12).isEmpty()) say(pick(lines("idle-lines")));
+        if (nearbyPlayers(12).stream().anyMatch(p -> !isGhost(p))) say(pick(lines("idle-lines")));
     }
 
     // ---------------------------------------------------------------- talking
@@ -248,6 +289,7 @@ public abstract class Friend {
         Player best = null;
         double bestD = radius * radius;
         for (Player p : here.getNearbyPlayers(radius)) {
+            if (isGhost(p)) continue;
             double d = p.getLocation().distanceSquared(here);
             if (d <= bestD) {
                 bestD = d;
@@ -258,6 +300,13 @@ public abstract class Friend {
     }
 
     // ---------------------------------------------------------------- interaction
+
+    /** Right-click on one of this friend's entities while cursed as a ghost. */
+    public void scareInteraction(Player p, Entity clicked) {
+        if (plugin.ghost() == null || body == null) return;
+        onGhostNearby(p);
+        plugin.ghost().repel(p, nameComponent(), body.location(), plugin.ghost().scaredLine(id));
+    }
 
     /** Right-click on one of this friend's entities (Derek routes his girlfriends here). */
     public void interactWith(Player p, Entity clicked) {

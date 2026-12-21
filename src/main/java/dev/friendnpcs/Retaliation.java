@@ -53,7 +53,7 @@ public final class Retaliation implements Listener {
     private final Map<String, Grudge> grudges = new HashMap<>();
     private final Map<UUID, String> smitten = new HashMap<>(); // victim -> death message
     private final Map<UUID, Long> fighting = new HashMap<>();  // player -> last time they traded hits with a friend
-    private final java.util.Set<UUID> staked = new java.util.HashSet<>(); // lost a Bet Your Life game: that death counts
+    private final java.util.Set<UUID> betLoss = new java.util.HashSet<>(); // lost a Bet Your Life game: keep items, become a ghost
     private final NamespacedKey damageKey;
     private final Finishers finishers;
 
@@ -150,6 +150,7 @@ public final class Retaliation implements Listener {
             }
         }
         p.setFireTicks(0);
+        if (plugin.ghost() != null && plugin.ghost().isGhost(p)) plugin.ghost().cure(p, true);
         return removed;
     }
 
@@ -516,10 +517,17 @@ public final class Retaliation implements Listener {
         fighting.put(p.getUniqueId(), System.currentTimeMillis());
     }
 
-    /** Alex is collecting on a Bet Your Life game: this death is the bet, so it costs the usual. */
+    /** Alex is collecting on a Bet Your Life game: keep your stuff, become a ghost for a Minecraft day. */
+    public void betLifeLoss(Player p) {
+        UUID id = p.getUniqueId();
+        betLoss.add(id);
+        later(20L * 30, () -> betLoss.remove(id));
+        if (plugin.ghost() != null) plugin.ghost().curse(p);
+    }
+
+    /** Backwards-compatible alias kept for callers: delegates to betLifeLoss. */
     public void stake(Player p) {
-        staked.add(p.getUniqueId());
-        later(20L * 30, () -> staked.remove(p.getUniqueId()));
+        betLifeLoss(p);
     }
 
     @EventHandler
@@ -531,19 +539,28 @@ public final class Retaliation implements Listener {
             e.deathMessage(Component.text(by, NamedTextColor.RED));
         }
         Long last = fighting.remove(id);
-        boolean bet = staked.remove(id);
+        boolean bet = betLoss.remove(id);
         boolean inFight = by != null || finishers.busy(id)
                 || (last != null && System.currentTimeMillis() - last < 20_000);
-        if (inFight && !bet && plugin.getConfig().getBoolean("retaliation.keep-inventory", true)) {
-            // dying to a friend doesn't cost you your stuff or your levels
+        if ((inFight || bet) && plugin.getConfig().getBoolean("retaliation.keep-inventory", true)) {
+            // dying to a friend (or losing Bet Your Life) doesn't cost you your stuff or your levels
             e.setKeepInventory(true);
             e.getDrops().clear();
             e.setKeepLevel(true);
             e.setDroppedExp(0);
-            later(30L, () -> {
-                if (p.isOnline()) p.sendMessage(Component.text("You kept your inventory and levels. Fighting friends never takes your stuff.",
-                        NamedTextColor.GRAY));
-            });
+            if (bet) {
+                later(30L, () -> {
+                    if (p.isOnline()) p.sendMessage(Component.text(
+                            "You kept your inventory, but losing Bet Your Life turned you into a ghost for a Minecraft day.",
+                            NamedTextColor.AQUA));
+                });
+            } else {
+                later(30L, () -> {
+                    if (p.isOnline()) p.sendMessage(Component.text(
+                            "You kept your inventory and levels. Fighting friends never takes your stuff.",
+                            NamedTextColor.GRAY));
+                });
+            }
         }
     }
 

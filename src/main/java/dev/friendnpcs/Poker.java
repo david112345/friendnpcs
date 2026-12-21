@@ -148,6 +148,10 @@ public final class Poker implements Listener {
 
     /** The casino's "High Stakes" button. Checks the requirements, takes the buy-in and deals. */
     public static void sitDown(FriendNPCsPlugin plugin, Player p, Friend alex) {
+        if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
+            p.sendMessage(Component.text("<Alex> no ghosts at my tables. come back when you're alive again.", NamedTextColor.GREEN));
+            return;
+        }
         if (seated(p)) {
             reopen(p);
             return;
@@ -220,6 +224,10 @@ public final class Poker implements Listener {
 
     /** Asks first. It's your life. */
     public static void offerLife(FriendNPCsPlugin plugin, Player p, Friend alex) {
+        if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
+            p.sendMessage(Component.text("<Alex> no ghosts at my tables. come back when you're alive again.", NamedTextColor.GREEN));
+            return;
+        }
         if (seated(p)) {
             reopen(p);
             return;
@@ -228,6 +236,7 @@ public final class Poker implements Listener {
             CashTable.reopen(p);
             return;
         }
+        if (LifeGame.active(p.getUniqueId())) return;
         if (!plugin.getConfig().getBoolean("poker.life.enabled", true)) return;
         if (!broke(plugin, p)) {
             p.sendMessage(Component.text("<Alex> you've got emeralds. play for those. lives are for broke people",
@@ -244,15 +253,16 @@ public final class Poker implements Listener {
             return;
         }
         int reward = plugin.getConfig().getInt("poker.life.reward-emeralds", 40);
+        int chips = plugin.getConfig().getInt("poker.life.chips", 100);
+        int ghostMin = plugin.getConfig().getInt("poker.life.ghost-minutes", 20);
         var nl = Component.newline();
-        Component body = Component.text().append(Component.text("Your life against Alex's.", NamedTextColor.RED)
+        Component body = Component.text().append(Component.text("HELL'S TABLE: Bet Your Life.", NamedTextColor.RED)
                         .decorate(TextDecoration.BOLD)).append(nl).append(nl)
-                .append(Component.text("Heads-up Hold'em, same rules as High Stakes. No buy-in. No cheating.", NamedTextColor.GRAY)).append(nl)
-                .append(Component.text("Lose all your chips and Alex kills you. Your stuff drops where you die.", NamedTextColor.GRAY)).append(nl)
-                .append(Component.text("Take all of his and Alex dies. He drops his life savings (" + reward
-                        + " emeralds) and comes back in a few minutes.", NamedTextColor.GRAY)).append(nl)
-                .append(Component.text("Walking away halfway counts as losing.", NamedTextColor.GRAY)).append(nl).append(nl)
-                .append(Component.text("Alex: \"you sure? I've never lost a life game. mostly because nobody's played one\"",
+                .append(Component.text("You get dragged to Hell to play 5-seat No-Limit Hold'em against Alex + 3 of his girls in vex form.", NamedTextColor.GRAY)).append(nl)
+                .append(Component.text(chips + " starting chips each, blinds escalate, NO rebuys, NO cheating. They play near-GTO.", NamedTextColor.GRAY)).append(nl)
+                .append(Component.text("Bust (or quit): you keep your inventory, get executed, and turn into a GHOST for " + ghostMin + " minutes (1 Minecraft day) — every NPC is terrified of you.", NamedTextColor.AQUA)).append(nl)
+                .append(Component.text("Bust Alex: he dies back in the overworld and drops " + reward + " emeralds.", NamedTextColor.GOLD)).append(nl).append(nl)
+                .append(Component.text("Alex: \"you sure? nobody beats the hell table.\"",
                         NamedTextColor.GREEN)).build();
         List<Button> b = new ArrayList<>();
         b.add(new Button("Bet my life", pl -> startLife(plugin, pl, alex)));
@@ -261,17 +271,12 @@ public final class Poker implements Listener {
     }
 
     private static void startLife(FriendNPCsPlugin plugin, Player p, Friend alex) {
-        if (seated(p) || CashTable.seated(p) || !broke(plugin, p) || alex == null || !alex.isSpawned()) {
+        if (seated(p) || CashTable.seated(p) || LifeGame.active(p.getUniqueId()) || !broke(plugin, p) || alex == null || !alex.isSpawned()) {
             p.closeDialog();
             return;
         }
-        Poker t = new Poker(plugin, alex, p, 0, 0, true);
-        TABLES.put(p.getUniqueId(), t);
-        p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.4f);
-        alex.say(pick("bet. your life, my life. let's see who's got more to lose",
-                "okay. if I lose, tell the 9 I loved them. I won't lose though",
-                "life for a life. this is the most fun I've had all week"));
-        t.newHand();
+        p.closeDialog();
+        LifeGame.start(plugin, p, alex, false);
     }
 
     private Player player() {

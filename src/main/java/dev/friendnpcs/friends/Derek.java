@@ -148,6 +148,7 @@ public final class Derek extends WalkingFriend {
         Player best = null;
         double bestD = r * r;
         for (Player p : l.getNearbyPlayers(r)) {
+            if (isGhost(p)) continue;
             double dd = p.getLocation().distanceSquared(l);
             if (dd <= bestD) {
                 bestD = dd;
@@ -159,6 +160,33 @@ public final class Derek extends WalkingFriend {
 
     private List<String> gfLines(String key) {
         return plugin.getConfig().getStringList("friends.girlfriend." + key);
+    }
+
+    @Override
+    protected void onGhostNearby(Player ghost) {
+        super.onGhostNearby(ghost);
+        Location gLoc = ghost.getLocation();
+        for (Girlfriend g : girlfriends) {
+            if (!g.body.isValid()) continue;
+            Location here = g.body.location();
+            double dx = here.getX() - gLoc.getX(), dz = here.getZ() - gLoc.getZ();
+            double len = Math.hypot(dx, dz);
+            if (len < 0.01) { dx = 1; dz = 0; len = 1; }
+            g.body.moveTo(new Location(here.getWorld(), here.getX() + (dx / len) * 7.0, here.getY(), here.getZ() + (dz / len) * 7.0), 1.4);
+            here.getWorld().spawnParticle(Particle.SPLASH, here.clone().add(0, 1.8, 0), 3, 0.2, 0.15, 0.2, 0.03);
+        }
+    }
+
+    @Override
+    public void scareInteraction(Player p, Entity clicked) {
+        Girlfriend g = girlfriendFor(clicked);
+        if (g == null) {
+            super.scareInteraction(p, clicked);
+            return;
+        }
+        onGhostNearby(p);
+        plugin.ghost().repel(p, Component.text(g.name, NamedTextColor.LIGHT_PURPLE),
+                g.body.location(), plugin.ghost().scaredLine("derek_gf"));
     }
 
     // ---------------------------------------------------------------- interaction

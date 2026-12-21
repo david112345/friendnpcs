@@ -37,6 +37,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private Retaliation retaliation;
     private HoneyKeeper honey;
     private Tips tips;
+    private GhostCurse ghost;
 
     public static FriendNPCsPlugin get() {
         return instance;
@@ -60,6 +61,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     Tips tips() {
         return tips;
+    }
+
+    public GhostCurse ghost() {
+        return ghost;
     }
 
     public HoneyKeeper honey() {
@@ -157,9 +162,13 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(CashTable.listener(), this);
         getServer().getPluginManager().registerEvents(TableScene.listener(), this);
         getServer().getPluginManager().registerEvents(new TableSafety(this), this);
+        getServer().getPluginManager().registerEvents(LifeGame.listener(), this);
+        getServer().getPluginManager().registerEvents(HousePreview.listener(), this);
         for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) TableScene.restoreHands(this, online); // after a reload
         retaliation = new Retaliation(this);
         getServer().getPluginManager().registerEvents(retaliation, this);
+        ghost = new GhostCurse(this);
+        getServer().getPluginManager().registerEvents(ghost, this);
         houses = new Houses(this);
         getServer().getPluginManager().registerEvents(houses, this);
         cars = new Cars(this);
@@ -188,6 +197,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, bosses::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, honey::tick, 40L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, ghost::tick, 10L, 10L);
         Bukkit.getScheduler().runTaskTimer(this, guide::enforceAll, 60L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, tips::tick, 400L, 400L);
         Bukkit.getScheduler().runTaskTimer(this, houses::autoTick, 200L, 40L);
@@ -199,7 +209,11 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         dev.friendnpcs.intro.Scene.stopAll();
         Poker.stopAll();
         CashTable.stopAll();
+        LifeGame.stopAll();
+        HousePreview.stopAll();
+        TempBuild.undoAll();
         if (bosses != null) bosses.stopAll();
+        if (ghost != null) ghost.stopAll();
         if (skinPack != null) skinPack.stop();
         if (cars != null) cars.despawn();
         if (friends != null) friends.despawnAll();

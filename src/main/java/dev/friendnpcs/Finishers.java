@@ -84,6 +84,16 @@ final class Finishers {
         Scene s = new Scene(f, victim, ++nextToken);
         running.put(victim.getUniqueId(), s.token);
         if (f.isSpawned()) f.say(line);
+        if (plugin.getConfig().getBoolean("retaliation.finisher-music", true)) {
+            ExecutionMusic.Theme theme = switch (f.id) {
+                case "luke" -> ExecutionMusic.Theme.LUKE;
+                case "alex" -> ExecutionMusic.Theme.ALEX;
+                case "derek" -> ExecutionMusic.Theme.DEREK;
+                case "cooper" -> ExecutionMusic.Theme.COOPER;
+                default -> ExecutionMusic.Theme.LANDON;
+            };
+            s.music = ExecutionMusic.start(plugin, () -> s.anchor, s::musicListeners, theme, 0.9f);
+        }
         switch (f.id) {
             case "luke" -> luke(s);
             case "alex" -> alex(s);
@@ -442,7 +452,17 @@ final class Finishers {
         final Location anchor;
         final List<Entity> owned = new ArrayList<>();
         final List<BukkitTask> tasks = new ArrayList<>();
+        ExecutionMusic.Track music;
         boolean ended;
+
+        java.util.Collection<Player> musicListeners() {
+            List<Player> out = new ArrayList<>();
+            for (Player pl : w.getPlayers()) {
+                if (pl.getLocation().distanceSquared(anchor) <= 24 * 24) out.add(pl);
+            }
+            if (player != null && player.isOnline() && !out.contains(player)) out.add(player);
+            return out;
+        }
 
         Scene(Friend f, LivingEntity victim, int token) {
             this.f = f;
@@ -579,6 +599,10 @@ final class Finishers {
         }
 
         void kill(String how) {
+            if (music != null) {
+                music.drop(victim.getLocation(), musicListeners());
+                music = null;
+            }
             String name = player != null ? player.getName() : victim.getName();
             killer.killing(victim.getUniqueId(), name + how);
             victim.setNoDamageTicks(0);
@@ -595,6 +619,10 @@ final class Finishers {
         void end() {
             if (ended) return;
             ended = true;
+            if (music != null) {
+                music.stop();
+                music = null;
+            }
             Integer t = running.get(victim.getUniqueId());
             if (t != null && t == token) running.remove(victim.getUniqueId());
             for (BukkitTask t2 : tasks) t2.cancel();

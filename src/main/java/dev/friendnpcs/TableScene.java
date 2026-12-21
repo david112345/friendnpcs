@@ -20,6 +20,7 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.entity.Vex;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -69,7 +70,10 @@ final class TableScene implements Listener {
     private static int open;
 
     /** What a seat looks like: who sits there and in which place round the table. */
-    record SeatLook(String name, NpcBody.Skin skin, TextColor color, int slot, boolean human) {
+    record SeatLook(String name, NpcBody.Skin skin, TextColor color, int slot, boolean human, boolean vex) {
+        SeatLook(String name, NpcBody.Skin skin, TextColor color, int slot, boolean human) {
+            this(name, skin, color, slot, human, false);
+        }
     }
 
     private final FriendNPCsPlugin plugin;
@@ -86,9 +90,11 @@ final class TableScene implements Listener {
     private final double[] phi;            // each place's angle round the seat ring, spaced evenly along it
     private final Vector u, n0;            // the table's long axis (your right) and the way to you
     private final List<Entity> props = new ArrayList<>();
-    private final List<NpcBody> bodies = new ArrayList<>(); // index = seat (null for you)
+    private final List<NpcBody> bodies = new ArrayList<>(); // index = seat (null for you or vex)
+    private final List<Vex> vexes = new ArrayList<>();      // index = seat (non-null for vex girls)
     private final List<TextDisplay> tags = new ArrayList<>();
     private final List<ItemDisplay> boardCards = new ArrayList<>();
+    private final boolean hell;
     private Mannequin dealer;
     private TextDisplay potTag;
     private final Map<UUID, ItemDisplay> chairs = new HashMap<>(); // what each player sits on
@@ -98,11 +104,16 @@ final class TableScene implements Listener {
     private boolean removed, counted;
 
     private TableScene(FriendNPCsPlugin plugin, Friend alex, UUID pid, Location at, List<SeatLook> looks) {
+        this(plugin, alex, pid, at, looks, false);
+    }
+
+    private TableScene(FriendNPCsPlugin plugin, Friend alex, UUID pid, Location at, List<SeatLook> looks, boolean hell) {
         this.plugin = plugin;
         this.alex = alex;
         this.pid = pid;
         this.w = at.getWorld();
         this.looks = looks;
+        this.hell = hell;
         this.places = looks.size() + 1;
         this.dealerPlace = places / 2;
         // A real table is about twice as long as it's wide; it gets longer with more seats.
@@ -144,10 +155,22 @@ final class TableScene implements Listener {
     }
 
     static TableScene build(FriendNPCsPlugin plugin, Friend alex, Player p, List<SeatLook> looks) {
-        TableScene t = new TableScene(plugin, alex, p.getUniqueId(), p.getLocation(), looks);
+        TableScene t = new TableScene(plugin, alex, p.getUniqueId(), p.getLocation(), looks, false);
         BY_PLAYER.put(p.getUniqueId(), t);
         t.counted = true;
         if (open++ == 0 && alex != null) alex.setAway(true); // he's at the table now
+        t.stashHands(p);
+        t.buildTable();
+        t.seatEveryone(p);
+        t.startHiding();
+        return t;
+    }
+
+    static TableScene buildHell(FriendNPCsPlugin plugin, Friend alex, Player p, Location at, List<SeatLook> looks) {
+        TableScene t = new TableScene(plugin, alex, p.getUniqueId(), at, looks, true);
+        BY_PLAYER.put(p.getUniqueId(), t);
+        t.counted = true;
+        if (open++ == 0 && alex != null) alex.setAway(true);
         t.stashHands(p);
         t.buildTable();
         t.seatEveryone(p);
@@ -251,17 +274,21 @@ final class TableScene implements Listener {
     private void buildTable() {
         float yawU = (float) Math.toDegrees(Math.atan2(u.getZ(), u.getX()));
         double half = A - B; // the straight middle part, each way from the centre
+        Material legMat = hell ? Material.POLISHED_BLACKSTONE : Material.DARK_OAK_LOG;
+        Material trimMat = hell ? Material.CRIMSON_PLANKS : Material.DARK_OAK_PLANKS;
+        Material feltMat = hell ? Material.RED_WOOL : Material.GREEN_WOOL;
+        Material railMat = hell ? Material.NETHER_BRICKS : Material.BLACK_WOOL;
         // two pedestals under the ends
         for (int side : new int[]{-1, 1}) {
             Location foot = center.clone().add(u.clone().multiply(side * half * 0.7));
-            block(foot, Material.DARK_OAK_LOG.createBlockData(), 0.35f, (float) (TOP - 0.06), 0.35f, yawU);
-            block(foot, Material.DARK_OAK_PLANKS.createBlockData(), 0.8f, 0.08f, 0.5f, yawU);
+            block(foot, legMat.createBlockData(), 0.35f, (float) (TOP - 0.06), 0.35f, yawU);
+            block(foot, trimMat.createBlockData(), 0.8f, 0.08f, 0.5f, yawU);
         }
-        // a stadium top (a long middle and round ends): a wooden rail round green felt
+        // a stadium top (a long middle and round ends): a wooden/stone rail round felt
         float rim = 0.14f;
         for (int layer = 0; layer < 2; layer++) {
             boolean felt = layer == 1;
-            BlockData data = (felt ? Material.GREEN_WOOL : Material.DARK_OAK_PLANKS).createBlockData();
+            BlockData data = (felt ? feltMat : trimMat).createBlockData();
             float grow = felt ? 0 : rim;
             Location y = center.clone().add(0, felt ? TOP : TOP - 0.1, 0);
             float sy = felt ? 0.02f : 0.1f;
@@ -275,15 +302,15 @@ final class TableScene implements Listener {
         // the rail is a little higher than the felt, like a padded edge
         for (int side : new int[]{-1, 1}) {
             Location edge = center.clone().add(n0.clone().multiply(side * (B + rim / 2))).add(0, TOP, 0);
-            block(edge, Material.BLACK_WOOL.createBlockData(), (float) (2 * half), 0.05f, rim, yawU);
+            block(edge, railMat.createBlockData(), (float) (2 * half), 0.05f, rim, yawU);
         }
         // chairs (not at the dealer's spot)
         for (int slot = 0; slot < places; slot++) {
             if (slot == dealerPlace) continue;
             Location c = place(slot, R, 0);
-            block(c, Material.DARK_OAK_PLANKS.createBlockData(), 0.55f, 0.42f, 0.55f, (float) Math.toDegrees(angle(slot)));
+            block(c, trimMat.createBlockData(), 0.55f, 0.42f, 0.55f, (float) Math.toDegrees(angle(slot)));
             Location back = place(slot, R + 0.28, 0.42);
-            block(back, Material.DARK_OAK_PLANKS.createBlockData(), 0.55f, 0.55f, 0.08f, (float) Math.toDegrees(angle(slot)) + 90);
+            block(back, trimMat.createBlockData(), 0.55f, 0.55f, 0.08f, (float) Math.toDegrees(angle(slot)) + 90);
         }
         potTag = text(center.clone().add(0, TOP + 0.55, 0), Component.empty());
     }
@@ -324,19 +351,40 @@ final class TableScene implements Listener {
             Location c = place(look.slot(), R, 0.5);
             if (look.human() && p != null) {
                 bodies.add(null);
+                vexes.add(null);
                 sitIn(bodies.size() - 1, p);
+            } else if (look.vex()) {
+                bodies.add(null);
+                Location vl = place(look.slot(), R, 0.95);
+                Vex v = w.spawn(vl, Vex.class, x -> {
+                    x.setAI(false);
+                    x.setGravity(false);
+                    x.setInvulnerable(true);
+                    x.setSilent(true);
+                    x.setRemoveWhenFarAway(false);
+                    x.setCollidable(false);
+                    x.setCharging(false);
+                    x.customName(Component.text(look.name(), look.color()));
+                    x.setCustomNameVisible(false);
+                    x.getEquipment().setItemInMainHandDropChance(0);
+                    x.getEquipment().setItemInOffHandDropChance(0);
+                });
+                own(v);
+                vexes.add(v);
             } else {
                 NpcBody b = NpcBody.sitter(c, 0.0, "cash:" + pid, Component.text(look.name(), look.color()), look.skin());
                 b.skin().setCustomNameVisible(false);
                 bodies.add(b);
+                vexes.add(null);
             }
             tags.add(text(place(look.slot(), R, 2.15), Component.text(look.name(), look.color())));
         }
         // the dealer stands at the head of the table
         Location d = place(dealerPlace, R - 0.15, 0);
-        String name = plugin.getConfig().getString("poker.cash.dealer.name", "Jynxzi");
+        String name = plugin.getConfig().getString("poker.cash.dealer.name", "Jynxzi") + (hell ? " (Hell)" : "");
         dealer = w.spawn(d, Mannequin.class, m -> {
-            m.customName(Component.text(name, NamedTextColor.GOLD).append(Component.text(" (dealer)", NamedTextColor.GRAY)));
+            m.customName(Component.text(name, hell ? NamedTextColor.RED : NamedTextColor.GOLD)
+                    .append(Component.text(" (dealer)", NamedTextColor.GRAY)));
             m.setCustomNameVisible(true);
             m.setDescription(null);
             m.setImmovable(true);
@@ -350,7 +398,7 @@ final class TableScene implements Listener {
         });
         own(dealer);
         w.playSound(center, Sound.BLOCK_WOOD_PLACE, 1f, 0.8f);
-        w.spawnParticle(Particle.HAPPY_VILLAGER, center.clone().add(0, TOP + 0.3, 0), 30, 1.2, 0.2, 1.2);
+        w.spawnParticle(hell ? Particle.SOUL_FIRE_FLAME : Particle.HAPPY_VILLAGER, center.clone().add(0, TOP + 0.3, 0), 30, 1.2, 0.2, 1.2, 0.02);
     }
 
     // ================================================================ players coming and going
@@ -521,6 +569,20 @@ final class TableScene implements Listener {
 
     /** A bot's hands: face down, face up, or nothing (folded). */
     void theirCards(int seatIndex, int[] hole, boolean inHand, boolean faceUp) {
+        if (seatIndex < vexes.size() && vexes.get(seatIndex) != null && vexes.get(seatIndex).isValid()) {
+            var veq = vexes.get(seatIndex).getEquipment();
+            if (!inHand) {
+                veq.setItemInMainHand(null);
+                veq.setItemInOffHand(null);
+            } else if (faceUp) {
+                veq.setItemInMainHand(card(hole[0]));
+                veq.setItemInOffHand(card(hole[1]));
+            } else {
+                veq.setItemInMainHand(back());
+                veq.setItemInOffHand(back());
+            }
+            return;
+        }
         NpcBody b = bodies.get(seatIndex);
         if (b == null || !b.isValid()) return;
         var eq = b.skin().getEquipment();
@@ -730,6 +792,11 @@ final class TableScene implements Listener {
         tags.get(seatIndex).text(badge == null ? all : badge.append(Component.newline()).append(all));
         NpcBody b = bodies.get(seatIndex);
         if (b != null && b.isValid()) b.skin().setGlowing(turn);
+        if (seatIndex < vexes.size() && vexes.get(seatIndex) != null && vexes.get(seatIndex).isValid()) {
+            Vex v = vexes.get(seatIndex);
+            v.setGlowing(turn);
+            v.setCharging(turn);
+        }
     }
 
     // ================================================================ moments
@@ -928,6 +995,7 @@ final class TableScene implements Listener {
         A = B = 0;
         phi = new double[0];
         u = n0 = new Vector();
+        hell = false;
     }
 
     private static boolean at(Entity e) {
@@ -941,7 +1009,9 @@ final class TableScene implements Listener {
         if (t != null && !t.removed && !t.standingUp.contains(e.getEntity().getUniqueId())
                 && t.chairs.get(e.getEntity().getUniqueId()) == e.getDismounted()) {
             e.setCancelled(true);
-            ((Player) e.getEntity()).sendActionBar(Component.text("Cash out between hands to leave the table.", NamedTextColor.YELLOW));
+            ((Player) e.getEntity()).sendActionBar(Component.text(
+                    t.hell ? "Use 'Give up' in the menu to leave (counts as losing)."
+                            : "Cash out between hands to leave the table.", NamedTextColor.YELLOW));
             CashTable.reopen((Player) e.getEntity());
         }
     }
@@ -985,6 +1055,10 @@ final class TableScene implements Listener {
             TableScene t = ofEntity(e.getRightClicked());
             if (t == null) return;
             e.setCancelled(true);
+            if (t.hell) {
+                e.getPlayer().sendMessage(Component.text("You can't sit in on a Bet Your Life game.", NamedTextColor.RED));
+                return;
+            }
             if (e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) CashTable.requestJoin(e.getPlayer(), t.pid);
             return;
         }

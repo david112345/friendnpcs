@@ -13,6 +13,7 @@ final class BossLoot {
             case "alex" -> Items.Kind.LUCKY_POD;
             case "derek" -> Items.Kind.BLACK_BOOK;
             case "cooper" -> Items.Kind.DADS_PITCHFORK;
+            case "honeykeeper" -> Items.Kind.BEE_CROWN;
             default -> Items.Kind.LANDONS_STASH;
         };
     }
@@ -27,6 +28,7 @@ final class BossLoot {
             case "alex" -> "Alex's Lucky Snus Tin (offhand: some hits just miss you)";
             case "derek" -> "Derek's Little Black Book (calls his exes to fight for you)";
             case "cooper" -> "Dad's Pitchfork (a brutal trident; crops grow around you)";
+            case "honeykeeper" -> "Crown of the Hive (helmet: sends angry bees after enemies you hit; bees never sting you)";
             default -> "Landon's Stash (heals and shields you, never runs out)";
         };
     }
@@ -37,6 +39,7 @@ final class BossLoot {
             case "alex" -> "the House";
             case "derek" -> "the Player";
             case "cooper" -> "the Farmhand";
+            case "honeykeeper" -> "the Sovereign of the Hive";
             default -> "the Algorithm";
         };
     }
@@ -51,6 +54,8 @@ final class BossLoot {
                     + "while two of his girlfriends are around, he can't be hurt. Plus spinning breakup beams.";
             case "cooper" -> "Pitchforks, hay bales down lanes (one lane is always clear), and ground pounds. Jump over the "
                     + "shockwave. Later: his dad (Cooper takes half damage while Dad's up), eggs, and a tornado.";
+            case "honeykeeper" -> "Comb fans, sticky honey-drip circles that slow you, and royal bee swarms. Later: a sweeping "
+                    + "serenade beam and rhythmic slow-jam shockwaves to jump. Phase 3: nectar storm and sticky charges.";
             default -> "Walls of bullets with one gap (look for the sparkles), smoke rings to jump, homing hearts. Later: ??? "
                     + "dashes at you (hit either, they share health), and a hotbox: stay in the clean air.";
         };

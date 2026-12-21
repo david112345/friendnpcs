@@ -100,6 +100,16 @@ public final class Bosses implements Listener {
         return plugin.getConfig().getInt("bosses.friendship-needed", 75);
     }
 
+    int honeyBlocksNeeded() {
+        return plugin.getConfig().getInt("bosses.honey-blocks-to-fight", 16);
+    }
+
+    private List<Friend> contenders() {
+        List<Friend> l = new ArrayList<>(plugin.friends().all());
+        if (plugin.honey() != null && plugin.honey().enabled()) l.add(plugin.honey().identity());
+        return l;
+    }
+
     /** True while a friend is busy being a boss (FriendManager keeps them despawned). */
     public boolean busy(String friendId) {
         return fights.containsKey(friendId);
@@ -136,14 +146,19 @@ public final class Bosses implements Listener {
 
     public void stopAll() {
         for (BossFight f : new ArrayList<>(fights.values())) {
-            // the server's stopping or someone voted the mod off: give the tokens back
+            // the server's stopping or someone voted the mod off: give the entry cost back
             try {
                 Integer n = paid.remove(f.friend.id);
                 Player p = f.starter == null ? null : Bukkit.getPlayer(f.starter);
                 if (n != null && p != null) {
-                    ItemStack refund = Items.create(f.friend.tokenItem(), 1);
-                    for (int i = 0; i < n; i++) Friend.give(p, refund.clone());
-                    p.sendMessage(Component.text("The fight was called off. Your tokens are back.", NamedTextColor.GRAY));
+                    if (f.friend.id.equals(HoneyKeeper.ID)) {
+                        Friend.give(p, new ItemStack(Material.HONEY_BLOCK, n));
+                        p.sendMessage(Component.text("The fight was called off. Your honey blocks are back.", NamedTextColor.GRAY));
+                    } else {
+                        ItemStack refund = Items.create(f.friend.tokenItem(), 1);
+                        for (int i = 0; i < n; i++) Friend.give(p, refund.clone());
+                        p.sendMessage(Component.text("The fight was called off. Your tokens are back.", NamedTextColor.GRAY));
+                    }
                 }
                 f.end(false);
             } catch (Throwable ex) {
@@ -243,6 +258,9 @@ public final class Bosses implements Listener {
                             || m == Material.RED_TULIP || m == Material.POTTED_POPPY || m == Material.POTTED_RED_TULIP) >= 6);
             case "cooper" -> new Check("The farm: 8+ Hay Bales and a Composter",
                     n(c, m -> m == Material.HAY_BLOCK) >= 8 && n(c, m -> m == Material.COMPOSTER) >= 1);
+            case "honeykeeper" -> new Check("The apiary: 4+ Beehives/Bee Nests and 4+ Honey Blocks",
+                    n(c, m -> m == Material.BEEHIVE || m == Material.BEE_NEST) >= 4
+                            && n(c, m -> m == Material.HONEY_BLOCK) >= 4);
             default -> new Check("The aesthetic: 6+ pink blocks and a Campfire",
                     n(c, m -> m.name().startsWith("PINK_") && m.isBlock()) >= 6
                             && n(c, m -> m == Material.CAMPFIRE || m == Material.SOUL_CAMPFIRE) >= 1);
@@ -257,7 +275,7 @@ public final class Bosses implements Listener {
     /** Which friends are signed to the arena at this lodestone. */
     private List<Friend> signedAt(Block lode) {
         List<Friend> l = new ArrayList<>();
-        for (Friend f : plugin.friends().all()) {
+        for (Friend f : contenders()) {
             Block b = arenaOf(f.id);
             if (b != null && b.equals(lode)) l.add(f);
         }
@@ -294,6 +312,10 @@ public final class Bosses implements Listener {
         ItemStack hand = e.getItem();
         if (Items.is(hand, Items.Kind.FIGHT_CONTRACT)) {
             e.setCancelled(true);
+            if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
+                p.sendMessage(Component.text("They're way too freaked out to fight a ghost. Wait until the curse wears off.", NamedTextColor.AQUA));
+                return;
+            }
             pickFriend(p, b);
             return;
         }
@@ -301,6 +323,10 @@ public final class Bosses implements Listener {
         List<Friend> signed = signedAt(b);
         if (signed.isEmpty()) return;
         e.setCancelled(true);
+        if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
+            p.sendMessage(Component.text("They're way too freaked out to fight a ghost. Wait until the curse wears off.", NamedTextColor.AQUA));
+            return;
+        }
         if (signed.size() == 1) {
             offerFight(p, signed.get(0), b);
             return;
@@ -313,7 +339,7 @@ public final class Bosses implements Listener {
 
     private void pickFriend(Player p, Block lode) {
         List<ActionButton> buttons = new ArrayList<>();
-        for (Friend f : plugin.friends().all()) {
+        for (Friend f : contenders()) {
             if (plugin.data().home(f.id) == null) continue;
             buttons.add(button(p, f.name(), pl -> contractFor(pl, f, lode)));
         }
@@ -328,7 +354,9 @@ public final class Bosses implements Listener {
 
     private void contractFor(Player p, Friend f, Block lode) {
         if (lode.getType() != Material.LODESTONE) return;
-        int fr = plugin.data().friendship(p.getUniqueId(), f.id);
+        int fr = f.id.equals(HoneyKeeper.ID) && plugin.honey() != null
+                ? plugin.honey().friendship(p)
+                : plugin.data().friendship(p.getUniqueId(), f.id);
         List<Component> lines = new ArrayList<>();
         List<Check> checks = checkArena(lode, f.id);
         boolean respect = fr >= friendshipNeeded();
@@ -345,8 +373,9 @@ public final class Bosses implements Listener {
                 assign(f, lode, pl);
                 lode.getWorld().playSound(lode.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.6f, 1.6f);
                 lode.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, lode.getLocation().add(0.5, 1.2, 0.5), 40, 0.4, 0.5, 0.4, 0.03);
+                String costText = f.id.equals(HoneyKeeper.ID) ? honeyBlocksNeeded() + " Honey Blocks" : tokensNeeded() + " of their tokens";
                 pl.sendMessage(Component.text(f.name() + " signed. Right-click the Lodestone when you're ready. Bring "
-                        + tokensNeeded() + " of their tokens, good armor, food and potions. Seriously.", NamedTextColor.GOLD));
+                        + costText + ", good armor, food and potions. Seriously.", NamedTextColor.GOLD));
             }));
         } else {
             lines.add(Component.text(" "));
@@ -361,14 +390,16 @@ public final class Bosses implements Listener {
     }
 
     private void offerFight(Player p, Friend f, Block lode) {
+        boolean isHoney = f.id.equals(HoneyKeeper.ID);
         List<Component> lines = new ArrayList<>();
         lines.add(Component.text(BossLoot.blurb(f.id), NamedTextColor.GRAY));
         lines.add(Component.text(" "));
-        lines.add(Component.text("Costs " + tokensNeeded() + "x " + tokenName(f) + ".", NamedTextColor.YELLOW));
+        lines.add(Component.text("Costs " + (isHoney ? honeyBlocksNeeded() + "x Honey Block" : tokensNeeded() + "x " + tokenName(f)) + ".",
+                NamedTextColor.YELLOW));
         lines.add(Component.text("Everyone standing in the arena fights. More people, more health.", NamedTextColor.GRAY));
         lines.add(Component.text("Die or leave the arena and you're out. Armor helps a little. Dodging helps a lot.", NamedTextColor.GRAY));
-        lines.add(Component.text("Drops: " + BossLoot.uniqueName(f.id) + " (always the first win), tokens, diamonds, netherite.",
-                NamedTextColor.GOLD));
+        lines.add(Component.text("Drops: " + BossLoot.uniqueName(f.id) + " (always the first win), "
+                + (isHoney ? "Golden Nectar, Honey Blocks" : "tokens") + ", diamonds, netherite.", NamedTextColor.GOLD));
         int wins = plugin.data().getInt("boss." + f.id + ".wins." + p.getUniqueId(), 0);
         if (wins > 0) lines.add(Component.text("You've beaten " + f.name() + " " + wins + "x.", NamedTextColor.GREEN));
         List<ActionButton> buttons = new ArrayList<>();
@@ -384,6 +415,7 @@ public final class Bosses implements Listener {
     }
 
     private void start(Player p, Friend f, Block lode) {
+        boolean isHoney = f.id.equals(HoneyKeeper.ID);
         if (busy(f.id)) {
             p.sendMessage(Component.text(f.name() + " is already fighting someone.", NamedTextColor.RED));
             return;
@@ -394,7 +426,8 @@ public final class Bosses implements Listener {
                 return;
             }
         }
-        if (plugin.data().friendship(p.getUniqueId(), f.id) < friendshipNeeded()) {
+        int fr = isHoney && plugin.honey() != null ? plugin.honey().friendship(p) : plugin.data().friendship(p.getUniqueId(), f.id);
+        if (fr < friendshipNeeded()) {
             p.sendMessage(Component.text(f.name() + " doesn't respect you enough to fight you. (friendship " + friendshipNeeded() + ")", NamedTextColor.RED));
             return;
         }
@@ -414,13 +447,24 @@ public final class Bosses implements Listener {
             p.sendMessage(Component.text("Stand in the arena first.", NamedTextColor.RED));
             return;
         }
-        int have = Friend.countItems(p.getInventory(), f.tokenItem());
-        if (have < tokensNeeded()) {
-            p.sendMessage(Component.text("You need " + tokensNeeded() + "x " + tokenName(f) + " (you have " + have + ").", NamedTextColor.RED));
-            return;
+        if (isHoney) {
+            int need = honeyBlocksNeeded();
+            int have = Friend.countPlain(p.getInventory(), Material.HONEY_BLOCK);
+            if (have < need) {
+                p.sendMessage(Component.text("You need " + need + "x Honey Block (you have " + have + ").", NamedTextColor.RED));
+                return;
+            }
+            Friend.removePlain(p.getInventory(), Material.HONEY_BLOCK, need);
+            paid.put(f.id, need);
+        } else {
+            int have = Friend.countItems(p.getInventory(), f.tokenItem());
+            if (have < tokensNeeded()) {
+                p.sendMessage(Component.text("You need " + tokensNeeded() + "x " + tokenName(f) + " (you have " + have + ").", NamedTextColor.RED));
+                return;
+            }
+            Friend.removeItems(p.getInventory(), f.tokenItem(), tokensNeeded());
+            paid.put(f.id, tokensNeeded());
         }
-        Friend.removeItems(p.getInventory(), f.tokenItem(), tokensNeeded());
-        paid.put(f.id, tokensNeeded());
         launch(f, fight);
     }
 
@@ -431,6 +475,7 @@ public final class Bosses implements Listener {
             case "alex" -> new BossAlex(plugin, this, f, center, r, starter);
             case "derek" -> new BossDerek(plugin, this, f, center, r, starter);
             case "cooper" -> new BossCooper(plugin, this, f, center, r, starter);
+            case "honeykeeper" -> new BossHoney(plugin, this, f, center, r, starter);
             default -> new BossLandon(plugin, this, f, center, r, starter);
         };
     }
@@ -453,13 +498,15 @@ public final class Bosses implements Listener {
         else {
             for (UUID id : f.everFought()) {
                 Player p = Bukkit.getPlayer(id);
-                if (p != null) p.sendMessage(Component.text(f.friend.name() + " won this one. Your tokens are gone.", NamedTextColor.RED));
+                if (p != null) p.sendMessage(Component.text(f.friend.name() + " won this one. Your "
+                        + (f.friend.id.equals(HoneyKeeper.ID) ? "honey blocks are" : "tokens are") + " gone.", NamedTextColor.RED));
             }
         }
     }
 
     private void reward(BossFight f) {
         DataStore d = plugin.data();
+        boolean isHoney = f.friend.id.equals(HoneyKeeper.ID);
         List<String> names = new ArrayList<>();
         double min = f.maxHp * 0.03;
         for (UUID id : f.everFought()) {
@@ -478,8 +525,13 @@ public final class Bosses implements Listener {
             if (wins == 0 || r.nextDouble() < plugin.getConfig().getDouble("bosses.unique-chance", 0.33)) {
                 loot.add(BossLoot.unique(f.friend.id));
             }
-            ItemStack tok = Items.create(f.friend.tokenItem());
-            for (int i = 0; i < 4; i++) loot.add(tok.clone());
+            if (isHoney) {
+                loot.add(Items.create(Items.Kind.GOLDEN_NECTAR, 4));
+                loot.add(new ItemStack(Material.HONEY_BLOCK, 8));
+            } else {
+                ItemStack tok = Items.create(f.friend.tokenItem());
+                for (int i = 0; i < 4; i++) loot.add(tok.clone());
+            }
             loot.add(new ItemStack(Material.DIAMOND, wins == 0 ? 16 : r.nextInt(6, 13)));
             loot.add(new ItemStack(Material.NETHERITE_SCRAP, r.nextInt(2, 5)));
             loot.add(new ItemStack(Material.GOLDEN_APPLE, 3));
@@ -583,7 +635,7 @@ public final class Bosses implements Listener {
         Location l = b.getLocation().add(0.5, 1.2, 0.5);
         List<ItemStack> all = new ArrayList<>();
         all.add(Items.create(Items.Kind.FIGHT_CONTRACT));
-        for (String id : List.of("luke", "alex", "derek", "cooper", "landon")) all.add(BossLoot.unique(id));
+        for (String id : List.of("luke", "alex", "derek", "cooper", "landon", "honeykeeper")) all.add(BossLoot.unique(id));
         for (ItemStack it : all) l.getWorld().dropItem(l, it);
         to.sendMessage(Component.text("Dropped " + all.size() + " items at " + b.getX() + " " + b.getY() + " " + b.getZ(), NamedTextColor.GREEN));
     }
@@ -616,7 +668,7 @@ public final class Bosses implements Listener {
         if (f == null) {
             // ours, but its fight is over (or an ally)
             String owner = NpcBody.ownerOf(hit);
-            if (owner != null && owner.startsWith("boss:") && hit instanceof org.bukkit.entity.Mannequin) e.setCancelled(true);
+            if (owner != null && owner.startsWith("boss:") && hit instanceof LivingEntity) e.setCancelled(true);
             return;
         }
         if (hit instanceof org.bukkit.entity.Display) {
@@ -848,17 +900,56 @@ public final class Bosses implements Listener {
         retargetAllies();
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCrownAttack(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof LivingEntity target)) return;
+        Player p = null;
+        if (e.getDamager() instanceof Player pl) p = pl;
+        else if (e.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Player pl) p = pl;
+        if (p == null || !Items.is(p.getInventory().getHelmet(), Items.Kind.BEE_CROWN)) return;
+        if (!aimable(target, p)) return;
+        String k = p.getUniqueId() + "|crown_bees";
+        long now = System.currentTimeMillis();
+        Long until = itemCooldowns.get(k);
+        if (until != null && now < until) return;
+        itemCooldowns.put(k, now + 12_000L);
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        final Player owner = p;
+        for (int i = 0; i < 2; i++) {
+            Location at = owner.getLocation().add(r.nextDouble(-1.2, 1.2), 1.6, r.nextDouble(-1.2, 1.2));
+            org.bukkit.entity.Bee bee = owner.getWorld().spawn(at, org.bukkit.entity.Bee.class, b -> {
+                NpcBody.markOwned(b, "ally:" + owner.getUniqueId());
+                b.customName(Component.text("Royal Bee (on your side)", NamedTextColor.GOLD));
+                b.setCustomNameVisible(true);
+                b.setAnger(20 * 18);
+                b.setHasStung(false);
+                b.setTarget(target);
+            });
+            allies.put(bee.getUniqueId(), owner.getUniqueId());
+            later(20 * 18, () -> {
+                allies.remove(bee.getUniqueId());
+                if (bee.isValid()) bee.remove();
+            });
+        }
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BEE_LOOP_AGGRESSIVE, 0.9f, 1.2f);
+        p.sendActionBar(Component.text("The hive answers your call!", NamedTextColor.GOLD));
+    }
+
     private void retargetAllies() {
         for (Iterator<Map.Entry<UUID, UUID>> it = allies.entrySet().iterator(); it.hasNext(); ) {
             var en = it.next();
             Entity e = Bukkit.getEntity(en.getKey());
             Player owner = Bukkit.getPlayer(en.getValue());
-            if (!(e instanceof Vex v) || !v.isValid() || owner == null) {
+            if (!(e instanceof Mob m) || !m.isValid() || owner == null) {
                 if (e != null) e.remove();
                 it.remove();
                 continue;
             }
-            if (v.getTarget() != null && v.getTarget().isValid() && !v.getTarget().isDead()) continue;
+            if (m instanceof org.bukkit.entity.Bee bee) {
+                bee.setHasStung(false);
+                bee.setAnger(200);
+            }
+            if (m.getTarget() != null && m.getTarget().isValid() && !m.getTarget().isDead()) continue;
             LivingEntity best = null;
             double bd = Double.MAX_VALUE;
             for (Entity n : owner.getNearbyEntities(16, 8, 16)) {
@@ -869,8 +960,8 @@ public final class Bosses implements Listener {
                     best = le;
                 }
             }
-            if (best != null) v.setTarget(best);
-            else if (v.getLocation().distanceSquared(owner.getLocation()) > 36) v.teleport(owner.getLocation().add(0, 2, 0));
+            if (best != null) m.setTarget(best);
+            else if (m.getLocation().distanceSquared(owner.getLocation()) > 36) m.teleport(owner.getLocation().add(0, 2, 0));
         }
     }
 

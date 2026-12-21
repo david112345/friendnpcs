@@ -70,7 +70,7 @@ abstract class BossFight {
     protected final double floorY;
     protected final UUID starter;
 
-    protected Mannequin body;
+    protected LivingEntity body;
     protected Location pos;            // the boss's feet
     protected double scale = 1.7;
     protected double hp, maxHp;
@@ -174,10 +174,15 @@ abstract class BossFight {
 
     private void spawnBody() {
         pos = center.clone().add(0, 3, 0);
-        body = spawnLook(pos, Component.text(friend.name(), color()).decorate(TextDecoration.BOLD), friend.look(), scale);
+        body = createBody(pos);
         w.strikeLightningEffect(pos);
         w.spawnParticle(Particle.EXPLOSION_EMITTER, pos, 2);
         say(pick(openLines()));
+    }
+
+    /** Creates the boss's visible body entity. Override for non-mannequin bosses (e.g. giant Villager). */
+    protected LivingEntity createBody(Location at) {
+        return spawnLook(at, Component.text(friend.name(), color()).decorate(TextDecoration.BOLD), friend.look(), scale);
     }
 
     String[] openLines() {

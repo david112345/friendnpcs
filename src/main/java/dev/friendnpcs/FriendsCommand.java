@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("hint", "help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "enable", "disable", "calm", "pokertest", "smitetest", "tabletest", "honey");
+    private static final List<String> SUBS = List.of("hint", "help", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey");
 
     private final FriendNPCsPlugin plugin;
 
@@ -61,6 +61,10 @@ final class FriendsCommand implements TabExecutor {
             status(sender);
             return true;
         }
+        if (sub.equals("example")) {
+            example(sender, args);
+            return true;
+        }
         if (!sub.equals("help") && !sender.hasPermission("friendnpcs.admin")) {
             if (SUBS.contains(sub)) msg(sender, "That one's for ops. /friends shows your friends and hints.", NamedTextColor.RED);
             else status(sender); // anything else just shows your friends and hints
@@ -74,7 +78,7 @@ final class FriendsCommand implements TabExecutor {
             }
             case "setmustang" -> setCar(sender, "derek", args);
             case "checkhouse" -> {
-                Friend f = friendArg(sender, args);
+                Friend f = friendOrHoneyArg(sender, args);
                 if (f == null) return true;
                 org.bukkit.block.Block door;
                 if (args.length >= 6 && Bukkit.getWorld(args[2]) != null) {
@@ -94,7 +98,7 @@ final class FriendsCommand implements TabExecutor {
                 plugin.houses().report(sender, f, door);
             }
             case "arena" -> {
-                Friend f = friendArg(sender, args);
+                Friend f = friendOrHoneyArg(sender, args);
                 if (f == null) return true;
                 org.bukkit.block.Block lode;
                 if (args.length >= 6 && Bukkit.getWorld(args[2]) != null) {
@@ -114,7 +118,7 @@ final class FriendsCommand implements TabExecutor {
                 plugin.bosses().adminAssign(sender, f, lode);
             }
             case "bosstest" -> {
-                Friend f = friendArg(sender, args);
+                Friend f = friendOrHoneyArg(sender, args);
                 if (f == null) return true;
                 int phase = 1;
                 try {
@@ -130,16 +134,16 @@ final class FriendsCommand implements TabExecutor {
                         plugin.bosses().adminStop();
                         msg(sender, "Stopped all boss fights.", NamedTextColor.GREEN);
                     }
-                    case "loot" -> plugin.bosses().adminLoot(sender, args.length >= 3 ? args[2].toLowerCase(Locale.ROOT) : "cooper");
+                    case "loot" -> plugin.bosses().adminLoot(sender, normalizeBossId(args.length >= 3 ? args[2] : "cooper"));
                     case "move" -> {
-                        if (args.length >= 4) plugin.bosses().adminMove(args[2].toLowerCase(Locale.ROOT), args[3]);
+                        if (args.length >= 4) plugin.bosses().adminMove(normalizeBossId(args[2]), args[3]);
                     }
                     case "hit" -> {
                         if (args.length < 4) {
                             msg(sender, "/friends boss hit <id> <amount>", NamedTextColor.RED);
                             return true;
                         }
-                        plugin.bosses().adminHit(args[2].toLowerCase(Locale.ROOT), Double.parseDouble(args[3]));
+                        plugin.bosses().adminHit(normalizeBossId(args[2]), Double.parseDouble(args[3]));
                     }
                     default -> msg(sender, plugin.bosses().adminStatus(), NamedTextColor.GRAY);
                 }
@@ -177,6 +181,59 @@ final class FriendsCommand implements TabExecutor {
                 int hands = args.length >= 2 ? Integer.parseInt(args[1]) : 200;
                 msg(sender, "Running " + hands + " bot-only cash game hands...", NamedTextColor.GRAY);
                 CashTable.selfTest(plugin, plugin.friends().get("alex"), sender, hands);
+            }
+            case "lifetest" -> {
+                int hands = 150;
+                if (args.length >= 2) {
+                    try {
+                        hands = Math.max(1, Integer.parseInt(args[1]));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                msg(sender, "Running " + hands + " bot-only Bet Your Life (all-SOLVER) hands...", NamedTextColor.GRAY);
+                CashTable.lifeSelfTest(plugin, plugin.friends().get("alex"), sender, hands);
+            }
+            case "helltest" -> {
+                Player target = args.length >= 2 ? Bukkit.getPlayerExact(args[1])
+                        : sender instanceof Player self ? self : null;
+                if (target == null) {
+                    msg(sender, "/friends helltest [player]", NamedTextColor.RED);
+                    return true;
+                }
+                boolean started = LifeGame.start(plugin, target, plugin.friends().get("alex"), true);
+                msg(sender, started ? "Sent " + target.getName() + " to Hell's Table."
+                        : "Couldn't start Hell's Table (already in a game or preview).", started ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.RED);
+            }
+            case "ghost" -> {
+                if (args.length < 2) {
+                    msg(sender, "/friends ghost <player> [seconds|off]", NamedTextColor.RED);
+                    return true;
+                }
+                Player target = Bukkit.getPlayerExact(args[1]);
+                if (target == null) {
+                    msg(sender, "Player not online: " + args[1], NamedTextColor.RED);
+                    return true;
+                }
+                if (plugin.ghost() == null) {
+                    msg(sender, "Ghost curse isn't available.", NamedTextColor.RED);
+                    return true;
+                }
+                if (args.length >= 3 && args[2].equalsIgnoreCase("off")) {
+                    plugin.ghost().cure(target, true);
+                    msg(sender, "Cured " + target.getName() + "'s ghost curse.", NamedTextColor.GREEN);
+                } else {
+                    long ms = plugin.ghost().defaultDurationMs();
+                    if (args.length >= 3) {
+                        try {
+                            ms = Math.max(1L, Long.parseLong(args[2])) * 1000L;
+                        } catch (NumberFormatException e) {
+                            msg(sender, "/friends ghost <player> [seconds|off]", NamedTextColor.RED);
+                            return true;
+                        }
+                    }
+                    plugin.ghost().curse(target.getUniqueId(), ms);
+                    msg(sender, "Turned " + target.getName() + " into a ghost for " + (ms / 1000L) + "s.", NamedTextColor.AQUA);
+                }
             }
             case "calm" -> {
                 Player t = args.length >= 2 ? Bukkit.getPlayerExact(args[1])
@@ -319,7 +376,46 @@ final class FriendsCommand implements TabExecutor {
                 if (!h.isEmpty()) sender.sendMessage(Component.text("   " + h, NamedTextColor.DARK_GRAY));
             }
         }
+        if (plugin.honey() != null && plugin.honey().enabled()) {
+            Location hHome = plugin.honey().home();
+            if (hHome == null) {
+                sender.sendMessage(Component.text("??? ", NamedTextColor.WHITE)
+                        .append(Component.text("open a full beehive", NamedTextColor.GRAY)));
+            } else {
+                Friend hk = plugin.honey().identity();
+                Component line = Component.text(hk.name() + ": ", NamedTextColor.GOLD);
+                if (sender instanceof Player p) {
+                    int fr = plugin.honey().friendship(p);
+                    line = line.append(Component.text("friendship " + fr + "/100  ", fr >= 60 ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+                }
+                String where = hk.isSpawned()
+                        ? "around " + hHome.getBlockX() + ", " + hHome.getBlockY() + ", " + hHome.getBlockZ()
+                        : "home at " + hHome.getBlockX() + ", " + hHome.getBlockY() + ", " + hHome.getBlockZ() + " (area not loaded)";
+                sender.sendMessage(line.append(Component.text(where, NamedTextColor.GRAY)));
+                if (sender instanceof Player p) {
+                    String h = honeyHints(p, hk);
+                    if (!h.isEmpty()) sender.sendMessage(Component.text("   " + h, NamedTextColor.DARK_GRAY));
+                }
+            }
+        }
         if (sender.hasPermission("friendnpcs.admin")) msg(sender, "/friends help for admin commands", NamedTextColor.DARK_GRAY);
+    }
+
+    private String honeyHints(Player p, Friend hk) {
+        int fr = plugin.honey().friendship(p);
+        var cfg = plugin.getConfig();
+        List<String> out = new ArrayList<>();
+        String lives = plugin.houses() == null ? null : plugin.houses().livesWith(HoneyKeeper.ID);
+        if (lives != null) out.add("lives in " + lives);
+        else if (fr >= 20) out.add("wants a house (/friends example honeykeeper)");
+        else out.add("house: ???");
+        String arena = plugin.bosses() == null ? null : plugin.bosses().arenaLine(hk, p);
+        int bossFr = cfg.getInt("bosses.friendship-needed", 75);
+        int honeyNeed = plugin.bosses() == null ? cfg.getInt("bosses.honey-blocks-to-fight", 16) : plugin.bosses().honeyBlocksNeeded();
+        if (arena != null) out.add("boss: " + arena);
+        else if (fr >= bossFr) out.add("boss: Fight Contract on a Lodestone in an apiary arena (" + honeyNeed + " honey blocks)");
+        else if (fr >= 50) out.add("boss: ??? (needs " + bossFr + " friendship)");
+        return String.join("  |  ", out);
     }
 
     /** What's next with a friend: house, car, boss. Vague until you're close enough to them. */
@@ -354,12 +450,50 @@ final class FriendsCommand implements TabExecutor {
         return String.join("  |  ", out);
     }
 
+    private void example(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            msg(sender, "/friends example <luke|alex|derek|cooper|landon|honeykeeper>"
+                    + (sender.hasPermission("friendnpcs.admin") ? " | verify" : ""), NamedTextColor.GRAY);
+            return;
+        }
+        String target = args[1].toLowerCase(Locale.ROOT);
+        if (target.equals("verify")) {
+            if (!sender.hasPermission("friendnpcs.admin")) {
+                msg(sender, "That one's for ops.", NamedTextColor.RED);
+                return;
+            }
+            World w = sender instanceof Player p ? p.getWorld() : null;
+            String report = HousePreview.verifyAll(plugin, w);
+            for (String line : report.split("\n")) {
+                msg(sender, line, line.contains("FAIL") ? NamedTextColor.RED : NamedTextColor.GREEN);
+            }
+            return;
+        }
+        if (!(sender instanceof Player p)) {
+            msg(sender, "Only players can preview an example house (ops can run /friends example verify).", NamedTextColor.RED);
+            return;
+        }
+        String norm = HousePreview.normalizeId(target);
+        if (norm == null) {
+            msg(sender, "Which friend? luke, alex, derek, cooper, landon or honeykeeper", NamedTextColor.RED);
+            return;
+        }
+        String name = norm.equals(HoneyKeeper.ID) && plugin.honey() != null
+                ? plugin.honey().identity().name()
+                : plugin.friends().get(norm) != null ? plugin.friends().get(norm).name() : norm;
+        HousePreview.start(plugin, p, norm, name);
+    }
+
     private void help(CommandSender s) {
         msg(s, "/friends (or /friends hint) - friendship, hints and what's next with each friend", NamedTextColor.GRAY);
+        msg(s, "/friends example <luke|alex|derek|cooper|landon|honeykeeper> - preview an example house in the sky", NamedTextColor.GRAY);
         msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
         msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
         msg(s, "/friends calm [player] - forgive them, clear the friends' effects and summons", NamedTextColor.GRAY);
         msg(s, "/friends tabletest [world x y z [yaw]] - a 10-second preview of the cash game's table", NamedTextColor.GRAY);
+        msg(s, "/friends lifetest [hands] - bot-only Bet Your Life (all-SOLVER) self-test", NamedTextColor.GRAY);
+        msg(s, "/friends helltest [player] - launch Bet Your Life in Hell (forces even in creative)", NamedTextColor.GRAY);
+        msg(s, "/friends ghost <player> [seconds|off] - apply or cure the ghost curse", NamedTextColor.GRAY);
         msg(s, "/friends honey [here | world x y z [yaw] | remove] - where the Honey Keeper lives, or move him", NamedTextColor.GRAY);
         msg(s, "/friends smitetest <id> [player | world x y z] - preview a friend's finisher (it kills!) or run it on a dummy", NamedTextColor.GRAY);
         msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
@@ -367,9 +501,10 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends intro <id> - play a friend's intro around you (cooper's spawns a real Wither!)", NamedTextColor.GRAY);
         msg(s, "/friends reset <id> - forget a friend so their intro happens again", NamedTextColor.GRAY);
         msg(s, "/friends setcar <id> [world x y z yaw] - park a friend's car here", NamedTextColor.GRAY);
-        msg(s, "/friends checkhouse <id> [world x y z] - a friend's house checklist for a door", NamedTextColor.GRAY);
-        msg(s, "/friends arena <id> [world x y z] - sign a friend to the arena at a lodestone (no checks)", NamedTextColor.GRAY);
-        msg(s, "/friends bosstest <id> [phase] [move] - run a boss fight against a test dummy", NamedTextColor.GRAY);
+        msg(s, "/friends checkhouse <id|honeykeeper> [world x y z] - a house checklist for a door", NamedTextColor.GRAY);
+        msg(s, "/friends example verify - build, scan and undo all 6 example houses", NamedTextColor.GRAY);
+        msg(s, "/friends arena <id|honeykeeper> [world x y z] - sign to the arena at a lodestone (no checks)", NamedTextColor.GRAY);
+        msg(s, "/friends bosstest <id|honeykeeper> [phase] [move] - run a boss fight against a test dummy", NamedTextColor.GRAY);
         msg(s, "/friends boss [status|stop|hit <id> <amount>|move <id> <move>|loot <id>] - boss fight controls", NamedTextColor.GRAY);
         msg(s, "/friends reload", NamedTextColor.GRAY);
         msg(s, "/friends tips on|off|now - the little tips over your hotbar (anyone can use it)", NamedTextColor.GRAY);
@@ -381,6 +516,24 @@ final class FriendsCommand implements TabExecutor {
         Friend f = args.length > 1 ? plugin.friends().get(args[1]) : null;
         if (f == null) msg(sender, "Which friend? luke, alex, derek, cooper or landon", NamedTextColor.RED);
         return f;
+    }
+
+    private Friend friendOrHoneyArg(CommandSender sender, String[] args) {
+        if (args.length > 1) {
+            String raw = args[1].toLowerCase(Locale.ROOT);
+            if ((raw.equals("honeykeeper") || raw.equals("honey")) && plugin.honey() != null) {
+                return plugin.honey().identity();
+            }
+            Friend f = plugin.friends().get(raw);
+            if (f != null) return f;
+        }
+        msg(sender, "Which friend? luke, alex, derek, cooper, landon or honeykeeper", NamedTextColor.RED);
+        return null;
+    }
+
+    private static String normalizeBossId(String raw) {
+        String s = raw.toLowerCase(Locale.ROOT);
+        return s.equals("honey") ? HoneyKeeper.ID : s;
     }
 
     private void setHome(CommandSender sender, String[] args) {
@@ -502,18 +655,33 @@ final class FriendsCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 2 && args[0].equalsIgnoreCase("vote")) out.addAll(List.of("off", "on", "status"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("tips")) out.addAll(List.of("off", "on", "now"));
-        else if (!sender.hasPermission("friendnpcs.admin")) {
-            if (args.length == 1) out.addAll(List.of("hint", "help", "vote", "tips"));
-        } else if (args.length == 1) out.addAll(SUBS);
-        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "smitetest").contains(args[0].toLowerCase(Locale.ROOT))) {
+        else if (args.length == 2 && args[0].equalsIgnoreCase("example")) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
-        } else if (args.length == 2 && (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("calm"))) {
+            out.add(HoneyKeeper.ID);
+            if (sender.hasPermission("friendnpcs.admin")) out.add("verify");
+        } else if (!sender.hasPermission("friendnpcs.admin")) {
+            if (args.length == 1) out.addAll(List.of("hint", "help", "example", "vote", "tips"));
+        } else if (args.length == 1) out.addAll(SUBS);
+        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "smitetest").contains(args[0].toLowerCase(Locale.ROOT))) {
+            for (Friend f : plugin.friends().all()) out.add(f.id);
+        } else if (args.length == 2 && List.of("checkhouse", "arena", "bosstest").contains(args[0].toLowerCase(Locale.ROOT))) {
+            for (Friend f : plugin.friends().all()) out.add(f.id);
+            out.add(HoneyKeeper.ID);
+        } else if (args.length == 2 && List.of("give", "calm", "helltest", "ghost").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         } else if (args.length == 2 && args[0].equalsIgnoreCase("honey")) {
             out.addAll(List.of("here", "remove"));
             for (World w : Bukkit.getWorlds()) out.add(w.getName());
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("boss")) {
+            out.addAll(List.of("status", "stop", "hit", "move", "loot"));
         } else if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
             for (Items.Kind k : Items.Kind.values()) out.add(k.name().toLowerCase(Locale.ROOT));
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("ghost")) {
+            out.addAll(List.of("off", "60", "1200"));
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("boss")
+                && List.of("hit", "move", "loot").contains(args[1].toLowerCase(Locale.ROOT))) {
+            for (Friend f : plugin.friends().all()) out.add(f.id);
+            out.add(HoneyKeeper.ID);
         }
         String last = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(s -> !s.toLowerCase(Locale.ROOT).startsWith(last));

@@ -180,18 +180,54 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   decor (`theme()`). Fight Contract (paper + netherite ingot + nether star) signs a friend (75
   friendship); 5 tokens to fight. `Bosses.inFight(Player)` added for tips.
 
-### Honey Keeper (HoneyKeeper.java)
+### Honey Keeper (HoneyKeeper.java, BossHoney.java)
 - Villager `ID = "honeykeeper"`, home in `data.home("honeykeeper")`, appears on first full-hive
-  harvest; trades via a Merchant; "love" per player under `honey-love.<uuid>` (sell bottle +1, block
-  +4, 6 comb +1); unlocks at `honey-keeper.love-needed.*` (nectar 8, jelly 24, dipper 40, boots 64).
+  harvest; trades via a Merchant; lightweight `HoneyIdentity` (`Friend` subclass not in
+  `FriendManager`) lets Houses/Bosses treat him like the five.
+- Real slowed, daily-capped friendship under `honeykeeper` (`honey-love.<uuid>` migrates once via
+  `honey-love-migrated.<uuid>`); talking (+2, 5m cooldown), flower gifts, and honey trades all build
+  friendship; stock thresholds remain `honey-keeper.love-needed.*` (nectar 8, jelly 24, dipper 40,
+  boots 64). Shown in `/friends`.
+- House requirements in `Houses.needs("honeykeeper")` (bed, 2+ beehives/nests nearby, 3+ candles,
+  campfire, 4+ flowers/potted flowers, 2+ honey blocks, light).
+- Boss fight `BossHoney` (giant `Villager` `scale=2.0`; `BossFight.body` generalized to
+  `LivingEntity` with overridable `createBody`): apiary arena theme (4+ beehives/nests + 4+ honey
+  blocks), entry cost `bosses.honey-blocks-to-fight` (default 16), moves `comb_fan`, `honey_drip`,
+  `swarm`, `serenade`, `slow_jam`, `nectar_storm`, `royal_charge`. First win drops `BEE_CROWN`
+  (golden leather helmet, diamond armor stats, Prot IV, spawns 2 allied bees on hit with 12s cd).
+
+### Hell Bet Your Life, GTO Solver, Ghost Curse & Execution Music
+- `LifeGame.java` builds a temporary sealed Nether chamber + 26-block `-Z` drag tunnel via
+  `TempBuild` (fallback Overworld `y=260`), plays an original Danganronpa-style ("psycho-pop") intro
+  with chain drag rig (`ItemDisplay`), bold magenta cards, and `ExecutionMusic` (`HELL_INTRO`, then
+  quiet toggleable `HELL_LOOP`). Persists `life.return.<uuid>`.
+- Runs on `CashTable` in `lifeMode`: 5-seat No-Limit Hold'em (player + Alex + 3 vex girls via
+  `TableScene.buildHell` and `SeatLook.vex`), `Style.SOLVER` (no-cheating GTO-style preflop/postflop
+  strategy, push/fold <=12 BB, mixed frequencies, blocker bluffs, MDF river bluff-catching, zero
+  tilt/noise), escalating blinds (`poker.life.hands-per-level`, default 6), `poker.life.chips` (100),
+  no rebuys or sit-ins.
+- Losing or forfeiting Bet Your Life keeps inventory and levels (`Retaliation.betLifeLoss`) and
+  applies `GhostCurse.java` for `poker.life.ghost-minutes` (20 min = 1 Minecraft day): scoreboard
+  team `friendnpcs_ghost` (`canSeeFriendlyInvisibles`), invisibility + aqua glow + soul/dust wisps,
+  persisted `ghost.<uuid>.until`; every NPC flees/turns away and refuses interaction.
+- `ExecutionMusic.java` also drives all 5 friends' finishers in `Finishers.java`
+  (`retaliation.finisher-music`, default true), cutting dead to a hollow echoing bell at kill.
+
+### Sky Example House Preview (HousePreview.java, TempBuild.java)
+- Temporary furnished 9x9 exterior (7x7 interior) sky platform at `y=260` built via `TempBuild` for
+  all 6 NPCs (`luke`, `alex`, `derek`, `cooper`, `landon`, `honeykeeper`), reachable from the Lease
+  checklist's `"Show me an example"` button or `/friends example <id>`. Countdown
+  `houses.preview-seconds` (30s), sneak after 1s to return early, protected against griefing,
+  persisted `preview.return.<uuid>`. Op `/friends example verify` tests all 6 against `Houses.scan`
+  and `Houses.needs`.
 
 ### Other features
 - Book of Friends (Guide.java): locked slot `guide-slot` 17; old copies with another title are
   swapped for the current one automatically (`current()` checks the title).
 - Tips (Tips.java, commit 8d3fa6d): action-bar tips every `tips.minutes` 10 of active play
   (first after 3, `repeat-minutes` 30 once all seen), progress-gated, skipped during poker, boss
-  fights, cutscenes, menus, vehicles, 15 s after damage; `/friends tips on|off|now`; seen list
-  under `tips.seen.<uuid>`, opt-out `tips.off.<uuid>`.
+  fights, cutscenes, `LifeGame`, `HousePreview`, menus, vehicles, 15 s after damage;
+  `/friends tips on|off|now`; seen list under `tips.seen.<uuid>`, opt-out `tips.off.<uuid>`.
 - `/friends hint|hints|status|progress` = `/friends` for everyone; unknown subcommands from non-ops
   show status; op-only ones say "That one's for ops" (commit 8324fee).
 - WebConsole (`webconsole/`, port 8123): MC-style autocomplete (commit 8868efa): ghost text, Tab
@@ -201,74 +237,19 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 ---
 
 ## 4. Cross-cutting facts
-- `FriendNPCsPlugin.startFeatures()` registers everything and timers; `stopFeatures()` tears down.
+- `FriendNPCsPlugin.startFeatures()` registers everything and timers; `stopFeatures()` tears down
+  (including `LifeGame.stopAll()`, `HousePreview.stopAll()`, `TempBuild.undoAll()`, `ghost.stopAll()`).
 - `NpcBody.markOwned(entity, owner)` tags every plugin entity; owners like `cash:<uuid>`,
-  `boss:<id>`, `summon:<id>:...`. TableSafety and boss logic rely on these tags.
+  `boss:<id>`, `life:<uuid>`, `summon:<id>:...`. TableSafety and boss logic rely on these tags.
 - `Friend.privately(p, r)` sends friend lines to one player; `Friend.give(p, items)` drops overflow.
 
 ---
 
-## 5. In progress (started 2026-12-21, not finished)
-
-The user asked (2026-12-21), in order:
-1. "Give the honey villager its own friendship, house requirements and bossfight."
-2. Bet Your Life "should be like GTO level difficult without cheating, and you temporarily get
-   teleported to hell where you play against alex plus 3 of his girls, except they are the vex form."
-3. "propose some ideas for quests to find car mod parts or something along those lines" (ideas only).
-4. "The animation when you go to hell should be like dangonropa" … "i just mean the general vibe and
-   shit. Still pull a reference because i want you to get it right, music included".
-5. "make it so theres a way to preview the type of npc house that is wanted by temporarily
-   teleporting you to a built example house in thte sky or something".
-
-Done so far: `TempBuild.java` (temporary blocks that remember and restore what was there, clears
-dropped items, `undoAll()` for shutdown). Nothing else of this is written yet.
-
-Plan (decisions made, not yet approved by the user beyond their request):
-- **Honey Keeper friendship**: replace "love" with real friendship under id `honeykeeper`
-  (`DataStore.friendship`, same slowed/capped gains), migrate existing `honey-love` once, keep the
-  stock thresholds as friendship values, +small daily gain for talking/flower gifts, show him in
-  `/friends`.
-- **Honey Keeper house**: add `case "honeykeeper"` to `Houses.needs` (bed, 2+ beehives/nests nearby,
-  3+ candles, campfire, flowers, 2 honey blocks, light); include him in the Lease picker, auto move-in
-  and upkeep; moving in = `data.setHome("honeykeeper", spot)` (his tick teleports him home).
-  Simplest route: a small `Friend` subclass used only as his identity for Houses/Bosses.
-- **Honey Keeper boss**: `BossHoney` (body: giant villager, so `BossFight.body` becomes
-  `LivingEntity` with an overridable body factory); theme "4+ beehives and 4+ honey blocks"; entry
-  paid in honey blocks (he has no token); moves: bee swarms, honey-drip circles that slow, comb
-  fans, a sweeping serenade beam, slow-jam shockwaves; a unique drop (e.g. a crown/helmet that sends
-  bees after what you hit); keep `HoneyKeeper.tick` despawned while his fight runs.
-- **Bet Your Life redesign**: run it on CashTable in a "life" mode: you + Alex + 3 vex girls
-  (TableScene `SeatLook` gets a `vex` flag; vexes hover at seats, AI off, owner-tagged so TableSafety
-  ignores them, charging pose on their turn); `poker.life.chips` ~100, blinds escalating every ~6
-  hands; no buy-in, no sit-ins, busted bots stay out; win when Alex busts (his existing `slain`
-  with the reward), lose when you bust (back to the casino, then his finisher; `stake()` so items
-  drop); quitting/walking away = losing; on shutdown everyone returns alive.
-  New bot style "solver": position-based open ranges (≈22/28/36/45% by players behind), 3-bet ~4%
-  value + suited-blocker bluffs, 4-bet ~2%, push/fold under ~12 bb, mixed frequencies at range
-  edges; postflop equity vs inferred ranges with more sims, bet sizes 33%/66%/75–125% by street,
-  bluff:value ≈ s/(1+2s), MDF-based defence and river bluff-catching, no tilt or noise.
-- **Hell arena**: a temporary room built with TempBuild in the Nether far from bases (e.g. around
-  x=z=12000, y≈80): enclosed netherrack/blackstone room, magma and soul-fire ring, lanterns and chains,
-  liquids next to it sealed first, plus a long tunnel for the drag; restored afterwards; return
-  location saved in data so a crash/quit sends them back on join.
-- **Intro sequence (Danganronpa vibe, our own words)**: Alex announces it, a big shouted
-  "punishment time"-style line of our own, he slams a button (button + anvil sounds, red flash); a
-  retro "GAME OVER" card with a "<name> bet their life. Time to collect."-style subtitle and an 8-bit
-  note-block jingle over a blackout; a collar/chain snaps on and you're yanked backwards at speed down
-  the hell tunnel on an invisible display rig; a bold pink/magenta title card for the game; then the
-  table. Music during the game: an upbeat, jazzy/circus electronic loop from note blocks (walking
-  bass, square-wave melody, hats/snare, occasional voice hits), quiet and switchable
-  (`poker.life.music`). Reference found: the series' executions are called "Punishment Time"; the
-  culprit is grabbed by the neck and dragged off to the execution; the music is rhythmic
-  electronic/jazz with voice samples (composer Masafumi Takada).
-- **Example house preview**: a "Show me an example" button in the Lease checklist (and a
-  `/friends example <friend>` command): build a finished example house for that friend high in the
-  sky with TempBuild, teleport the player in for a look (countdown, sneak to leave early), then back
-  and remove it.
-- **Car-part quest ideas**: to propose in chat, not build yet.
+## 5. Proposed / not built
+- **Car-mod part quests**: ideas proposed in chat only; not implemented in code yet.
 
 ## 6. Open items
-- Everything in section 5.
-- Unanswered: should losing Bet Your Life keep your items (currently no)?
+- Real-client visual/audio checks for Hell drag camera, `ExecutionMusic` note-block balance,
+  and `GhostCurse` translucency (all server-side mechanics verified on live Paper 26.4 test server).
 - The user's server config.yml still has old default text (e.g. Derek's "the boys" line); tell
   them when a change only lands in fresh configs.

@@ -62,13 +62,13 @@ public final class Guide implements Listener {
             page("III. Of Tokens", "Each friend bears a token. Gather all five, add a block of gold, and craft The Group Chat.\n\nIt saves the bearer from death itself. The five always come. Eventually."),
             page("IV. A Warning", "Strike not the five. Twice they warn thee. Then they strike back.\n\nPersist, and each ends thee in his own terrible way. Grudges cool with time. A totem may yet save thee."),
             page("V. Of Hearth", "Build one a house to his liking and he moves in of his own will. Stand near the door as the last stone is laid."),
-            page("V. Of Hearth", "To learn his wants, craft a Lease: paper, a bed, and a block of emerald. Touch it to the door.\n\nA roof, a floor of twenty-four, a light, and his heart's desires."),
+            page("V. Of Hearth", "To learn his wants, craft a Lease: paper, a bed, and a block of emerald. Touch it to the door, or speak /friends example <name> to step inside a sky-built model.\n\nA roof, a floor of twenty-four, a light, and his heart's desires."),
             page("VI. Of Steeds", "Each keeps a carriage that needs no horse. To ride it, hold its key: earn ninety favour, then give him six of his tokens at once.\n\nAlex's key is won only at cards."),
             page("VII. Of Cards", "In Alex's casino lies a table. Win sixty of his favour and play him for his carriage: three Civic Keys and 32 emeralds.\n\nWatch his face. It tells the truth. Mostly."),
-            page("VII. Of Cards", "Play once, and the Cash Game opens: thee against Alex and six of his nine, for emeralds.\n\nNone of them cheat. All of them are good."),
+            page("VII. Of Cards", "Play once, and the Cash Game opens: thee against Alex and six of his nine, for emeralds. Broke? Bet Your Life drags thee to Hell against Alex and three vexes. Lose, keep thy gear, yet walk a day as a ghost all fear."),
             page("VIII. The Trials", "When one respects thee (75 favour), thou mayst face him in battle.\n\nRaise a round arena about a Lodestone and dress it his way. The Fight Contract, touched to it, tells what is lacking."),
             page("VIII. The Trials", "Craft the Contract: paper, netherite ingot, nether star. Then pay five of his tokens to begin.\n\nArmour availeth little. Dodge, or perish."),
-            page("IX. The Honey Keeper", "Open a hive brimming with honey and a strange man cometh. He loveth honey. Too well.\n\nTrade with him. Sell him honey, and as his love grows, so do his treasures."),
+            page("IX. The Honey Keeper", "Open a hive brimming with honey and he cometh. Earn his slow favour with honey, flowers and words, build him a candlelit apiary, or pay sixteen honey blocks to face the Sovereign of the Hive."),
             page("X. Last Words", "Shouldst thou tire of the five, gather three souls and speak /friends vote off.\n\nGo now, traveller. The five are out there somewhere.")));
         Items.tagGuide(meta);
         book.setItemMeta(meta);

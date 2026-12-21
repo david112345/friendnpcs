@@ -135,6 +135,56 @@ public final class Houses implements Listener {
         return w.getNearbyEntities(s.box.clone().expand(0.5), e -> e instanceof ArmorStand).size();
     }
 
+    private List<Friend> residents() {
+        List<Friend> l = new ArrayList<>(plugin.friends().all());
+        if (plugin.honey() != null && plugin.honey().enabled()) l.add(plugin.honey().identity());
+        return l;
+    }
+
+    private static int hivesNear(Scan s) {
+        Set<Long> seen = new HashSet<>();
+        int count = 0;
+        for (Block b : s.all) {
+            if (b.getType() == Material.BEEHIVE || b.getType() == Material.BEE_NEST) {
+                long k = blockKey(b.getX(), b.getY(), b.getZ());
+                if (seen.add(k)) count++;
+            }
+        }
+        World w = s.inside.iterator().next().getWorld();
+        int r = 8;
+        for (int x = (int) s.box.getMinX() - r; x <= s.box.getMaxX() + r; x++)
+            for (int z = (int) s.box.getMinZ() - r; z <= s.box.getMaxZ() + r; z++)
+                for (int y = (int) s.box.getMinY() - 3; y <= s.box.getMaxY() + 3; y++) {
+                    Material m = w.getBlockAt(x, y, z).getType();
+                    if ((m == Material.BEEHIVE || m == Material.BEE_NEST) && seen.add(blockKey(x, y, z))) count++;
+                }
+        return count;
+    }
+
+    private static int flowersNear(Scan s) {
+        Set<Long> seen = new HashSet<>();
+        int count = 0;
+        for (Block b : s.all) {
+            Material m = b.getType();
+            if (Tag.FLOWERS.isTagged(m) || m.name().startsWith("POTTED_")) {
+                if (seen.add(blockKey(b.getX(), b.getY(), b.getZ()))) count++;
+            }
+        }
+        World w = s.inside.iterator().next().getWorld();
+        int r = 8;
+        for (int x = (int) s.box.getMinX() - r; x <= s.box.getMaxX() + r; x++)
+            for (int z = (int) s.box.getMinZ() - r; z <= s.box.getMaxZ() + r; z++)
+                for (int y = (int) s.box.getMinY() - 2; y <= s.box.getMinY() + 3; y++) {
+                    Material m = w.getBlockAt(x, y, z).getType();
+                    if ((Tag.FLOWERS.isTagged(m) || m.name().startsWith("POTTED_")) && seen.add(blockKey(x, y, z))) count++;
+                }
+        return count;
+    }
+
+    private static long blockKey(int x, int y, int z) {
+        return (((long) x & 0x3FFFFFF) << 38) | (((long) z & 0x3FFFFFF) << 12) | ((long) y & 0xFFF);
+    }
+
     /** What each friend needs before they'll move in. */
     List<Need> needs(String friend) {
         int minFloor = plugin.getConfig().getInt("houses.min-floor", 24);
@@ -184,9 +234,17 @@ public final class Houses implements Listener {
                 l.add(new Need("A plant in a Flower Pot", s -> s.n(m -> m.name().contains("POTTED")) >= 1));
                 l.add(new Need("A Campfire (for... ambience)", s -> s.n(Material.CAMPFIRE) + s.n(Material.SOUL_CAMPFIRE) >= 1));
             }
+            case "honeykeeper" -> {
+                l.add(new Need("A bed", s -> s.beds >= 1));
+                l.add(new Need("Beehives: 2+ Beehives or Bee Nests (inside or within 8 blocks)", s -> hivesNear(s) >= 2));
+                l.add(new Need("Candlelight: 3+ Candles", s -> s.n(m -> Tag.CANDLES.isTagged(m)) >= 3));
+                l.add(new Need("A Campfire (keeps the bees calm)", s -> s.n(Material.CAMPFIRE) + s.n(Material.SOUL_CAMPFIRE) >= 1));
+                l.add(new Need("Flowers: 4+ Flowers or Potted Flowers (inside or nearby)", s -> flowersNear(s) >= 4));
+                l.add(new Need("Sticky decor: 2+ Honey Blocks", s -> s.n(Material.HONEY_BLOCK) >= 2));
+            }
             default -> { }
         }
-        l.add(new Need("Some light (torch, lantern, lamp...)", s -> s.n(LIGHTS::contains) >= 1));
+        l.add(new Need("Some light (torch, lantern, lamp, candle...)", s -> s.n(m -> LIGHTS.contains(m) || Tag.CANDLES.isTagged(m)) >= 1));
         return l;
     }
 
@@ -345,7 +403,11 @@ public final class Houses implements Listener {
             return false;
         }
         DataStore data = plugin.data();
-        data.setHome(f.id, home);
+        if (f.id.equals(HoneyKeeper.ID) && plugin.honey() != null) {
+            plugin.honey().setHome(home);
+        } else {
+            data.setHome(f.id, home);
+        }
         data.set("intro." + f.id + ".last", null);
         String base = "house." + f.id + ".";
         data.set(base + "builder", p.getUniqueId().toString());
@@ -359,7 +421,7 @@ public final class Houses implements Listener {
         boolean firstTime = data.getInt(base + "paid." + p.getUniqueId(), 0) == 0;
         data.set(base + "paid." + p.getUniqueId(), 1);
         data.save();
-        f.despawn();
+        if (!f.id.equals(HoneyKeeper.ID)) f.despawn();
         if (plugin.cars() != null) plugin.cars().despawnOne(f.id);
 
         if (!auto) Friend.removeItems(p.getInventory(), Items.Kind.LEASE, 1);
@@ -444,7 +506,7 @@ public final class Houses implements Listener {
         DataStore data = plugin.data();
         List<Friend> homeless = new ArrayList<>();
         Set<String> taken = new HashSet<>();
-        for (Friend f : plugin.friends().all()) {
+        for (Friend f : residents()) {
             String base = "house." + f.id + ".";
             if (data.getString(base + "builder", null) != null) {
                 taken.add(data.getString(base + "world", "") + ":" + data.getInt(base + "x", 0) + ":"
@@ -460,6 +522,8 @@ public final class Houses implements Listener {
         long now = System.currentTimeMillis();
         if (sweep) looked.values().removeIf(t -> now - t > 120_000L);
         for (Player p : Bukkit.getOnlinePlayers()) {
+            if (plugin.ghost() != null && plugin.ghost().isGhost(p)) continue;
+            if (HousePreview.active(p.getUniqueId())) continue;
             boolean built = building.remove(p.getUniqueId());
             if (!built && !sweep) continue;
             if (homeless.isEmpty()) break;
@@ -500,6 +564,7 @@ public final class Houses implements Listener {
             case "alex" -> "a casino IN my house? I'm literally never paying rent";
             case "derek" -> "three beds. you thought of everything. don't tell any of them about the others";
             case "cooper" -> "it's like the farm but I'm in charge. dad's gonna be so mad";
+            case "honeykeeper" -> "Candles, hives, honey blocks... oh, I'm never leaving this place. Don't knock.";
             default -> "the couch is perfect. we're moving in. he says thank you. (he didn't say anything)";
         };
     }
@@ -513,12 +578,16 @@ public final class Houses implements Listener {
         Block b = e.getClickedBlock();
         e.setCancelled(true);
         Player p = e.getPlayer();
+        if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
+            p.sendMessage(Component.text("Nobody will sign a lease with a ghost. Come back when you're solid again.", NamedTextColor.AQUA));
+            return;
+        }
         if (b == null || !Tag.DOORS.isTagged(b.getType())) {
             p.sendActionBar(Component.text("Right-click the front door of the house you built.", NamedTextColor.YELLOW));
             return;
         }
         List<Friend> met = new ArrayList<>();
-        for (Friend f : plugin.friends().all()) if (plugin.data().home(f.id) != null) met.add(f);
+        for (Friend f : residents()) if (plugin.data().home(f.id) != null) met.add(f);
         if (met.isEmpty()) {
             p.sendMessage(Component.text("You haven't met anyone who needs a house yet. /friends has hints.", NamedTextColor.GRAY));
             return;
@@ -563,6 +632,7 @@ public final class Houses implements Listener {
             lines.add(Component.text(" "));
             lines.add(Component.text(f.name() + " isn't moving in until everything's ticked.", NamedTextColor.GRAY));
         }
+        buttons.add(button(p, "Show me an example", pl -> HousePreview.start(plugin, pl, f)));
         buttons.add(button(p, "Close", null));
         show(p, Component.text(f.name() + "'s checklist", NamedTextColor.GOLD), lines, buttons);
     }
@@ -572,7 +642,7 @@ public final class Houses implements Listener {
     /** Every few minutes: check each house still stands; reward its builder while the friend's happy. */
     public void tick() {
         DataStore data = plugin.data();
-        for (Friend f : plugin.friends().all()) {
+        for (Friend f : residents()) {
             String base = "house." + f.id + ".";
             String builder = data.getString(base + "builder", null);
             if (builder == null) continue;

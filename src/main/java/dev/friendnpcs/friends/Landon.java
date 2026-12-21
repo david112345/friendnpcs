@@ -131,6 +131,28 @@ public final class Landon extends Friend {
     // ---------------------------------------------------------------- interaction
 
     @Override
+    protected void onGhostNearby(Player ghost) {
+        super.onGhostNearby(ghost);
+        if (bf != null && bf.isValid()) {
+            Location here = bf.location();
+            Location g = ghost.getLocation();
+            double dx = here.getX() - g.getX(), dz = here.getZ() - g.getZ();
+            bf.faceYaw((float) Math.toDegrees(Math.atan2(-dx, dz)) + rng().nextFloat(-25f, 25f));
+            here.getWorld().spawnParticle(Particle.SPLASH, here.clone().add(0, 1.8, 0), 4, 0.25, 0.15, 0.25, 0.03);
+        }
+    }
+
+    @Override
+    public void scareInteraction(Player p, Entity clicked) {
+        if (bf != null && bf.owns(clicked)) {
+            onGhostNearby(p);
+            plugin.ghost().repel(p, bfComponent(), bf.location(), plugin.ghost().scaredLine("landon_bf"));
+            return;
+        }
+        super.scareInteraction(p, clicked);
+    }
+
+    @Override
     public void interactWith(Player p, Entity clicked) {
         if (bf != null && bf.owns(clicked) && !p.isSneaking() && Items.kindOf(p.getInventory().getItemInMainHand()) == null) {
             bf.face(p.getLocation());

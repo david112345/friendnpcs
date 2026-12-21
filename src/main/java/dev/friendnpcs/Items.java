@@ -36,8 +36,8 @@ public final class Items {
         LEASE,
         // Endgame: sign a friend to an arena, and what each boss drops.
         FIGHT_CONTRACT, AIMBOT, LUCKY_POD, BLACK_BOOK, DADS_PITCHFORK, LANDONS_STASH,
-        // Sold by the Honey Keeper once he likes you.
-        GOLDEN_NECTAR, ROYAL_JELLY, HONEY_DIPPER, HONEY_BOOTS,
+        // Sold by the Honey Keeper once he likes you, and dropped by his boss fight.
+        GOLDEN_NECTAR, ROYAL_JELLY, HONEY_DIPPER, HONEY_BOOTS, BEE_CROWN,
         // The guide everyone spawns with.
         GUIDE
     }
@@ -96,6 +96,7 @@ public final class Items {
             case ROYAL_JELLY -> royalJelly();
             case HONEY_DIPPER -> dipper();
             case HONEY_BOOTS -> honeyBoots();
+            case BEE_CROWN -> beeCrown();
             case SPECIAL_BROWNIE -> brownie();
             case HOODIE_PINK -> hoodie(true);
             case HOODIE_BLUE -> hoodie(false);
@@ -406,6 +407,30 @@ public final class Items {
                 use("Bees never sting you."),
                 use("Diamond-boot armor.")));
         tag(meta, Kind.HONEY_BOOTS);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private static ItemStack beeCrown() {
+        ItemStack stack = new ItemStack(Material.LEATHER_HELMET);
+        LeatherArmorMeta meta = (LeatherArmorMeta) stack.getItemMeta();
+        meta.displayName(plain("Crown of the Hive", HONEY).decorate(TextDecoration.BOLD));
+        meta.setColor(Color.fromRGB(0xF2B233));
+        meta.addEnchant(Enchantment.PROTECTION, 4, true);
+        meta.addEnchant(Enchantment.UNBREAKING, 5, true);
+        meta.addEnchant(Enchantment.MENDING, 1, true);
+        meta.addAttributeModifier(org.bukkit.attribute.Attribute.ARMOR, new org.bukkit.attribute.AttributeModifier(
+                new NamespacedKey(FriendNPCsPlugin.get(), "bee_crown_armor"), 3,
+                org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.HEAD));
+        meta.addAttributeModifier(org.bukkit.attribute.Attribute.ARMOR_TOUGHNESS, new org.bukkit.attribute.AttributeModifier(
+                new NamespacedKey(FriendNPCsPlugin.get(), "bee_crown_toughness"), 2,
+                org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.HEAD));
+        meta.lore(List.of(lore("Worn by the Sovereign of the Hive."),
+                use("Hitting an enemy sends angry bees after them (12s cooldown)."),
+                use("Bees never sting you."),
+                Component.text("Boss drop", NamedTextColor.DARK_RED).decoration(TextDecoration.ITALIC, false)));
+        meta.setRarity(org.bukkit.inventory.ItemRarity.EPIC);
+        tag(meta, Kind.BEE_CROWN);
         stack.setItemMeta(meta);
         return stack;
     }

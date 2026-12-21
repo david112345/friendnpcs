@@ -77,6 +77,27 @@ public abstract class WalkingFriend extends Friend {
     }
 
     @Override
+    protected void onGhostNearby(Player ghost) {
+        Location here = body.location();
+        Location g = ghost.getLocation();
+        double dx = here.getX() - g.getX(), dz = here.getZ() - g.getZ();
+        double len = Math.hypot(dx, dz);
+        if (len < 0.01) { dx = 1; dz = 0; len = 1; }
+        double tx = here.getX() + (dx / len) * 7.0;
+        double tz = here.getZ() + (dz / len) * 7.0;
+        double maxR = radius() + 6.0;
+        double hdx = tx - home.getX(), hdz = tz - home.getZ();
+        double hd = Math.hypot(hdx, hdz);
+        if (hd > maxR) {
+            tx = home.getX() + (hdx / hd) * maxR;
+            tz = home.getZ() + (hdz / hd) * maxR;
+        }
+        Location away = new Location(here.getWorld(), tx, here.getY(), tz);
+        body.moveTo(away, 1.35);
+        here.getWorld().spawnParticle(org.bukkit.Particle.SPLASH, here.clone().add(0, 1.8, 0), 6, 0.25, 0.15, 0.25, 0.04);
+    }
+
+    @Override
     protected void onHitReaction(Player p) {
         pause(3000);
     }

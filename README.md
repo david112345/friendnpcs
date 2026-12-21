@@ -131,10 +131,16 @@ minimum raise to all in), plus Pot and All in buttons. Alex takes longer over cl
 give him away.
 
 **Bet Your Life.** Can't afford any buy-in? The casino's skull button (or the [Bet your life] link
-Alex sends when you come up short) puts your life against his: heads-up Hold'em, same rules as
-High Stakes, no buy-in. Lose all your chips and Alex's finisher kills you. Take all of his and
-Alex dies: lightning, his last words, and he drops his life savings (40 emeralds), then comes
-back after the knockout timer. Walking away halfway counts as losing. Survival mode only.
+Alex sends when you come up short) plays a psycho-pop intro sequence and drags you down a tunnel
+into a temporary Nether arena for **Hell's Table**: 5-seat no-limit Hold'em against Alex and 3 of
+his girls in vex form. All four run a no-cheating GTO-style solver (`SOLVER`), blinds escalate
+every 6 hands (`poker.life.hands-per-level`), there are no rebuys or sit-ins, and an upbeat
+note-block track plays quietly in the background (toggleable between hands or via
+`poker.life.music`). Take Alex's chips and you return to collect his life savings (40 emeralds).
+Lose or forfeit and you **keep your inventory and levels**, but you are cursed into a **ghost**
+for a full Minecraft day (`poker.life.ghost-minutes`, 20 real minutes): translucent and glowing
+aqua, and every NPC is terrified of you, flees or turns away, and refuses to interact. Survival
+mode only.
 
 **Cash Game.** After your first High Stakes game, the casino's Cash Game button opens (once you've
 won his car, the High Stakes button takes you there too, since he won't put the car up again): full-table
@@ -179,9 +185,12 @@ at your face and then makes it rain tins, Derek sprays a stream of cologne in yo
 his girlfriends on you, Cooper throws his pitchfork and yells for his dad, Landon boxes you in with
 smoke columns and sends ??? after you. Their hits never kill you outright: the blow that would is
 where their finisher takes over. Push it (10 hits), or come back after knocking one out, and they
-kill you, each with their own finisher. Dying while you're fighting a friend (to their finisher, their hits, something
+kill you, each with their own finisher and original psycho-pop note-block execution track (cutting
+dead to a hollow echoing bell at the kill; `retaliation.finisher-music: false` turns it off).
+Dying while you're fighting a friend (to their finisher, their hits, something
 they sent after you, or anything else within 20 seconds of trading hits) keeps your whole inventory
-and your levels (`retaliation.keep-inventory`). Losing a Bet Your Life game still costs the usual.
+and your levels (`retaliation.keep-inventory`). Losing Bet Your Life also keeps your items and levels,
+turning you into a ghost for 1 Minecraft day instead.
 
 **Knocking them out takes max netherite.** Friends have 96 health, shown in a boss bar at the top of
 your screen when you hit them (it goes away 15 seconds after the last hit).
@@ -193,27 +202,32 @@ you while a roulette wheel of Zyn tins spins in and hits the jackpot. Derek's ex
 ghosts, circle you, and dive in one by one. Cooper's tornado carries you up with the chickens and
 his dad drops an anvil on you. Landon's ??? is always right behind you, closer each time, until
 he isn't. A totem still saves you. Grudges cool off over time. Nothing breaks blocks.
-`/friends calm <player>` ends it; `/friends smitetest <id> world x y z` previews one on a dummy.
+`/friends calm <player>` ends it (and clears the ghost curse); `/friends smitetest <id> world x y z` previews one on a dummy.
 
-**Houses.** Build one of them a house. Once someone has found a friend, a house that ticks
+**Houses.** Build one of them (or the Honey Keeper) a house. Once someone has found a friend, a house that ticks
 everything on that friend's checklist makes them move in on their own: just be within about 12
 blocks of the door when you place the last block. No Lease needed. To see what's missing, craft a
 Lease (paper + any bed + emerald block) and right-click the door with it. Pick who it's for and
 they check it over (the Lease isn't used up unless you hand it over): it has to be closed
-off with a roof, have 24+ blocks of floor, a light, and the things they want. Luke wants his setup
+off with a roof, have 24+ blocks of floor, a light, and the things they want. Click **Show me an example**
+(or run `/friends example <id>`) to teleport into a temporary sky-built model house for 30 seconds
+(`houses.preview-seconds`, sneak to leave early). Luke wants his setup
 and absolutely no windows, Alex wants a slot machine and windows to watch his car, Derek wants
-three beds (don't ask), Cooper wants a farm outside, Landon wants a couch and two beds. You get a
+three beds (don't ask), Cooper wants a farm outside, Landon wants a couch and two beds, and the
+Honey Keeper wants beehives, candles, a campfire, flowers and honey blocks. You get a
 checklist of what's missing. Once they move in you get friendship, then a bit more every few
 minutes while the house still has everything. Luke sits at his chair and Landon on his couch; move them
 somewhere else in the house and they get up and sit at the new spot within about 10 seconds.
 
-**Boss fights (endgame, optional).** Each friend can be fought as a three-phase boss. Build an
+**Boss fights (endgame, optional).** Each friend — and the Honey Keeper — can be fought as a three-phase boss. Build an
 arena: a Lodestone in the middle of a round floor 29 blocks across, 10 blocks of open space above
 it, a wall at least 4 high all the way round, lit everywhere, and decorated their way (Luke: 4
 redstone lamps and a jukebox; Alex: 4 emerald and 4 gold blocks; Derek: a bell and 6 red flowers;
-Cooper: 8 hay bales and a composter; Landon: 6 pink blocks and a campfire). Craft a Fight Contract
+Cooper: 8 hay bales and a composter; Landon: 6 pink blocks and a campfire; Honey Keeper: 4+ beehives
+or nests and 4+ honey blocks). Craft a Fight Contract
 (paper + netherite ingot + nether star), right-click the Lodestone with it and sign a friend to
-the arena (75 friendship). Then right-click the Lodestone and pay 5 of their tokens to fight.
+the arena (75 friendship). Then right-click the Lodestone and pay 5 of their tokens (or 16 honey
+blocks for the Honey Keeper, `bosses.honey-blocks-to-fight`) to fight.
 Everyone standing in the arena joins, and each extra player adds 70% boss health. Bosses fly,
 dash, fire bullet patterns, telegraph circles on the floor, send shockwaves you have to jump,
 sweep beams and call adds. Their damage mostly ignores enchantments (armor still halves it at
@@ -227,15 +241,19 @@ friend's unique item:
 | Derek, the Player | Derek's Little Black Book: three of his exes fight for you for 30s |
 | Cooper, the Farmhand | Dad's Pitchfork: 14-damage trident, Loyalty III; crops grow while you hold it |
 | Landon, the Algorithm | Landon's Stash: Regeneration, Absorption and Resistance, never runs out |
+| Honey Keeper, the Sovereign of the Hive | Sovereign's Bee Crown: golden helmet with Protection IV, diamond armor stats; spawns 2 allied bees when you hit something (12s cooldown) |
 
-Every win also gives 4 tokens, diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
-tokens are gone. Your armor doesn't wear down during a fight (boss hits are huge and would shred
+Every win also gives 4 tokens (or 4 Golden Nectar + 8 honey blocks for the Honey Keeper), diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
+tokens (or honey blocks) are gone. Your armor doesn't wear down during a fight (boss hits are huge and would shred
 it), and dying in one keeps your inventory and XP (`bosses.armor-wears`, `bosses.keep-inventory`). `/friends` shows hints as your friendship grows.
 
 **The Honey Keeper.** Not one of the five: a villager in love with honey, slow-jam R&B style. He
 shows up the first time anyone bottles (or shears) a full beehive, with a swarm of bees, and lives
 where he appeared. Right-click him to hear him croon and open his trades (sneak + right-click to
-just talk). Hold sugar and he won't trade with you at all. Trades restock every Minecraft day.
+just talk, or gift him flowers for friendship). Hold sugar and he won't trade with you at all.
+Trades restock every Minecraft day. He now has real slowed, daily-capped friendship under
+`honeykeeper` (existing `honey-love` migrates automatically), shows up in `/friends`, wants his own
+house, and can be fought as a boss (Sovereign of the Hive).
 
 | He sells | Price |
 |---|---|
@@ -252,9 +270,10 @@ just talk). Hold sugar and he won't trade with you at all. Trades restock every 
 | 6 Honeycomb | 1 emerald |
 
 Selling him honey makes him like you (bottle +1, block +4, 6 comb +1; the action bar shows it when
-you open his trades). As he does, his private stock opens up:
+you open his trades), and talking or gifting flowers adds friendship too. As his friendship grows,
+his private stock opens up:
 
-| Love | Item | Price | What it does |
+| Friendship | Item | Price | What it does |
 |---|---|---|---|
 | 8 | Golden Nectar | 5 emeralds + honey bottle | Drink: Regeneration II, Absorption II, 3 min Fire Resistance, cures poison |
 | 24 | Royal Jelly (x2) | 10 emeralds + honey block | Eat: 5 min Strength, Resistance and Haste II; fills you up |
@@ -264,7 +283,7 @@ you open his trades). As he does, his private stock opens up:
 He also reacts when you harvest a hive near him, sings near bees, and can't be hurt. Sound effects
 are all vanilla (sighs, giggles, humming, glugging, swooning, an R&B riff with a falsetto run);
 `honey-keeper.sounds: false` turns them off. `/friends honey` says where he lives;
-`/friends honey here` moves him. His lines and the love needed for each item are in `config.yml`
+`/friends honey here` moves him. His lines and the friendship needed for each item are in `config.yml`
 under `honey-keeper`.
 
 **Skins.** Drawn skins ship in a small resource pack that players are offered on join. It's served
@@ -280,20 +299,25 @@ are all still there when it comes back.
 
 | Command | Who | What |
 |---|---|---|
-| `/friends` or `/friends hint` | everyone | friendship, hints for anyone still missing, and what's next with each friend |
+| `/friends` or `/friends hint` | everyone | friendship, hints for anyone still missing, and what's next with each friend (including Honey Keeper) |
+| `/friends example <id\|honeykeeper>` | everyone | teleport into a temporary sky-built example house for that NPC (sneak to leave early) |
 | `/guide` | everyone | read The Book of Friends (or sneak + F) |
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends tips off` / `on` / `now` | everyone | hide or bring back the hotbar tips, or get one right now |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
+| `/friends example verify` | op | build, scan and undo all 6 example houses against `Houses.needs` |
 | `/friends honey [here \| world x y z \| remove]` | op | where the Honey Keeper lives; move or remove him |
 | `/friends tabletest [world x y z [yaw]]` | op | a 10-second preview of the cash game's table with bots in every seat |
 | `/friends pokertest [hands]` | op | plays an all-bot cash game and checks no chips appear or vanish |
-| `/friends calm [player]` | op | every friend forgives the player; clears the bad effects and sends their summons home |
+| `/friends lifetest [hands]` | op | plays an all-bot Bet Your Life (all-SOLVER) table and checks chips/blinds |
+| `/friends helltest [player]` | op | launch Bet Your Life in Hell (forces even in creative) |
+| `/friends ghost <player> [seconds\|off]` | op | apply or cure the ghost curse |
+| `/friends calm [player]` | op | every friend forgives the player; clears bad effects, ghost curse and summons |
 | `/friends setcar <id>` | op | park a friend's car where you stand (or `<id> <world> <x> <y> <z> [yaw]`) |
-| `/friends checkhouse <id> [world x y z]` | op | print a friend's house checklist for a door |
-| `/friends arena <id> [world x y z]` | op | sign a friend to the arena at a lodestone, skipping the checks |
-| `/friends bosstest <id> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
+| `/friends checkhouse <id\|honeykeeper> [world x y z]` | op | print a house checklist for a door |
+| `/friends arena <id\|honeykeeper> [world x y z]` | op | sign to the arena at a lodestone, skipping the checks |
+| `/friends bosstest <id\|honeykeeper> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
 | `/friends boss status\|stop\|hit\|move\|loot` | op | boss fight controls (`loot` drops all the unique items) |
 | `/friends sethome\|spawn\|despawn\|intro\|give\|reset\|reload` | op | admin (`/friends help`) |
 | `/webconsole` | op | the web console's address |

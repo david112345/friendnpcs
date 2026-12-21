@@ -99,7 +99,8 @@ public final class CashTable implements Listener {
         STATION (0.46, 0.07, 0.15, 0.35, 0.75, 0.05, "calls everything"),
         FISH    (0.58, 0.12, 0.09, 0.7, 0.55, 0.08, "plays every hand"),
         NIT     (0.14, 0.11, -0.05, 0.35, 0.25, 0.00, "only plays aces"),
-        MANIAC  (0.62, 0.40, 0.05, 2.4, 0.00, 0.06, "raises everything");
+        MANIAC  (0.62, 0.40, 0.05, 2.4, 0.00, 0.06, "raises everything"),
+        SOLVER  (0.28, 0.24, 0.00, 1.0, 0.00, 0.00, "plays GTO");
 
         final double vpip, pfr, sticky, bluff, passive, noise;
         final String blurb;
@@ -114,6 +115,8 @@ public final class CashTable implements Listener {
             this.blurb = blurb;
         }
     }
+
+    private static final int[][] LIFE_BLINDS = {{1, 2}, {2, 4}, {3, 6}, {5, 10}, {8, 16}, {12, 24}, {20, 40}, {30, 60}};
 
     /** How the human plays, remembered between games. */
     static final class Stats {
@@ -147,14 +150,20 @@ public final class CashTable implements Listener {
     private final FriendNPCsPlugin plugin;
     private final Friend alexFriend;
     private final UUID pid;
-    private final int buyIn, startChips, sb, bb;
+    private final int buyIn, startChips;
+    private int sb, bb;
     private final List<Seat> seats = new ArrayList<>();
     private final Stats stats;
+    private boolean lifeMode;
+    private int lifeHandsPerLevel = 6;
+    private Consumer<Boolean> lifeOnEnd;
+    private Runnable toggleMusic;
+    private java.util.function.Supplier<Boolean> musicOn;
 
     private final int[] deck = new int[52];
     private int next;
     private final List<Integer> board = new ArrayList<>();
-    private int street, currentBet, lastRaise, actor, dealer, hand, preflopRaiser = -1;
+    private int street, currentBet, lastRaise, actor, dealer, hand, preflopRaiser = -1, streetRaises;
     private boolean handOver = true, showAll, pfCounted;
     private int version;
     private final List<Component> log = new ArrayList<>();
@@ -178,23 +187,36 @@ public final class CashTable implements Listener {
     }
 
     private CashTable(FriendNPCsPlugin plugin, Friend alexFriend, Player p, int buyIn) {
-        this(plugin, alexFriend, p.getName(), p.getUniqueId(), buyIn);
+        this(plugin, alexFriend, p.getName(), p.getUniqueId(), buyIn, false);
     }
 
     private CashTable(FriendNPCsPlugin plugin, Friend alexFriend, String playerName, UUID pid, int buyIn) {
+        this(plugin, alexFriend, playerName, pid, buyIn, false);
+    }
+
+    private CashTable(FriendNPCsPlugin plugin, Friend alexFriend, String playerName, UUID pid, int buyIn, boolean life) {
         this.plugin = plugin;
         this.alexFriend = alexFriend;
         this.pid = pid;
-        this.buyIn = buyIn;
+        this.lifeMode = life;
         var cfg = plugin.getConfig();
-        // One chip is one emerald: you sit down with your buy-in and every bet is in emeralds.
-        this.startChips = Math.max(1, buyIn);
-        this.sb = Math.max(1, cfg.getInt("poker.cash.small-blind-emeralds", 1));
-        this.bb = Math.max(sb, cfg.getInt("poker.cash.big-blind-emeralds", 2));
+        if (life) {
+            this.buyIn = 0;
+            this.startChips = Math.max(20, cfg.getInt("poker.life.chips", 100));
+            this.lifeHandsPerLevel = Math.max(1, cfg.getInt("poker.life.hands-per-level", 6));
+            this.sb = LIFE_BLINDS[0][0];
+            this.bb = LIFE_BLINDS[0][1];
+        } else {
+            this.buyIn = buyIn;
+            // One chip is one emerald: you sit down with your buy-in and every bet is in emeralds.
+            this.startChips = Math.max(1, buyIn);
+            this.sb = Math.max(1, cfg.getInt("poker.cash.small-blind-emeralds", 1));
+            this.bb = Math.max(sb, cfg.getInt("poker.cash.big-blind-emeralds", 2));
+        }
         this.stats = Stats.load(plugin.data(), pid);
 
-        double girlSkill = cfg.getDouble("poker.cash.girls-skill", 0.8);
-        int girls = Math.max(0, Math.min(9, cfg.getInt("poker.cash.table-girls", 6)));
+        double girlSkill = life ? 1.0 : cfg.getDouble("poker.cash.girls-skill", 0.8);
+        int girls = life ? 3 : Math.max(0, Math.min(9, cfg.getInt("poker.cash.table-girls", 6)));
         List<String> names = alexFriend instanceof Alex a ? new ArrayList<>(a.crewNames()) : new ArrayList<>();
         if (names.isEmpty()) names.addAll(cfg.getStringList("friends.alex.followers.names"));
         // Seats go round the table from you (bottom middle). The dealer stands opposite you and
@@ -206,7 +228,7 @@ public final class CashTable implements Listener {
         int gi = 0;
         for (int i = 1; i < n; i++) {
             if (order[i] != null) continue;
-            order[i] = gi < names.size() ? names.get(gi) : "Girl " + (gi + 1);
+            order[i] = gi < names.size() ? names.get(gi) : "Guest " + (gi + 1);
             gi++;
         }
         for (int i = 0; i < n; i++) {
@@ -215,11 +237,15 @@ public final class CashTable implements Listener {
             layout.add(LAYOUT[Math.min(LAYOUT.length - 1, i * (LAYOUT.length - 1) / Math.max(1, n - 1))]);
             slots.add(i < dealerPlace ? i : i + 1);
         }
-        assignStyles();
+        if (life) {
+            for (Seat s : seats) if (!s.human) s.style = Style.SOLVER;
+        } else {
+            assignStyles();
+        }
         dealer = ThreadLocalRandom.current().nextInt(seats.size());
         seats.get(0).pid = pid;
         seats.get(0).stats = stats;
-        seats.get(0).buyIn = buyIn;
+        seats.get(0).buyIn = this.buyIn;
     }
 
     /** Whether this player is sitting at (or waiting to sit at) a cash table. */
@@ -311,6 +337,14 @@ public final class CashTable implements Listener {
         for (CashTable t : new java.util.LinkedHashSet<>(TABLES.values())) {
             t.closed = true;
             if (t.scene != null) t.scene.remove();
+            if (t.lifeMode) {
+                // LifeGame.stopAll() returns players safely alive on shutdown (no ghost curse)
+                for (int i : t.humans()) {
+                    Player p = Bukkit.getPlayer(t.seats.get(i).pid);
+                    if (p != null && !t.auto) p.closeDialog();
+                }
+                continue;
+            }
             for (int i : t.humans()) {
                 Seat me = t.seats.get(i);
                 if (me.stats != null) me.stats.save(t.plugin.data(), me.pid);
@@ -329,6 +363,10 @@ public final class CashTable implements Listener {
     // ================================================================ sitting down
 
     public static void sitDown(FriendNPCsPlugin plugin, Player p, Friend alex) {
+        if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
+            p.sendMessage(Component.text("<Alex> no ghosts at my tables. come back when you're alive again.", NamedTextColor.GREEN));
+            return;
+        }
         if (seated(p)) {
             reopen(p);
             return;
@@ -363,9 +401,28 @@ public final class CashTable implements Listener {
         t.newHand();
     }
 
+    /** Launches the 5-seat Bet Your Life table in Hell (you + Alex + 3 vex girls playing SOLVER). */
+    static CashTable startLife(FriendNPCsPlugin plugin, Friend alex, Player p, Location at,
+                               Consumer<Boolean> onEnd, Runnable toggleMusic,
+                               java.util.function.Supplier<Boolean> musicOn) {
+        CashTable t = new CashTable(plugin, alex, p.getName(), p.getUniqueId(), 0, true);
+        t.lifeOnEnd = onEnd;
+        t.toggleMusic = toggleMusic;
+        t.musicOn = musicOn;
+        TABLES.put(p.getUniqueId(), t);
+        t.girlLooks = new ArrayList<>(t.looks());
+        t.scene = TableScene.buildHell(plugin, alex, p, at, new ArrayList<>(t.girlLooks));
+        t.alexLine(p, pick("welcome to my table. no rebuys. no mercy.",
+                "the girls are in their true form tonight. good luck.",
+                "hope you brushed up on your ranges."));
+        t.scene.dealerSays("HELL'S TABLE IS LIVE. NOBODY GETS UP UNTIL SOMEBODY BUSTS.");
+        t.newHand();
+        return t;
+    }
+
     /** Tells players nearby they can sit in. */
     private void invite(Player host) {
-        if (!plugin.getConfig().getBoolean("poker.cash.multiplayer", true) || scene == null) return;
+        if (lifeMode || !plugin.getConfig().getBoolean("poker.cash.multiplayer", true) || scene == null) return;
         UUID id = pid;
         for (Player o : host.getWorld().getPlayers()) {
             if (o.equals(host) || o.getLocation().distanceSquared(host.getLocation()) > 40 * 40) continue;
@@ -399,6 +456,7 @@ public final class CashTable implements Listener {
             Seat s = seats.get(i);
             NpcBody.Skin skin;
             TextColor c;
+            boolean vex = false;
             if (s.human) {
                 skin = null;
                 c = NamedTextColor.WHITE;
@@ -408,9 +466,10 @@ public final class CashTable implements Listener {
             } else {
                 skin = skins.isEmpty() ? NpcBody.Skin.of(null, "girl" + (1 + gi % 3)) : NpcBody.Skin.of(skins.get(gi % skins.size()));
                 c = NamedTextColor.LIGHT_PURPLE;
+                vex = lifeMode;
                 gi++;
             }
-            l.add(new TableScene.SeatLook(s.name, skin, c, slots.get(i), s.human));
+            l.add(new TableScene.SeatLook(s.name, skin, c, slots.get(i), s.human, vex));
         }
         return l;
     }
@@ -460,8 +519,25 @@ public final class CashTable implements Listener {
         if (e > 0) Friend.give(p, new ItemStack(Material.EMERALD, e));
     }
 
+    private void forfeitLife(Player p) {
+        if (!alive() || !lifeMode) return;
+        closed = true;
+        TABLES.remove(pid);
+        if (scene != null) scene.remove();
+        if (p != null) p.closeDialog();
+        if (lifeOnEnd != null) {
+            Consumer<Boolean> cb = lifeOnEnd;
+            lifeOnEnd = null;
+            cb.accept(false);
+        }
+    }
+
     private void cashOut(Player p) {
         if (!alive() || p == null) return;
+        if (lifeMode) {
+            forfeitLife(p);
+            return;
+        }
         if (PENDING.remove(p.getUniqueId(), this)) {
             pending.remove(p.getUniqueId());
             Friend.give(p, new ItemStack(Material.EMERALD, buyIn));
@@ -511,10 +587,18 @@ public final class CashTable implements Listener {
     static void requestJoin(Player p, UUID tableId) {
         FriendNPCsPlugin plugin = FriendNPCsPlugin.get();
         if (plugin == null || !plugin.running()) return;
+        if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
+            p.sendMessage(Component.text("<Alex> no ghosts at my tables. come back when you're alive again.", NamedTextColor.GREEN));
+            return;
+        }
         CashTable t = null;
         for (CashTable c : new java.util.LinkedHashSet<>(TABLES.values())) if (c.alive() && c.pid.equals(tableId)) t = c;
         if (t == null || t.scene == null) {
             p.sendMessage(Component.text("That game's over.", NamedTextColor.GRAY));
+            return;
+        }
+        if (t.lifeMode) {
+            p.sendMessage(Component.text("<Alex> private hell game. nobody sits in.", NamedTextColor.RED));
             return;
         }
         if (!plugin.getConfig().getBoolean("poker.cash.multiplayer", true)) {
@@ -651,8 +735,13 @@ public final class CashTable implements Listener {
             return;
         }
         hand++;
+        if (lifeMode) {
+            int lv = Math.min(LIFE_BLINDS.length - 1, (hand - 1) / lifeHandsPerLevel);
+            sb = LIFE_BLINDS[lv][0];
+            bb = LIFE_BLINDS[lv][1];
+        }
         for (Seat s : seats) {
-            if (!s.human && s.stack < bb * 2) { // the bots rebuy
+            if (!lifeMode && !s.human && s.stack < bb * 2) { // the bots rebuy in cash game only
                 rebuyChips += startChips - s.stack;
                 s.stack = startChips;
                 if (s.alex) note(Component.text("Alex rebuys. \"that was a warmup.\"", NamedTextColor.GREEN));
@@ -680,6 +769,7 @@ public final class CashTable implements Listener {
         board.clear();
         for (int k = 0; k < 2; k++) for (Seat s : seats) if (!s.out) s.hole[k] = deck[next++];
         street = 0;
+        streetRaises = 0;
         showAll = false;
         handOver = false;
         pfCounted = false;
@@ -772,6 +862,7 @@ public final class CashTable implements Listener {
                 int before = currentBet;
                 put(i, raiseTo - s.bet);
                 if (s.bet - before >= lastRaise) lastRaise = s.bet - before;
+                if (s.bet > before) streetRaises++;
                 currentBet = Math.max(currentBet, s.bet);
                 for (Seat o : seats) if (o != s && o.inHand() && !o.allIn) o.acted = false;
                 s.last = s.allIn ? "ALL IN" : (before == 0 ? "bet " : "raise ") + s.bet;
@@ -866,6 +957,7 @@ public final class CashTable implements Listener {
             if (s.inHand() && !s.last.equals("fold") && !s.last.equals("ALL IN")) s.last = "";
         }
         currentBet = 0;
+        streetRaises = 0;
         lastRaise = bb;
         int canStillBet = 0;
         for (Seat s : seats) if (s.inHand() && !s.allIn) canStillBet++;
@@ -1032,9 +1124,10 @@ public final class CashTable implements Listener {
         handOver = true;
         version++;
         for (Seat s : seats) {
-            if (s.human || s.out && s.handStart == 0) continue;
+            if (s.human || (s.out && s.handStart == 0)) continue;
             botHands++;
             if (s.pfAction > 0) botVpip++;
+            if (s.style == Style.SOLVER) continue; // GTO solver never tilts
             int lost = s.handStart - s.stack;
             if (lost >= Math.max(bb * 8, startChips * 0.5)) {
                 double before = s.tilt;
@@ -1051,6 +1144,24 @@ public final class CashTable implements Listener {
         if (auto) {
             autoCheck();
             return;
+        }
+        if (lifeMode) {
+            boolean playerBust = seats.get(0).stack <= 0;
+            boolean alexBust = seats.get(alexIndex()).stack <= 0;
+            if (playerBust || alexBust) {
+                closed = true;
+                TABLES.remove(pid);
+                sync();
+                for (Player p : players()) p.closeDialog();
+                Consumer<Boolean> cb = lifeOnEnd;
+                lifeOnEnd = null;
+                boolean won = !playerBust && alexBust;
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (scene != null) scene.remove();
+                    if (cb != null) cb.accept(won);
+                }, 40L);
+                return;
+            }
         }
         if (hand % 5 == 0) for (int i : humans()) if (seats.get(i).stats != null) seats.get(i).stats.save(plugin.data(), seats.get(i).pid);
         show();
@@ -1083,8 +1194,8 @@ public final class CashTable implements Listener {
                 "folded around. " + who + " takes it down", "uncontested. " + who + " could have had anything bro",
                 "that's a steal. I'm calling it a steal"));
         else if (amount >= Math.max(bb * 15, startChips * 3 / 2)) lines.addAll(List.of("OH MY GOD. that pot was huge. chat is going crazy",
-                "BRO. " + who + " just took " + amount + " emeralds", "that's the biggest pot of the night. I need to sit down",
-                "I'm shaking. " + amount + " emeralds. that's insane"));
+                "BRO. " + who + " just took " + amount + (lifeMode ? " chips" : " emeralds"), "that's the biggest pot of the night. I need to sit down",
+                "I'm shaking. " + amount + (lifeMode ? " chips" : " emeralds") + ". that's insane"));
         else lines.addAll(List.of(who + " takes it. good hand", "ship it to " + who, "W for " + who,
                 "pay the " + who.toLowerCase() + " tax", "you love to see it. or hate to see it. depends where you sit"));
         lines.addAll(List.of("next hand. let's go", "this table is unreal", "I've dealt worse games. not many",
@@ -1179,20 +1290,35 @@ public final class CashTable implements Listener {
         t.newHand();
     }
 
+    /** Admin self-test for Bet Your Life: 5-seat all-SOLVER table with escalating blinds and no rebuys. */
+    public static void lifeSelfTest(FriendNPCsPlugin plugin, Friend alex, org.bukkit.command.CommandSender to, int hands) {
+        UUID id = UUID.randomUUID();
+        CashTable t = new CashTable(plugin, alex, "Tester", id, 0, true);
+        t.seats.get(0).style = Style.SOLVER;
+        t.auto = true;
+        t.autoHands = hands;
+        t.autoReport = to;
+        TABLES.put(id, t);
+        t.newHand();
+    }
+
     private void autoCheck() {
         int total = 0;
         for (Seat s : seats) total += s.stack;
         int expected = seats.size() * startChips + rebuyChips;
         boolean ok = total == expected;
         for (Seat s : seats) if (s.stack < 0) ok = false;
-        if (!ok || hand >= autoHands || seats.get(0).stack <= 0) {
+        boolean done = !ok || hand >= autoHands || seats.get(0).stack <= 0
+                || (lifeMode && seats.get(alexIndex()).stack <= 0);
+        if (done) {
             TABLES.remove(pid);
             closed = true;
-            autoReport.sendMessage("cash test: " + hand + " hands, " + showdowns + " showdowns, " + sidePots
+            autoReport.sendMessage((lifeMode ? "life" : "cash") + " test: " + hand + " hands, blinds " + sb + "/" + bb
+                    + ", " + showdowns + " showdowns, " + sidePots
                     + " with side pots. chips " + total + " / expected " + expected + (ok ? " OK" : " MISMATCH"));
-            StringBuilder sb = new StringBuilder();
-            for (Seat s : seats) sb.append(s.name).append('=').append(s.stack).append(' ');
-            autoReport.sendMessage("stacks: " + sb + "(rebuys " + rebuyChips + ")");
+            StringBuilder sb2 = new StringBuilder();
+            for (Seat s : seats) sb2.append(s.name).append('=').append(s.stack).append(' ');
+            autoReport.sendMessage("stacks: " + sb2 + "(rebuys " + rebuyChips + ")");
             autoReport.sendMessage("flops " + flops + " (" + multiwayFlops + " three-way or more), all-ins " + allIns
                     + ", bots in " + Math.round(100.0 * botVpip / Math.max(1, botHands)) + "% of hands");
             StringBuilder st = new StringBuilder();
@@ -1225,7 +1351,8 @@ public final class CashTable implements Listener {
     private record View(int[] hole, int[] board, int pot, int toCall, int curBet, int minTo, int maxTo,
                         int street, double skill, boolean alex, boolean wasRaiser,
                         int[] oppPf, int[] oppAggr, boolean[] oppHuman, double[] human,
-                        Style style, double tilt, int bb, int callers, int raises) {
+                        Style style, double tilt, int bb, int callers, int raises,
+                        int stack, int effStack, int playersBehind, boolean inPosition, int streetRaises) {
     }
 
     private View view(int i) {
@@ -1233,7 +1360,13 @@ public final class CashTable implements Listener {
         int pot = 0;
         for (Seat o : seats) pot += o.committed;
         List<Seat> opps = new ArrayList<>();
-        for (Seat o : seats) if (o != s && o.inHand()) opps.add(o);
+        int maxOppStack = 0;
+        for (Seat o : seats) {
+            if (o != s && o.inHand()) {
+                opps.add(o);
+                maxOppStack = Math.max(maxOppStack, o.stack + o.bet);
+            }
+        }
         int[] pf = new int[opps.size()], ag = new int[opps.size()];
         boolean[] hu = new boolean[opps.size()];
         for (int k = 0; k < opps.size(); k++) {
@@ -1272,8 +1405,21 @@ public final class CashTable implements Listener {
             }
         }
         if (street == 0) raises = Math.max(0, (int) Math.round(Math.log(Math.max(1, currentBet / (double) bb)) / Math.log(3)));
+
+        // Count active players still seated behind this seat (toward dealer button)
+        int behind = 0;
+        int nSeats = seats.size();
+        for (int step = 1; step < nSeats; step++) {
+            int idx = (i + step) % nSeats;
+            Seat o = seats.get(idx);
+            if (!o.out && !o.folded && !o.allIn) behind++;
+            if (idx == dealer) break;
+        }
+        boolean ip = behind == 0;
+        int eff = maxOppStack > 0 ? Math.min(s.stack + s.bet, maxOppStack) : (s.stack + s.bet);
         return new View(s.hole.clone(), b, pot, toCall, currentBet, minTo, maxTo, street, s.skill, s.alex,
-                preflopRaiser == i, pf, ag, hu, human, s.human ? Style.TAG : s.style, s.tilt, bb, callers, raises);
+                preflopRaiser == i, pf, ag, hu, human, s.human ? Style.TAG : s.style, s.tilt, bb, callers, raises,
+                s.stack, eff, behind, ip, streetRaises);
     }
 
     private void scheduleBot(int i) {
@@ -1282,7 +1428,6 @@ public final class CashTable implements Listener {
         Seat s = seats.get(i);
         boolean humanWatching = false;
         for (int h : humans()) humanWatching |= seats.get(h).inHand();
-        ThreadLocalRandom r = ThreadLocalRandom.current();
         boolean watched = humanWatching;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             int[] d = decide(view);
@@ -1326,7 +1471,270 @@ public final class CashTable implements Listener {
     }
 
     private static int[] decide(View v, double[] close) {
+        if (v.style() == Style.SOLVER) {
+            return v.street() == 0 ? solverPreflop(v, close) : solverPostflop(v, close);
+        }
         return v.street() == 0 ? preflop(v, close) : postflop(v, close);
+    }
+
+    // ---------------------------------------------------------------- GTO solver style (no cheating)
+
+    // 169-hand approximate preflop percentile table (lower = stronger, 0.004 = AA, 1.00 = 72o).
+    // Diagonal/upper (r1 >= r2, suited) and lower (r2 > r1, offsuit) encoded via preflopRank(c1, c2).
+    private static final double[][] PREFLOP_PCT = buildPreflopTable();
+
+    private static double[][] buildPreflopTable() {
+        double[] raw = new double[169];
+        double[][] score = new double[13][13];
+        for (int a = 0; a < 13; a++) {
+            for (int b = 0; b < 13; b++) {
+                // a == b: pair; a > b: suited (high=a, low=b); a < b: offsuit (high=b, low=a)
+                int hi = Math.max(a, b), lo = Math.min(a, b);
+                boolean pair = a == b, suited = a > b;
+                double s = hi == 12 ? 10 : hi == 11 ? 8 : hi == 10 ? 7 : hi == 9 ? 6 : (hi + 2) / 2.0;
+                if (pair) {
+                    s = Math.max(5.5, s * 2.15 + 0.5);
+                } else {
+                    if (suited) s += 2.3;
+                    int gap = hi - lo - 1;
+                    s -= gap == 0 ? 0 : gap == 1 ? 0.9 : gap == 2 ? 1.9 : gap == 3 ? 3.8 : 5.0;
+                    if (gap <= 1 && hi < 10) s += 1.0;
+                    // Wheel-ace playability bonus (A5s-A2s have nut-flush & straight blockers)
+                    if (suited && hi == 12 && lo <= 3) s += 1.4;
+                    // Suited connector playability bonus (T9s-54s)
+                    if (suited && gap == 0 && lo >= 2 && hi <= 9) s += 0.8;
+                }
+                score[a][b] = s;
+                raw[a * 13 + b] = s;
+            }
+        }
+        // Compute combo-weighted percentile rank (pair=6, suited=4, offsuit=12 combos; total=1326)
+        double[][] pct = new double[13][13];
+        for (int a = 0; a < 13; a++) {
+            for (int b = 0; b < 13; b++) {
+                int better = 0;
+                double me = score[a][b];
+                for (int x = 0; x < 13; x++) {
+                    for (int y = 0; y < 13; y++) {
+                        int combos = x == y ? 6 : x > y ? 4 : 12;
+                        if (score[x][y] > me) better += combos;
+                    }
+                }
+                int myCombos = a == b ? 6 : a > b ? 4 : 12;
+                pct[a][b] = (better + myCombos * 0.5) / 1326.0;
+            }
+        }
+        return pct;
+    }
+
+    static double preflopRank(int c1, int c2) {
+        int r1 = c1 / 4, r2 = c2 / 4;
+        int hi = Math.max(r1, r2), lo = Math.min(r1, r2);
+        if (r1 == r2) return PREFLOP_PCT[hi][hi];
+        return (c1 % 4 == c2 % 4) ? PREFLOP_PCT[hi][lo] : PREFLOP_PCT[lo][hi];
+    }
+
+    private static boolean mixedHit(double rank, double cutoff, double width, ThreadLocalRandom r) {
+        if (rank <= cutoff - width) return true;
+        if (rank >= cutoff + width) return false;
+        double prob = (cutoff + width - rank) / (2.0 * width);
+        return r.nextDouble() < prob;
+    }
+
+    private static boolean isSuitedBlockerBluff(int c1, int c2) {
+        if (c1 % 4 != c2 % 4) return false;
+        int hi = Math.max(c1 / 4, c2 / 4), lo = Math.min(c1 / 4, c2 / 4);
+        // A5s-A2s, K9s-K6s, 87s-65s
+        return (hi == 12 && lo <= 3) || (hi == 11 && lo >= 4 && lo <= 7) || (hi - lo == 1 && lo >= 3 && lo <= 5);
+    }
+
+    private static int[] solverPreflop(View v, double[] close) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        double rank = preflopRank(v.hole()[0], v.hole()[1]);
+        int bb = Math.max(1, v.bb());
+        int call = v.toCall();
+        int stack = Math.max(1, v.stack());
+        boolean canRaise = v.maxTo() > v.curBet();
+        double effBb = v.effStack() / (double) bb;
+        int behind = v.playersBehind();
+        close[1] = call / (double) stack;
+
+        // Short-stack push/fold game (<= 12 BB effective)
+        if (effBb <= 12.0) {
+            if (v.streetRaises() == 0 && v.curBet() <= bb) {
+                double shoveCutoff = behind >= 3 ? 0.18 : behind == 2 ? 0.26 : behind == 1 ? 0.38 : 0.52;
+                close[0] = 1.0 - Math.min(1.0, Math.abs(rank - shoveCutoff) / 0.08);
+                if (canRaise && mixedHit(rank, shoveCutoff, 0.03, r)) return raiseTo(v, v.maxTo());
+                return new int[]{(call == 0 ? Act.CHECK : Act.FOLD).ordinal(), 0};
+            }
+            double potOdds = call / (double) Math.max(1, v.pot() + call);
+            double callCutoff = Math.max(0.05, Math.min(0.45, (1.0 - potOdds) * 0.42));
+            close[0] = 1.0 - Math.min(1.0, Math.abs(rank - callCutoff) / 0.08);
+            if (mixedHit(rank, callCutoff, 0.025, r)) {
+                return canRaise ? raiseTo(v, v.maxTo()) : new int[]{(call == 0 ? Act.CHECK : Act.CALL).ordinal(), 0};
+            }
+            return new int[]{(call == 0 ? Act.CHECK : Act.FOLD).ordinal(), 0};
+        }
+
+        // Standard unopened pot (or limpers only)
+        if (v.curBet() <= bb) {
+            double openCutoff = behind >= 3 ? 0.22 : behind == 2 ? 0.28 : behind == 1 ? 0.36 : 0.45;
+            close[0] = 1.0 - Math.min(1.0, Math.abs(rank - openCutoff) / 0.08);
+            if (canRaise && mixedHit(rank, openCutoff, 0.03, r)) {
+                double mult = (v.inPosition() ? 2.5 : 3.0) + v.callers();
+                return raiseTo(v, (int) Math.round(bb * mult));
+            }
+            return new int[]{(call == 0 ? Act.CHECK : Act.FOLD).ordinal(), 0};
+        }
+
+        // Facing a single open raise
+        if (v.streetRaises() <= 1) {
+            double val3b = behind == 0 ? 0.060 : 0.045;
+            double flatCut = v.inPosition() ? 0.20 : (call <= bb * 2.5 ? 0.24 : 0.14);
+            if (v.curBet() > bb * 4.5) {
+                val3b *= 0.8;
+                flatCut *= 0.65;
+            }
+            close[0] = 1.0 - Math.min(1.0, Math.abs(rank - flatCut) / 0.08);
+            if (canRaise && rank <= val3b) {
+                double mult = v.inPosition() ? 3.0 : 3.5;
+                return raiseTo(v, (int) Math.round(v.curBet() * mult));
+            }
+            if (canRaise && isSuitedBlockerBluff(v.hole()[0], v.hole()[1]) && r.nextDouble() < 0.35 && v.curBet() <= bb * 4) {
+                double mult = v.inPosition() ? 3.0 : 3.5;
+                return raiseTo(v, (int) Math.round(v.curBet() * mult));
+            }
+            if (mixedHit(rank, flatCut, 0.025, r)) return new int[]{Act.CALL.ordinal(), 0};
+            return new int[]{Act.FOLD.ordinal(), 0};
+        }
+
+        // Facing a 3-bet
+        if (v.streetRaises() == 2) {
+            close[0] = 1.0 - Math.min(1.0, Math.abs(rank - 0.11) / 0.06);
+            boolean bluff4b = isSuitedBlockerBluff(v.hole()[0], v.hole()[1]) && (v.hole()[0] / 4 == 12 || v.hole()[1] / 4 == 12);
+            if (canRaise && (rank <= 0.022 || (bluff4b && r.nextDouble() < 0.22))) {
+                int to = (int) Math.round(v.curBet() * 2.3);
+                if (to >= v.maxTo() * 0.65) to = v.maxTo();
+                return raiseTo(v, to);
+            }
+            if (rank <= 0.115 && call <= v.effStack() * 0.35) return new int[]{Act.CALL.ordinal(), 0};
+            return new int[]{Act.FOLD.ordinal(), 0};
+        }
+
+        // Facing a 4-bet or larger
+        close[0] = 1.0 - Math.min(1.0, Math.abs(rank - 0.022) / 0.04);
+        boolean jam = rank <= 0.015 || (effBb <= 40 && rank <= 0.028);
+        if (jam) return canRaise ? raiseTo(v, v.maxTo()) : new int[]{Act.CALL.ordinal(), 0};
+        if (rank <= 0.028 && call <= v.pot() * 0.5) return new int[]{Act.CALL.ordinal(), 0};
+        return new int[]{Act.FOLD.ordinal(), 0};
+    }
+
+    private static boolean hasNutBlocker(int[] hole, int[] board) {
+        int[] suitCount = new int[4];
+        for (int c : board) suitCount[c % 4]++;
+        for (int st = 0; st < 4; st++) {
+            if (suitCount[st] >= 3) {
+                for (int h : hole) if (h % 4 == st && h / 4 >= 11) return true;
+            }
+        }
+        int highBoard = -1;
+        for (int c : board) highBoard = Math.max(highBoard, c / 4);
+        for (int h : hole) if (h / 4 == 12 || (highBoard >= 10 && h / 4 == highBoard)) return true;
+        return false;
+    }
+
+    private static boolean wetBoard(List<Integer> bl) {
+        int[] suits = new int[4];
+        int[] ranks = new int[13];
+        for (int c : bl) {
+            suits[c % 4]++;
+            ranks[c / 4]++;
+        }
+        for (int s : suits) if (s >= 2) return true;
+        for (int lo = 0; lo <= 9; lo++) {
+            int conn = 0;
+            for (int k = 0; k < 4; k++) if (ranks[lo + k] > 0) conn++;
+            if (conn >= 3) return true;
+        }
+        return false;
+    }
+
+    private static int[] solverPostflop(View v, double[] close) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        int n = v.oppPf().length;
+        double eq = equity(v, 650); // deeper sims, zero random noise, zero tilt
+        double fair = 1.0 / (n + 1);
+        int pot = Math.max(1, v.pot());
+        int call = v.toCall();
+        boolean canRaise = v.maxTo() > v.curBet();
+        int stack = Math.max(1, v.stack());
+        boolean allInCall = call >= stack;
+        close[1] = call / (double) stack;
+
+        List<Integer> bl = new ArrayList<>();
+        for (int c : v.board()) bl.add(c);
+        int mine = Poker.best(v.hole(), bl);
+        int boardAlone = bl.size() >= 5 ? Poker.boardOnly(bl) : boardScore(bl);
+        int myCat = mine >> 20, boardCat = boardAlone >> 20;
+        boolean piece = myCat > boardCat || (myCat == boardCat && myCat >= 1 && mine > boardAlone && usesHole(v.hole(), bl));
+        boolean strongMade = myCat >= 2 && myCat > boardCat;
+        boolean draw = v.street() < 3 && drawing(v.hole(), bl);
+        boolean blocker = hasNutBlocker(v.hole(), v.board());
+        boolean wet = wetBoard(bl);
+
+        if (call == 0) {
+            double size = v.street() == 1 ? (wet ? 0.66 : 0.33) : v.street() == 2 ? 0.70 : 0.75;
+            if (v.street() == 3 && eq >= 0.85) size = 1.15; // polarized river overbet
+            double valueThresh = n == 1 ? 0.65 : Math.min(0.75, 1.55 * fair);
+            close[0] = 1.0 - Math.min(1.0, Math.abs(eq - valueThresh) / 0.16);
+            if (canRaise && eq >= valueThresh) {
+                // Slow-play ~18% of monsters on flop/turn to protect checking range
+                if (eq >= 0.86 && v.street() < 3 && r.nextDouble() < 0.18) return new int[]{Act.CHECK.ordinal(), 0};
+                return raise(v, size);
+            }
+            // Optimal bluff-to-value ratio s / (1 + 2s)
+            double bluffFreq = size / (1.0 + 2.0 * size);
+            if (n >= 2) bluffFreq *= 0.65;
+            if (canRaise && v.wasRaiser() && v.street() == 1 && !wet && n == 1) {
+                // Range c-bet on dry HU boards
+                if (r.nextDouble() < 0.65) return raise(v, 0.33);
+            }
+            if (canRaise && eq < 0.34) {
+                boolean goodBluff = draw || (v.street() == 3 && blocker);
+                if (goodBluff && r.nextDouble() < Math.min(0.55, bluffFreq * 1.45)) return raise(v, size);
+                if (!goodBluff && r.nextDouble() < bluffFreq * 0.25) return raise(v, size);
+            }
+            return new int[]{Act.CHECK.ordinal(), 0};
+        }
+
+        // Facing a bet
+        double potOdds = call / (double) (pot + call);
+        double potBefore = Math.max(1, pot - call);
+        double mdf = potBefore / (double) (potBefore + call);
+        double raiseThresh = n == 1 ? 0.78 : Math.min(0.84, 1.85 * fair);
+        double implied = draw && !allInCall ? (v.street() == 1 ? 0.06 : 0.03) : 0.0;
+        double need = potOdds - implied;
+        close[0] = 1.0 - Math.min(1.0, Math.abs(eq - need) / 0.14);
+
+        // Value raise (or jam at low SPR)
+        if (canRaise && eq >= raiseThresh) {
+            if (v.street() < 3 && r.nextDouble() < 0.20) return new int[]{Act.CALL.ordinal(), 0};
+            int raiseTarget = (int) Math.round(v.curBet() * 2.8);
+            if (raiseTarget >= v.maxTo() * 0.65) raiseTarget = v.maxTo();
+            return raiseTo(v, raiseTarget);
+        }
+        // Semi-bluff raise with strong draws, or rare nut-blocker river bluff-raise
+        if (canRaise && n <= 2 && !allInCall && call < potBefore * 0.85) {
+            if (draw && v.street() < 3 && r.nextDouble() < 0.22) return raise(v, 0.85);
+            if (v.street() == 3 && eq < 0.25 && blocker && r.nextDouble() < 0.07) return raise(v, 1.0);
+        }
+        // Pure pot-odds + implied-odds call
+        if (eq >= need) return new int[]{Act.CALL.ordinal(), 0};
+        // MDF river bluff-catch with non-air hands (prefer blockers)
+        if (v.street() == 3 && n == 1 && piece && eq >= potOdds - (blocker ? 0.06 : 0.04) && r.nextDouble() < Math.min(0.75, mdf)) {
+            return new int[]{Act.CALL.ordinal(), 0};
+        }
+        return new int[]{Act.FOLD.ordinal(), 0};
     }
 
     /**
@@ -1873,7 +2281,11 @@ public final class CashTable implements Listener {
         } else if (me.folded && !me.out) {
             mid.append(Component.text("folded", NamedTextColor.DARK_GRAY));
         }
-        mid.append(nl).append(Component.text("Your stack: " + me.stack + " emeralds", NamedTextColor.GOLD));
+        String unit = lifeMode ? "chips" : "emeralds";
+        mid.append(nl).append(Component.text("Your stack: " + me.stack + " " + unit, NamedTextColor.GOLD));
+        if (lifeMode) {
+            mid.append(Component.text("   Blinds " + sb + "/" + bb, NamedTextColor.GRAY));
+        }
         if (yourTurn) {
             int call = Math.max(0, currentBet - me.bet);
             if (call > 0) mid.append(Component.text("   to call: " + call, NamedTextColor.YELLOW));
@@ -1901,7 +2313,18 @@ public final class CashTable implements Listener {
             buttons.add(new Button(humans().size() > 1 ? "Ready (" + waiting + " to go)" : "Next hand", pl -> {
                 if (version == v && alive()) ready(pl);
             }));
-            buttons.add(new Button("Cash out (" + emeraldsFor(me.stack) + " emeralds)", pl -> cashOut(pl)));
+            if (lifeMode) {
+                if (toggleMusic != null) {
+                    boolean on = musicOn == null || Boolean.TRUE.equals(musicOn.get());
+                    buttons.add(new Button("Music: " + (on ? "ON" : "OFF"), pl -> {
+                        toggleMusic.run();
+                        if (version == v && alive()) showTo(seatIndex, pl);
+                    }));
+                }
+                buttons.add(new Button("Give up (forfeit)", this::forfeitLife));
+            } else {
+                buttons.add(new Button("Cash out (" + emeraldsFor(me.stack) + " emeralds)", pl -> cashOut(pl)));
+            }
         } else if (actor == seatIndex) {
             int call = Math.max(0, currentBet - me.bet);
             int maxTo = me.bet + me.stack;
@@ -1920,7 +2343,7 @@ public final class CashTable implements Listener {
                 int full = Math.min(maxTo, Math.max(minTo, currentBet + pot + call));
                 if (minTo < maxTo) {
                     slider = new Slider(minTo, maxTo, Math.min(maxTo, Math.max(minTo, roundBet(currentBet + (pot + call) / 2, bb))), 1,
-                            currentBet == 0 ? "Bet (emeralds)" : "Raise to (emeralds)");
+                            (currentBet == 0 ? "Bet (" : "Raise to (") + unit + ")");
                     buttons.add(new Button(word + " (slider)", null, (pl, amt) -> mine(pl, v, Act.RAISE, amt)));
                     if (full > minTo && full < maxTo) buttons.add(new Button("Pot (" + full + ")", pl -> mine(pl, v, Act.RAISE, full)));
                 }
@@ -1929,7 +2352,10 @@ public final class CashTable implements Listener {
         } else {
             buttons.add(new Button(seats.get(actor).name + " is thinking...", null));
         }
-        render(p, Component.text("Cash Game: Alex + the girls", NamedTextColor.GREEN), body, buttons, slider);
+        Component title = lifeMode
+                ? Component.text("BET YOUR LIFE — HELL'S TABLE", TextColor.color(0xFF2E93))
+                : Component.text("Cash Game: Alex + the girls", NamedTextColor.GREEN);
+        render(p, title, body, buttons, slider);
     }
 
     private void mine(Player pl, int v, Act a, int raiseTo) {
@@ -1972,7 +2398,7 @@ public final class CashTable implements Listener {
                     },
                     ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(30)).build());
             Component tip = b.label().equals("Forfeit") ? Component.text("Leave the table. Alex keeps your buy-in.")
-                    : b.label().startsWith("Give up") ? Component.text("Alex kills you.")
+                    : b.label().startsWith("Give up") ? Component.text("Keep your stuff, but become a ghost for a full Minecraft day.")
                     : b.withAmount() != null ? Component.text("Bets what the slider says.") : null;
             actions.add(ActionButton.create(Component.text(b.label()), tip, 128, action));
         }

@@ -175,6 +175,11 @@ final class Tips implements Listener {
                 "Boss hits mostly ignore enchantments. Dodging is what wins.");
 
         tip("honey", 1, p -> honeyKeeper(), "Sell the Honey Keeper honey and his private stock opens up.");
+        tip("honeyhouse", 2, p -> honeyKeeper() && fr(p, HoneyKeeper.ID) >= 20 && !livesInHouse(HoneyKeeper.ID),
+                "The Honey Keeper wants a house too. Try /friends example honeykeeper.");
+        tip("honeyboss", 2, p -> honeyKeeper() && fr(p, HoneyKeeper.ID) >= cfg("bosses.friendship-needed", 75),
+                "The Honey Keeper accepts challenges in an apiary arena for 16 honey blocks.");
+        tip("example", 2, this::wantsHouse, "Unsure what a friend's house needs? /friends example <name> shows one in the sky.");
         tip("sugar", 1, p -> honeyKeeper(), "Holding sugar? The Honey Keeper won't trade with you.");
     }
 
@@ -233,6 +238,7 @@ final class Tips implements Listener {
     private boolean free(Player p, State s) {
         if (p.isDead() || p.getGameMode() == GameMode.SPECTATOR || p.isInsideVehicle()) return false;
         if (TableSafety.playing(p.getUniqueId())) return false;
+        if (HousePreview.active(p.getUniqueId()) || LifeGame.active(p.getUniqueId())) return false;
         if (plugin.bosses() != null && plugin.bosses().inFight(p)) return false;
         if (dev.friendnpcs.intro.Scene.anyRunning()) return false;
         if (System.currentTimeMillis() - s.hurtAt < 15_000) return false;

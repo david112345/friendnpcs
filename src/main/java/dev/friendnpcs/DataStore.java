@@ -85,6 +85,13 @@ public final class DataStore {
         return v;
     }
 
+    /** Sets friendship directly (0..100), bypassing gain multiplier and daily cap (used for migrations). */
+    public void setFriendship(UUID player, String friendId, int value) {
+        int v = Math.max(0, Math.min(100, value));
+        yaml.set("friendship." + player + "." + friendId, v);
+        dirty = true;
+    }
+
     private int slowedGain(UUID player, String friendId, int delta) {
         var cfg = plugin.getConfig();
         double raw = delta * Math.max(0, cfg.getDouble("friendship.gain-multiplier", 0.5));

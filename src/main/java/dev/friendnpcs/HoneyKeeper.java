@@ -49,19 +49,83 @@ public final class HoneyKeeper implements Listener {
     private static final TextColor GOLD = TextColor.color(0xF2B233);
 
     private final FriendNPCsPlugin plugin;
+    private final HoneyIdentity identity;
     private Villager body;
     private long nextIdleMs;
     private long nextHarvestLineMs;
     private final Map<UUID, Long> cooldown = new HashMap<>();
     private final Map<UUID, Long> hurtCooldown = new HashMap<>();
+    private final Map<UUID, Long> talkFriendCooldown = new HashMap<>();
+    private final Map<UUID, Long> flowerCooldown = new HashMap<>();
+    private final Map<UUID, Long> ghostScareMs = new HashMap<>();
     private final Map<UUID, Integer> lastLine = new HashMap<>();
     private boolean appearing;
 
-    HoneyKeeper(FriendNPCsPlugin plugin) {
-        this.plugin = plugin;
+    /** Lightweight Friend identity so Houses and Bosses can treat the Honey Keeper just like the five. */
+    private final class HoneyIdentity extends dev.friendnpcs.friends.Friend {
+        HoneyIdentity(FriendNPCsPlugin plugin) {
+            super(plugin, ID, GOLD);
+        }
+
+        @Override
+        public String name() {
+            return HoneyKeeper.this.name();
+        }
+
+        @Override
+        public boolean isSpawned() {
+            return body != null && body.isValid();
+        }
+
+        @Override
+        public void despawn() {
+            HoneyKeeper.this.despawn();
+        }
+
+        @Override
+        public void say(String line) {
+            HoneyKeeper.this.sayAloud(line);
+        }
+
+        @Override
+        public void changeFriendship(Player p, int delta) {
+            HoneyKeeper.this.addFriendship(p, delta);
+        }
+
+        @Override
+        protected NpcBody createBody(Location home) {
+            return null;
+        }
+
+        @Override
+        protected void onInteract(Player p, ItemStack hand, boolean sneaking) {
+        }
+
+        @Override
+        protected Items.Kind token() {
+            return null;
+        }
+
+        @Override
+        protected void giveBigReward(Player p) {
+        }
+
+        @Override
+        protected List<ItemStack> knockoutLoot() {
+            return List.of();
+        }
     }
 
-    private boolean enabled() {
+    HoneyKeeper(FriendNPCsPlugin plugin) {
+        this.plugin = plugin;
+        this.identity = new HoneyIdentity(plugin);
+    }
+
+    public dev.friendnpcs.friends.Friend identity() {
+        return identity;
+    }
+
+    public boolean enabled() {
         return plugin.getConfig().getBoolean("honey-keeper.enabled", true);
     }
 
@@ -170,6 +234,10 @@ public final class HoneyKeeper implements Listener {
             despawn();
             return;
         }
+        if (plugin.bosses() != null && plugin.bosses().busy(ID)) {
+            despawn();
+            return;
+        }
         Location home = home();
         if (home == null || home.getWorld() == null) {
             despawn();
@@ -184,6 +252,25 @@ public final class HoneyKeeper implements Listener {
         if (!body.getWorld().equals(home.getWorld())) {
             body.teleport(home);
             return;
+        }
+        if (plugin.ghost() != null) {
+            for (Player gp : body.getLocation().getNearbyPlayers(8)) {
+                if (!plugin.ghost().isGhost(gp)) continue;
+                Location here = body.getLocation();
+                Location gl = gp.getLocation();
+                double dx = here.getX() - gl.getX(), dz = here.getZ() - gl.getZ();
+                double len = Math.hypot(dx, dz);
+                if (len < 0.01) { dx = 1; dz = 0; len = 1; }
+                body.getPathfinder().moveTo(new Location(here.getWorld(), here.getX() + (dx / len) * 6.0, here.getY(), here.getZ() + (dz / len) * 6.0), 0.85);
+                body.shakeHead();
+                here.getWorld().spawnParticle(Particle.SPLASH, here.clone().add(0, 1.9, 0), 5, 0.25, 0.15, 0.25, 0.03);
+                long now = System.currentTimeMillis();
+                if (ghostScareMs.getOrDefault(gp.getUniqueId(), 0L) <= now) {
+                    ghostScareMs.put(gp.getUniqueId(), now + 14_000L);
+                    plugin.ghost().repel(gp, Component.text(name(), GOLD), here, plugin.ghost().scaredLine(ID));
+                }
+                return;
+            }
         }
         double d = body.getLocation().distanceSquared(home);
         // Villager AI ignores walking orders, so when he wanders too far from his hives he
@@ -319,12 +406,40 @@ public final class HoneyKeeper implements Listener {
         e.setCancelled(true); // our own trade screen, not a villager's
         if (e.getHand() != EquipmentSlot.HAND) return;
         Player p = e.getPlayer();
+        if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
+            body.shakeHead();
+            Location here = body.getLocation(), pl = p.getLocation();
+            Vector away = here.toVector().subtract(pl.toVector()).setY(0);
+            if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
+            body.setVelocity(away.normalize().multiply(0.35).setY(0.1));
+            plugin.ghost().repel(p, Component.text(name(), GOLD), here, plugin.ghost().scaredLine(ID));
+            return;
+        }
         long now = System.currentTimeMillis();
         if (cooldown.getOrDefault(p.getUniqueId(), 0L) > now) return;
         cooldown.put(p.getUniqueId(), now + 800);
         body.lookAt(p);
 
-        switch (p.getInventory().getItemInMainHand().getType()) {
+        ItemStack mainHand = p.getInventory().getItemInMainHand();
+        if (org.bukkit.Tag.FLOWERS.isTagged(mainHand.getType()) && Items.kindOf(mainHand) == null) {
+            mainHand.setAmount(mainHand.getAmount() - 1);
+            body.getWorld().playSound(body.getLocation(), Sound.ENTITY_BEE_POLLINATE, 1f, 1.1f);
+            body.getWorld().spawnParticle(Particle.WAX_ON, body.getLocation().add(0, 1.6, 0), 12, 0.3, 0.3, 0.3, 0);
+            hearts(5);
+            sayTo(p, pick(List.of(
+                    "Oh! Fresh petals! Do you have any idea how happy that makes the bees?",
+                    "A flower? Just for me and the hive? You're a sweetheart.",
+                    "Smells like sunrise and clover. Put it right by the candles.")));
+            if (flowerCooldown.getOrDefault(p.getUniqueId(), 0L) <= now) {
+                flowerCooldown.put(p.getUniqueId(), now + 120_000L);
+                addFriendship(p, 4);
+            } else {
+                showFriendshipBar(p, friendship(p));
+            }
+            return;
+        }
+
+        switch (mainHand.getType()) {
             case SUGAR, SUGAR_CANE -> { // he won't even trade with you
                 quiet(p, freshLine(p, "sugar-lines"));
                 mood(Mood.NO, 0);
@@ -339,6 +454,10 @@ public final class HoneyKeeper implements Listener {
             case HONEY_BOTTLE, HONEY_BLOCK -> sayTo(p, freshLine(p, "holding-honey-lines"));
             case GLASS_BOTTLE -> sayTo(p, freshLine(p, "bottle-lines"));
             default -> sayTo(p, freshLine(p, "talk-lines"));
+        }
+        if (talkFriendCooldown.getOrDefault(p.getUniqueId(), 0L) <= now) {
+            talkFriendCooldown.put(p.getUniqueId(), now + 300_000L);
+            addFriendship(p, 2);
         }
         if (p.isSneaking()) return; // sneak to just chat
         openTrades(p);
@@ -380,8 +499,47 @@ public final class HoneyKeeper implements Listener {
                 new Trade("boots", Items.create(Items.Kind.HONEY_BOOTS), List.of(it(Material.EMERALD, 32), it(Material.HONEY_BLOCK, 4)), 1, boots, 0));
     }
 
-    private int love(Player p) {
-        return plugin.data().getInt("honey-love." + p.getUniqueId(), 0);
+    /** Real friendship with the Honey Keeper (0..100), migrating old honey-love values once. */
+    public int friendship(Player p) {
+        return friendship(p.getUniqueId());
+    }
+
+    public int friendship(UUID id) {
+        DataStore d = plugin.data();
+        if (d.getInt("honey-love-migrated." + id, 0) == 0) {
+            int old = d.getInt("honey-love." + id, 0);
+            if (old > 0) {
+                d.setFriendship(id, ID, Math.max(d.friendship(id, ID), Math.min(100, old)));
+            }
+            d.set("honey-love-migrated." + id, 1);
+            d.save();
+        }
+        return d.friendship(id, ID);
+    }
+
+    int addFriendship(Player p, int rawDelta) {
+        int before = friendship(p);
+        int after = plugin.data().addFriendship(p.getUniqueId(), ID, rawDelta);
+        showFriendshipBar(p, after);
+        int bossNeed = plugin.getConfig().getInt("bosses.friendship-needed", 75);
+        String key = "hinted." + ID + "." + p.getUniqueId();
+        int done = plugin.data().getInt(key, 0);
+        if (done < 1 && after >= 20) {
+            plugin.data().set(key, 1);
+            quiet(p, "You know... I'd love a proper cottage with hives, candles, honey blocks and flowers. (Lease: paper + bed + emerald block)");
+        } else if (done < 2 && after >= bossNeed) {
+            plugin.data().set(key, 2);
+            quiet(p, "You really know your honey. Build me an apiary arena and sign a Fight Contract. Let's see if you can handle the Sovereign of the Hive.");
+        }
+        if (after > before && body != null && body.isValid()) hearts(3);
+        return after;
+    }
+
+    private void showFriendshipBar(Player p, int fr) {
+        String next = nextUnlock(fr);
+        String capped = fr < 100 && plugin.data().friendshipCappedToday(p.getUniqueId(), ID) ? "  (that's all for today)" : "";
+        p.sendActionBar(Component.text("Friendship with " + name() + ": " + fr + "/100"
+                + (next == null ? "  (he'd do anything for you)" : "  \u2022  next: " + next) + capped, GOLD));
     }
 
     /** Today's uses per trade, per player. Everything restocks each Minecraft day. */
@@ -401,12 +559,12 @@ public final class HoneyKeeper implements Listener {
     }
 
     private void openTrades(Player p) {
-        int love = love(p);
+        int fr = friendship(p);
         Map<String, Integer> used = used(p);
         List<Trade> trades = new ArrayList<>();
         List<org.bukkit.inventory.MerchantRecipe> recipes = new ArrayList<>();
         for (Trade t : catalog()) {
-            if (love < t.love()) continue;
+            if (fr < t.love()) continue;
             org.bukkit.inventory.MerchantRecipe r = new org.bukkit.inventory.MerchantRecipe(t.result().clone(),
                     used.getOrDefault(t.id(), 0), t.uses(), false, 0, 0f);
             for (ItemStack c : t.cost()) r.addIngredient(c.clone());
@@ -423,16 +581,15 @@ public final class HoneyKeeper implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) p.openMerchant(m, true);
         }, 2L);
-        String next = nextUnlock(love);
-        p.sendActionBar(Component.text("\u2665 He likes you: " + love + (next == null ? "  (he'd do anything for you)" : "  \u2022  next: " + next), GOLD));
+        showFriendshipBar(p, fr);
     }
 
-    /** "Golden Nectar at 8" style hint for the next thing he'd sell you. */
-    private String nextUnlock(int love) {
+    /** "Golden Nectar at 8 friendship" style hint for the next thing he'd sell you. */
+    private String nextUnlock(int fr) {
         Trade best = null;
-        for (Trade t : catalog()) if (t.love() > love && (best == null || t.love() < best.love())) best = t;
+        for (Trade t : catalog()) if (t.love() > fr && (best == null || t.love() < best.love())) best = t;
         if (best == null) return null;
-        return plain(best.result()) + " at " + best.love() + " (sell him honey)";
+        return plain(best.result()) + " at " + best.love() + " friendship (sell honey or gift flowers)";
     }
 
     private static String plain(ItemStack s) {
@@ -462,12 +619,14 @@ public final class HoneyKeeper implements Listener {
             }
         }
         if (done.isEmpty()) return;
-        int before = love(p);
+        int before = friendship(p);
+        int after = before;
         if (loveGain > 0) {
-            plugin.data().set("honey-love." + p.getUniqueId(), before + loveGain);
+            // *2 offsets the global friendship gain-multiplier (0.5) so trades feel roughly the same while respecting the daily cap
+            after = addFriendship(p, loveGain * 2);
             plugin.data().save();
         }
-        react(p, done, before, before + loveGain);
+        react(p, done, before, after);
     }
 
     /** What he does after you trade: one reaction, the biggest thing that happened. */
@@ -623,7 +782,8 @@ public final class HoneyKeeper implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onBeeAngry(EntityTargetEvent e) {
         if (e.getEntity() instanceof Bee && e.getTarget() instanceof Player p
-                && Items.is(p.getInventory().getBoots(), Items.Kind.HONEY_BOOTS)) {
+                && (Items.is(p.getInventory().getBoots(), Items.Kind.HONEY_BOOTS)
+                || Items.is(p.getInventory().getHelmet(), Items.Kind.BEE_CROWN))) {
             e.setCancelled(true);
         }
     }

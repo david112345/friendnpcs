@@ -106,6 +106,10 @@ final class Listeners implements Listener {
         if (f == null) return;
         e.setCancelled(true);
         if (e.getHand() != EquipmentSlot.HAND) return;
+        if (plugin.ghost() != null && plugin.ghost().isGhost(e.getPlayer())) {
+            Friend.privately(e.getPlayer(), () -> f.scareInteraction(e.getPlayer(), e.getRightClicked()));
+            return;
+        }
         Friend.privately(e.getPlayer(), () -> f.interactWith(e.getPlayer(), e.getRightClicked()));
     }
 

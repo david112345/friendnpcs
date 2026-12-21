@@ -497,11 +497,17 @@ poker:
     multiplayer: true
     turn-seconds: 45          # with more than one player at the table, a slow turn checks or folds itself
     next-hand-seconds: 20     # with more than one player, the next hand starts on its own after this
-  # Bet Your Life: if you can't afford any buy-in, play Alex heads-up for your lives. Lose and his
-  # finisher kills you. Win and Alex dies, drops reward-emeralds and respawns after knockout.respawn-seconds.
+  # Bet Your Life: if you can't afford any buy-in, you get dragged to Hell's Table for 5-seat
+  # no-limit Hold'em against Alex and 3 of his girls in vex form (no-cheating GTO solver, escalating
+  # blinds, no rebuys). Win and Alex dies and drops reward-emeralds. Lose (or forfeit) and you keep
+  # your items and levels, but become a ghost feared by every NPC for ghost-minutes.
   life:
     enabled: true
     reward-emeralds: 40
+    chips: 100
+    hands-per-level: 6
+    music: true
+    ghost-minutes: 20
 
 # Build a friend a house: craft a Lease (paper + any bed + emerald block), right-click the door of
 # a closed house with a roof, pick the friend. They check it against their list of needs and
@@ -515,6 +521,7 @@ houses:
   move-in-friendship: 15
   friendship-per-check: 1
   check-minutes: 5
+  preview-seconds: 30        # how long /friends example <id> keeps you in the sky example house
 
 # Friends fight back. Each hit on a friend adds a point of grudge. The first `warnings` hits only
 # get a warning; after that they hit back in their own way, harder as it builds. At `smite-at`
@@ -523,6 +530,7 @@ houses:
 retaliation:
   enabled: true
   keep-inventory: true       # dying while fighting a friend (or to their finisher) keeps your items and levels
+  finisher-music: true       # play each friend's psycho-pop execution track during their finisher
   warnings: 2
   smite-at: 10
   knockout-rage: 4
@@ -534,6 +542,7 @@ bosses:
   arena-radius: 14           # the round floor's radius (10-24); the wall goes just outside it
   friendship-needed: 75      # they only fight people they respect
   tokens-to-fight: 5         # that friend's tokens, paid each attempt (lost if you lose)
+  honey-blocks-to-fight: 16  # Honey Keeper's entry cost (he has no token)
   keep-inventory: true       # dying in a boss fight keeps your inventory and XP (nothing drops)
   armor-wears: false         # false: armor takes no durability damage during a boss fight (their hits would shred it)
   health: 2400               # boss health for one player; +70% for each extra player
@@ -546,6 +555,8 @@ bosses:
 
 # The Honey Keeper: a villager who is in love with honey, slow-jam style. He shows up the first
 # time someone bottles (or shears) a full beehive, and lives where he appeared.
+# He has his own slowed, daily-capped friendship (old honey-love migrates automatically), wants a
+# house with beehives/candles/flowers/honey blocks, and can be fought as a boss in an apiary arena.
 # Right-click him to talk and open his trades (sneak + right-click to just talk).
 # /friends honey moves him.
 honey-keeper:
