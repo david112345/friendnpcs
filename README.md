@@ -61,9 +61,15 @@ found sometimes tell you where the others are. Each has their own behaviour, mec
 Alex never goes anywhere without his crowd of 9 girls trailing behind him (names, count, size
 and what he calls them are under `friends.alex.followers` in config.yml).
 
-Cooper farms the crops around his home. Put a Name Tag renamed "Cooper" in any chest, barrel or
-other storage near his home and he carries the harvest over to it in loads. With no tagged
-storage he just drops it on the ground. He never tramples farmland.
+Cooper farms the crops around his home, and around every Cooper box. To make one, rename a piece
+of Dirt on an anvil to "Cooper" plus the crop ("Cooper Wheat", "Cooper Carrots", "Cooper Potatoes",
+"Cooper Beetroot", "Cooper Seeds", "Cooper Wheat Seeds") and put it in a chest or barrel. He carries
+that crop to that box in loads. Dirt named just "Cooper" takes everything that doesn't have a box of
+its own; anything with no box at all he drops on the ground. Once you close a box with Cooper dirt in
+it, that farm is on his rounds wherever it is: he works each farm for a couple of minutes (less if
+there's nothing to pick or plant) and moves on, walking to close ones and getting driven to far ones.
+He only goes to farms someone is near enough to keep loaded, since crops don't grow anywhere else.
+He never tramples farmland. (The old Name Tag named "Cooper" still works as a box for everything.)
 
 | Friend | How they show up (spoilers) |
 |---|---|

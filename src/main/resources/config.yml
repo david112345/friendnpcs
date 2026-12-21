@@ -283,9 +283,15 @@ friends:
     skin: ""
     dad-name: "Cooper's Dad"
     work-radius: 12
-    # Put a Name Tag named "Cooper" in any chest/barrel/storage near his home and he carries the
-    # harvest there in loads of store-at items. No tagged storage: he drops it on the ground.
+    # Rename a piece of Dirt on an anvil to "Cooper <crop>" ("Cooper Wheat", "Cooper Carrots",
+    # "Cooper Potatoes", "Cooper Beetroot", "Cooper Seeds", "Cooper Wheat Seeds"...) and put it in a
+    # chest/barrel: he carries that crop there in loads of store-at items. Dirt named just "Cooper"
+    # takes everything that has no box of its own. No box for it: he drops it on the ground.
+    # He farms around EVERY Cooper box, not just his home: once a box is closed with Cooper dirt in
+    # it, that farm is on his rounds. He moves on every farm-minutes (sooner if a farm has nothing
+    # to pick or plant); far ones he gets driven to. Only farms someone's near enough to keep loaded.
     storage-radius: 16
+    farm-minutes: 2
     store-at: 24
     chore-every-seconds: 8
     dad-call-chance: 0.04
@@ -317,6 +323,10 @@ friends:
       - "put it in the Cooper box. that's my box."
       - "dad's gonna be so proud of this chest"
       - "deposit! like a bank. a crop bank."
+    tractor-lines:
+      - "dad's driving me to the other farm on the tractor. brb"
+      - "gotta check the other field!!"
+      - "the other crops miss me. I can feel it"
     storage-full-lines:
       - "uh. the box is full. I put it on top."
       - "the Cooper box is full!! need a bigger box"

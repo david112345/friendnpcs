@@ -145,6 +145,15 @@ final class Listeners implements Listener {
 
     // ---------------------------------------------------------------- casino GUI
 
+    /** Closing a chest or barrel with Cooper dirt in it puts that farm on Cooper's rounds. */
+    @EventHandler
+    public void onCloseStorage(org.bukkit.event.inventory.InventoryCloseEvent e) {
+        var holder = e.getInventory().getHolder(false);
+        if (holder instanceof org.bukkit.block.DoubleChest dc && dc.getLeftSide(false) instanceof org.bukkit.block.Container left)
+            dev.friendnpcs.friends.Cooper.noteBox(left.getBlock());
+        else if (holder instanceof org.bukkit.block.Container c) dev.friendnpcs.friends.Cooper.noteBox(c.getBlock());
+    }
+
     @EventHandler
     public void onInventoryClick(InventoryClickEvent e) {
         if (!(e.getInventory().getHolder(false) instanceof Casino casino)) return;
