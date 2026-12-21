@@ -256,12 +256,12 @@ public final class Poker implements Listener {
         int chips = plugin.getConfig().getInt("poker.life.chips", 100);
         int ghostMin = plugin.getConfig().getInt("poker.life.ghost-minutes", 20);
         var nl = Component.newline();
-        Component body = Component.text().append(Component.text("HELL'S TABLE: Bet Your Life.", NamedTextColor.RED)
+        Component body = Component.text().append(Component.text("HELL'S TABLE", NamedTextColor.RED)
                         .decorate(TextDecoration.BOLD)).append(nl).append(nl)
-                .append(Component.text("You get dragged to Hell to play 5-seat No-Limit Hold'em against Alex + 3 of his girls in vex form.", NamedTextColor.GRAY)).append(nl)
-                .append(Component.text(chips + " starting chips each, blinds escalate, NO rebuys, NO cheating. They play near-GTO.", NamedTextColor.GRAY)).append(nl)
-                .append(Component.text("Bust (or quit): you keep your inventory, get executed, and turn into a GHOST for " + ghostMin + " minutes (1 Minecraft day) — every NPC is terrified of you.", NamedTextColor.AQUA)).append(nl)
-                .append(Component.text("Bust Alex: he dies back in the overworld and drops " + reward + " emeralds.", NamedTextColor.GOLD)).append(nl).append(nl)
+                .append(Component.text("Descend below to face Alex and three winged shades at five-seat Hold'em.", NamedTextColor.GRAY)).append(nl)
+                .append(Component.text(chips + " chips each. No mercy, no rebuys, no tricks.", NamedTextColor.GRAY)).append(nl)
+                .append(Component.text("Fall, and your pack stays whole \u2014 yet you walk pale for " + ghostMin + " minutes.", NamedTextColor.AQUA)).append(nl)
+                .append(Component.text("Win, and Alex falls above, leaving " + reward + " emeralds behind.", NamedTextColor.GOLD)).append(nl).append(nl)
                 .append(Component.text("Alex: \"you sure? nobody beats the hell table.\"",
                         NamedTextColor.GREEN)).build();
         List<Button> b = new ArrayList<>();

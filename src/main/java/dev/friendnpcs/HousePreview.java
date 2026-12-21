@@ -156,7 +156,7 @@ final class HousePreview implements Listener {
         Location spawn = new Location(preview.center.getWorld(), preview.center.getX(), SKY_Y + 1, preview.center.getZ() - 8.5, 0f, 8f);
         p.closeDialog();
         p.teleport(spawn);
-        p.sendMessage(Component.text("Viewing an example house for " + friendName + " (" + preview.secondsLeft + "s). Sneak to return early.", NamedTextColor.GOLD));
+        p.sendMessage(Component.text("Stepping into a dream of " + friendName + "'s hearth (" + preview.secondsLeft + "s). Sneak to wake.", NamedTextColor.GOLD));
         preview.sendBar(p);
         preview.timer = Bukkit.getScheduler().runTaskTimer(plugin, preview::tick, 20L, 20L);
     }
@@ -188,7 +188,7 @@ final class HousePreview implements Listener {
     }
 
     private void sendBar(Player p) {
-        p.sendActionBar(Component.text("Example: " + friendName + "'s house — " + secondsLeft + "s left (sneak to leave)", NamedTextColor.GOLD));
+        p.sendActionBar(Component.text(friendName + "'s hearth \u2022 " + secondsLeft + "s (sneak to wake)", NamedTextColor.GOLD));
     }
 
     private void end(boolean notify) {
@@ -208,7 +208,7 @@ final class HousePreview implements Listener {
             p.teleport(returnLoc);
             clearReturn(plugin, pid);
             if (notify) {
-                p.sendMessage(Component.text("Returned from " + friendName + "'s example house.", NamedTextColor.GRAY));
+                p.sendMessage(Component.text("You wake from " + friendName + "'s hearth.", NamedTextColor.GRAY));
             }
         }
         Bukkit.getScheduler().runTaskLater(plugin, build::undo, 2L);

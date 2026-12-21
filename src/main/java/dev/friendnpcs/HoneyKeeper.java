@@ -1,5 +1,6 @@
 package dev.friendnpcs;
 
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -19,6 +20,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityCombustEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
@@ -33,8 +35,10 @@ import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -47,21 +51,38 @@ public final class HoneyKeeper implements Listener {
 
     static final String ID = "honeykeeper";
     private static final TextColor GOLD = TextColor.color(0xF2B233);
+    private static final List<String> DEFAULT_KNOCKOUT_LINES = List.of(
+            "Whoa... sticky floor... I'll sleep it off in the comb.",
+            "Okay, okay, you win this round. Back once the jars cool.");
+    private static final List<String> DEFAULT_ERRANDS = List.of(
+            "YELLOW_CANDLE:4:A hive needs warm candlelight before dusk.",
+            "DANDELION:8:Fresh yellow blooms for the worker bees.",
+            "GLASS_BOTTLE:6:I ran dry of jars for tonight's harvest.",
+            "HONEYCOMB:6:Fresh combs so the rafters smell sweet.",
+            "CAMPFIRE:1:Smoke keeps the girls gentle while I pour.",
+            "OAK_PLANKS:16:Dry boards to patch the apiary shelves.",
+            "FLOWER_POT:2:Something dainty for the windowsill blooms.",
+            "LANTERN:2:Soft light to check the frames past midnight.");
 
     private final FriendNPCsPlugin plugin;
     private final HoneyIdentity identity;
     private Villager body;
     private long nextIdleMs;
     private long nextHarvestLineMs;
+    private double hurt;
+    private long lastHitMs;
+    private long lastHitLineMs;
+    private BossBar healthBar;
+    private final Set<UUID> barViewers = new HashSet<>();
+    private long respawnAtMs;
     private final Map<UUID, Long> cooldown = new HashMap<>();
-    private final Map<UUID, Long> hurtCooldown = new HashMap<>();
     private final Map<UUID, Long> talkFriendCooldown = new HashMap<>();
     private final Map<UUID, Long> flowerCooldown = new HashMap<>();
     private final Map<UUID, Long> ghostScareMs = new HashMap<>();
     private final Map<UUID, Integer> lastLine = new HashMap<>();
     private boolean appearing;
 
-    /** Lightweight Friend identity so Houses and Bosses can treat the Honey Keeper just like the five. */
+    /** Lightweight Friend identity so Houses, Bosses, Retaliation and Dialogue treat him like the five. */
     private final class HoneyIdentity extends dev.friendnpcs.friends.Friend {
         HoneyIdentity(FriendNPCsPlugin plugin) {
             super(plugin, ID, GOLD);
@@ -74,7 +95,27 @@ public final class HoneyKeeper implements Listener {
 
         @Override
         public boolean isSpawned() {
-            return body != null && body.isValid();
+            return HoneyKeeper.this.body != null && HoneyKeeper.this.body.isValid();
+        }
+
+        @Override
+        public Location entityLocation() {
+            return HoneyKeeper.this.body == null || !HoneyKeeper.this.body.isValid() ? null : HoneyKeeper.this.body.getLocation();
+        }
+
+        @Override
+        public Entity damageSource() {
+            return HoneyKeeper.this.body == null || !HoneyKeeper.this.body.isValid() ? null : HoneyKeeper.this.body;
+        }
+
+        @Override
+        public boolean canRespawnNow() {
+            return System.currentTimeMillis() >= HoneyKeeper.this.respawnAtMs;
+        }
+
+        @Override
+        public long respawnInSeconds() {
+            return Math.max(0, (HoneyKeeper.this.respawnAtMs - System.currentTimeMillis()) / 1000);
         }
 
         @Override
@@ -90,6 +131,30 @@ public final class HoneyKeeper implements Listener {
         @Override
         public void changeFriendship(Player p, int delta) {
             HoneyKeeper.this.addFriendship(p, delta);
+        }
+
+        @Override
+        public Map<String, String> placeholders(Player p) {
+            Map<String, String> m = super.placeholders(p);
+            m.put("friendship", String.valueOf(HoneyKeeper.this.friendship(p)));
+            Request r = HoneyKeeper.this.errand();
+            m.put("errand", r != null ? r.text() : "Nothing for the hive just now.");
+            m.put("errand_item", r != null ? r.itemName() : "anything sweet");
+            return m;
+        }
+
+        @Override
+        public void dialogueAction(Player p, String action) {
+            switch (action) {
+                case "trade" -> HoneyKeeper.this.openTrades(p);
+                case "errand" -> {
+                    Request r = HoneyKeeper.this.errand();
+                    if (r != null) HoneyKeeper.this.sayTo(p, r.text() + " Bring me " + r.itemName() + ".");
+                    HoneyKeeper.this.showFriendshipBar(p, HoneyKeeper.this.friendship(p));
+                }
+                case "friendship" -> HoneyKeeper.this.showFriendshipBar(p, HoneyKeeper.this.friendship(p));
+                default -> super.dialogueAction(p, action);
+            }
         }
 
         @Override
@@ -164,9 +229,16 @@ public final class HoneyKeeper implements Listener {
         if (text != null) p.sendMessage(line(text));
     }
 
-    /** Out loud, to everyone near him. */
+    /** Out loud to nearby players, or privately when triggered inside Friend.privately(...). */
     private void sayAloud(String text) {
-        if (text == null || body == null) return;
+        if (text == null) return;
+        Player only = dev.friendnpcs.friends.Friend.audience();
+        if (only != null) {
+            only.sendMessage(line(text));
+            voice(text);
+            return;
+        }
+        if (body == null || !body.isValid()) return;
         int r = plugin.getConfig().getInt("honey-keeper.chat-radius", 12);
         for (Player p : body.getLocation().getNearbyPlayers(r)) p.sendMessage(line(text));
         voice(text);
@@ -207,12 +279,14 @@ public final class HoneyKeeper implements Listener {
     }
 
     void despawn() {
+        hideHealthBar();
         if (body != null) body.remove();
         body = null;
     }
 
     private void spawn(Location at) {
         if (at.getWorld() == null) return;
+        hurt = 0;
         body = at.getWorld().spawn(at, Villager.class, v -> {
             NpcBody.markOwned(v, ID);
             v.customName(Component.text(name(), GOLD));
@@ -221,7 +295,6 @@ public final class HoneyKeeper implements Listener {
             v.setVillagerType(Villager.Type.PLAINS);
             v.setVillagerLevel(5);
             v.setVillagerExperience(250);
-            v.setInvulnerable(true);
             v.setRemoveWhenFarAway(false);
             v.setCanPickupItems(false);
             v.setRecipes(List.of());
@@ -243,10 +316,16 @@ public final class HoneyKeeper implements Listener {
             despawn();
             return;
         }
+        if (!barViewers.isEmpty() && System.currentTimeMillis() - lastHitMs
+                > plugin.getConfig().getInt("knockout.hit-reset-seconds", 15) * 1000L) {
+            hurt = 0;
+            hideHealthBar();
+        }
         boolean loaded = home.getWorld().isChunkLoaded(home.getBlockX() >> 4, home.getBlockZ() >> 4);
         if (body == null || !body.isValid()) {
             body = null;
-            if (loaded && !home.getNearbyPlayers(48).isEmpty()) spawn(home);
+            hideHealthBar();
+            if (identity.canRespawnNow() && loaded && !home.getNearbyPlayers(48).isEmpty()) spawn(home);
             return;
         }
         if (!body.getWorld().equals(home.getWorld())) {
@@ -398,12 +477,30 @@ public final class HoneyKeeper implements Listener {
         }
     }
 
-    // ================================================================ right-click: talk, then trade
+    // ================================================================ rotating hive errands
+
+    dev.friendnpcs.friends.Friend.Request errand() {
+        String raw = plugin.data().getString("honeykeeper.errand", null);
+        dev.friendnpcs.friends.Friend.Request r = dev.friendnpcs.friends.Friend.Request.parse(raw);
+        return r != null ? r : newErrand();
+    }
+
+    dev.friendnpcs.friends.Friend.Request newErrand() {
+        List<String> pool = plugin.getConfig().getStringList("honey-keeper.errands");
+        if (pool.isEmpty()) pool = DEFAULT_ERRANDS;
+        dev.friendnpcs.friends.Friend.Request r = dev.friendnpcs.friends.Friend.Request.parse(pick(pool));
+        if (r == null) r = dev.friendnpcs.friends.Friend.Request.parse(DEFAULT_ERRANDS.get(0));
+        plugin.data().set("honeykeeper.errand", r.serialize());
+        plugin.data().save();
+        return r;
+    }
+
+    // ================================================================ right-click: talk, errands, trade
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEntityEvent e) {
         if (!isBody(e.getRightClicked())) return;
-        e.setCancelled(true); // our own trade screen, not a villager's
+        e.setCancelled(true); // our own dialogue and trade screen, not a villager's
         if (e.getHand() != EquipmentSlot.HAND) return;
         Player p = e.getPlayer();
         if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
@@ -421,6 +518,35 @@ public final class HoneyKeeper implements Listener {
         body.lookAt(p);
 
         ItemStack mainHand = p.getInventory().getItemInMainHand();
+        if ((mainHand.getType() == Material.SUGAR || mainHand.getType() == Material.SUGAR_CANE)
+                && Items.kindOf(mainHand) == null) { // he won't even trade with you
+            quiet(p, freshLine(p, "sugar-lines"));
+            mood(Mood.NO, 0);
+            body.shakeHead();
+            return;
+        }
+
+        // Check rotating hive errand hand-in first.
+        dev.friendnpcs.friends.Friend.Request r = errand();
+        if (r != null && mainHand.getType() == r.material() && Items.kindOf(mainHand) == null
+                && dev.friendnpcs.friends.Friend.countPlain(p.getInventory(), r.material()) >= r.amount()) {
+            dev.friendnpcs.friends.Friend.removePlain(p.getInventory(), r.material(), r.amount());
+            addFriendship(p, 10);
+            give(p, it(Material.EMERALD, rng().nextInt(4, 9)));
+            give(p, it(Material.HONEY_BOTTLE, rng().nextInt(1, 3)));
+            give(p, it(Material.CANDLE, rng().nextInt(2, 5)));
+            if (rng().nextDouble() < 0.30) give(p, Items.create(Items.Kind.GOLDEN_NECTAR));
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
+            hearts(6);
+            body.getWorld().spawnParticle(Particle.FALLING_HONEY, body.getLocation().add(0, 1.6, 0), 18, 0.35, 0.35, 0.35, 0);
+            sayTo(p, pick(List.of(
+                    "Oh, you actually brought them! My hero \u2014 take a little gold from the hive.",
+                    "Right on time, sweetheart. The bees are humming your name tonight.",
+                    "You spoil me rotten. Here, a proper thank-you from the apiary.")));
+            newErrand();
+            return;
+        }
+
         if (org.bukkit.Tag.FLOWERS.isTagged(mainHand.getType()) && Items.kindOf(mainHand) == null) {
             mainHand.setAmount(mainHand.getAmount() - 1);
             body.getWorld().playSound(body.getLocation(), Sound.ENTITY_BEE_POLLINATE, 1f, 1.1f);
@@ -439,28 +565,30 @@ public final class HoneyKeeper implements Listener {
             return;
         }
 
-        switch (mainHand.getType()) {
-            case SUGAR, SUGAR_CANE -> { // he won't even trade with you
-                quiet(p, freshLine(p, "sugar-lines"));
-                mood(Mood.NO, 0);
-                body.shakeHead();
-                return;
-            }
-            case HONEYCOMB, HONEYCOMB_BLOCK -> {
-                sayTo(p, freshLine(p, "comb-lines"));
-                sfx(Sound.BLOCK_BEEHIVE_WORK, 1.2f, 0.8f, 0);
-                hearts(3);
-            }
-            case HONEY_BOTTLE, HONEY_BLOCK -> sayTo(p, freshLine(p, "holding-honey-lines"));
-            case GLASS_BOTTLE -> sayTo(p, freshLine(p, "bottle-lines"));
-            default -> sayTo(p, freshLine(p, "talk-lines"));
-        }
         if (talkFriendCooldown.getOrDefault(p.getUniqueId(), 0L) <= now) {
             talkFriendCooldown.put(p.getUniqueId(), now + 300_000L);
             addFriendship(p, 2);
         }
-        if (p.isSneaking()) return; // sneak to just chat
-        openTrades(p);
+
+        if (p.isSneaking() || !plugin.dialogue().has(identity)) {
+            switch (mainHand.getType()) {
+                case HONEYCOMB, HONEYCOMB_BLOCK -> {
+                    sayTo(p, freshLine(p, "comb-lines"));
+                    sfx(Sound.BLOCK_BEEHIVE_WORK, 1.2f, 0.8f, 0);
+                    hearts(3);
+                }
+                case HONEY_BOTTLE, HONEY_BLOCK -> sayTo(p, freshLine(p, "holding-honey-lines"));
+                case GLASS_BOTTLE -> sayTo(p, freshLine(p, "bottle-lines"));
+                default -> sayTo(p, freshLine(p, "talk-lines"));
+            }
+            openTrades(p);
+            return;
+        }
+        if (mainHand.getType() == Material.HONEYCOMB || mainHand.getType() == Material.HONEYCOMB_BLOCK) {
+            sfx(Sound.BLOCK_BEEHIVE_WORK, 1.2f, 0.8f, 0);
+            hearts(3);
+        }
+        dev.friendnpcs.friends.Friend.privately(p, () -> plugin.dialogue().open(p, identity));
     }
 
     // ================================================================ trades
@@ -798,6 +926,11 @@ public final class HoneyKeeper implements Listener {
 
     // ================================================================ keep him safe and himself
 
+    @EventHandler
+    public void onCombust(EntityCombustEvent e) {
+        if (isBody(e.getEntity())) e.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onDamage(EntityDamageEvent e) {
         if (!isBody(e.getEntity())) return;
@@ -806,12 +939,79 @@ public final class HoneyKeeper implements Listener {
         Player p = by.getDamager() instanceof Player pl ? pl
                 : by.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Player pl2 ? pl2 : null;
         if (p == null) return;
+        double dmg = e.getDamage();
+        dev.friendnpcs.friends.Friend.privately(p, () -> handleHit(p, dmg));
+    }
+
+    private void handleHit(Player p, double rawDamage) {
+        if (body == null || !body.isValid()) return;
         long now = System.currentTimeMillis();
-        if (hurtCooldown.getOrDefault(p.getUniqueId(), 0L) > now) return;
-        hurtCooldown.put(p.getUniqueId(), now + 3000);
-        quiet(p, freshLine(p, "hit-lines"));
-        sfx(Sound.ENTITY_VILLAGER_HURT, 1f, 1f, 0);
-        body.shakeHead();
+        int resetMs = plugin.getConfig().getInt("knockout.hit-reset-seconds", 15) * 1000;
+        if (now - lastHitMs > resetMs) hurt = 0;
+        lastHitMs = now;
+        double max = Math.max(1, plugin.getConfig().getDouble("knockout.health", 96));
+        boolean geared = dev.friendnpcs.friends.Friend.maxNetherite(p);
+        double dealt = Math.max(0, rawDamage) * (geared ? 1.0 : plugin.getConfig().getDouble("knockout.weak-damage", 0.03));
+        hurt += dealt;
+        if (plugin.retaliation() != null) plugin.retaliation().onHit(identity, p);
+        if (body == null || !body.isValid()) return;
+        body.playHurtAnimation(0f);
+        body.getWorld().playSound(body.getLocation(), Sound.ENTITY_VILLAGER_HURT, 1f, 1f);
+        body.lookAt(p);
+        updateHealthBar(p, max, geared);
+        if (hurt >= max) {
+            knockout(p);
+            return;
+        }
+        if (now - lastHitLineMs > 2500) {
+            lastHitLineMs = now;
+            sayAloud(freshLine(p, "hit-lines"));
+        }
+    }
+
+    private void updateHealthBar(Player p, double max, boolean geared) {
+        double left = Math.max(0, max - hurt);
+        Component title = Component.text(name(), GOLD)
+                .append(Component.text("  " + (int) Math.ceil(left) + " / " + (int) max, NamedTextColor.WHITE));
+        float progress = (float) Math.max(0, Math.min(1, left / max));
+        if (healthBar == null) {
+            healthBar = BossBar.bossBar(title, progress, BossBar.Color.YELLOW, BossBar.Overlay.NOTCHED_10);
+        } else {
+            healthBar.name(title);
+            healthBar.progress(progress);
+        }
+        if (barViewers.add(p.getUniqueId())) p.showBossBar(healthBar);
+        if (!geared) {
+            p.sendActionBar(Component.text("Scarcely a scratch \u2014 only full netherite steel bites deep.",
+                    NamedTextColor.GRAY));
+        }
+    }
+
+    private void hideHealthBar() {
+        if (healthBar != null) {
+            for (UUID id : barViewers) {
+                Player v = Bukkit.getPlayer(id);
+                if (v != null) v.hideBossBar(healthBar);
+            }
+        }
+        barViewers.clear();
+    }
+
+    private void knockout(Player p) {
+        Location l = body.getLocation();
+        List<String> ko = lines("knockout-lines");
+        sayAloud(pick(ko.isEmpty() ? DEFAULT_KNOCKOUT_LINES : ko));
+        l.getWorld().spawnParticle(Particle.FALLING_HONEY, l.clone().add(0, 1.2, 0), 30, 0.4, 0.6, 0.4, 0);
+        l.getWorld().spawnParticle(Particle.POOF, l.clone().add(0, 1, 0), 25, 0.4, 0.6, 0.4, 0.02);
+        l.getWorld().playSound(l, Sound.ENTITY_VILLAGER_DEATH, 1f, 1f);
+        l.getWorld().dropItemNaturally(l, it(Material.HONEY_BOTTLE, rng().nextInt(2, 5)));
+        l.getWorld().dropItemNaturally(l, it(Material.HONEYCOMB, rng().nextInt(3, 7)));
+        l.getWorld().dropItemNaturally(l, it(Material.HONEY_BLOCK, rng().nextInt(1, 3)));
+        if (rng().nextDouble() < 0.25) l.getWorld().dropItemNaturally(l, Items.create(Items.Kind.GOLDEN_NECTAR));
+        if (plugin.retaliation() != null) plugin.retaliation().onKnockout(identity, p);
+        despawn();
+        hurt = 0;
+        respawnAtMs = System.currentTimeMillis() + plugin.getConfig().getInt("knockout.respawn-seconds", 300) * 1000L;
     }
 
     @EventHandler

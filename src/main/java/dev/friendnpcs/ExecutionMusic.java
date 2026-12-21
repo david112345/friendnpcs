@@ -20,7 +20,7 @@ import java.util.function.Supplier;
 final class ExecutionMusic {
 
     enum Theme {
-        LUKE, ALEX, DEREK, COOPER, LANDON, HELL_INTRO, HELL_LOOP
+        LUKE, ALEX, DEREK, COOPER, LANDON, HONEY, HELL_INTRO, HELL_LOOP
     }
 
     static final class Track {
@@ -175,6 +175,15 @@ final class ExecutionMusic {
                 emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BANJO, COOPER_BANJO[i], 0.8f * vol, direct);
                 emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_FLUTE, COOPER_FLUTE[i], 0.6f * vol, direct);
                 if (i % 4 == 0 || i == 14) emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_COW_BELL, 1.0f + (i == 14 ? 0.25f : 0f), 0.65f * vol, direct);
+            }
+            case HONEY -> {
+                int[] honeyBass = {0, -1, 3, -1, 5, -1, 7, 10, 12, -1, 10, 7, 5, -1, 3, 2};
+                int[] honeyArp = {12, 16, 19, 24, 22, 19, 16, 21, 14, 17, 21, 24, 19, 17, 16, 12};
+                emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, honeyBass[i], 0.9f * vol, direct);
+                emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_CHIME, honeyArp[i], 0.72f * vol, direct);
+                if (i % 2 == 0) emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_FLUTE, honeyArp[i], 0.58f * vol, direct);
+                if (i == 3 || i == 11) emitRaw(ps, loc, Sound.BLOCK_BEEHIVE_DRIP, 1.15f + (i == 11 ? 0.2f : 0f), 0.7f * vol, direct);
+                if (i == 7 || i == 15) emitRaw(ps, loc, Sound.ENTITY_VILLAGER_YES, i == 15 ? 1.75f : 1.5f, 0.35f * vol, direct);
             }
             default -> { // LANDON: eerie twisted music-box waltz + heavy bass + glitches
                 emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_CHIME, LANDON_BOX[i], 0.7f * vol, direct);

@@ -23,6 +23,9 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
 import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,6 +67,15 @@ public final class Dialogue {
         File f = new File(plugin.getDataFolder(), "dialogue.yml");
         if (!f.exists()) plugin.saveResource("dialogue.yml", false);
         yaml = YamlConfiguration.loadConfiguration(f);
+        try (InputStream in = plugin.getResource("dialogue.yml")) {
+            if (in != null) {
+                YamlConfiguration bundled = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+                for (String key : bundled.getKeys(false)) {
+                    if (!yaml.contains(key)) yaml.set(key, bundled.get(key));
+                }
+            }
+        } catch (java.io.IOException ignored) {
+        }
     }
 
     public boolean has(Friend friend) {
@@ -153,7 +165,9 @@ public final class Dialogue {
         try {
             switch (a[0].toLowerCase(Locale.ROOT)) {
                 case "friendship" -> {
-                    int f = plugin.data().friendship(p.getUniqueId(), friend.id);
+                    int f = friend.id.equals(HoneyKeeper.ID) && plugin.honey() != null
+                            ? plugin.honey().friendship(p)
+                            : plugin.data().friendship(p.getUniqueId(), friend.id);
                     int n = Integer.parseInt(a[2]);
                     return switch (a[1]) {
                         case ">=" -> f >= n;

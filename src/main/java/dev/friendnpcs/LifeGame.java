@@ -346,7 +346,7 @@ final class LifeGame implements Listener {
 
         if (won) {
             if (p != null && p.isOnline()) {
-                p.sendMessage(Component.text("You busted Alex in Hell! Returning to collect his life...", NamedTextColor.GOLD));
+                p.sendMessage(Component.text("Alex falls in the embers. Returning for your prize...", NamedTextColor.GOLD));
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 0.8f);
                 int reward = plugin.getConfig().getInt("poker.life.reward-emeralds", 40);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -365,7 +365,7 @@ final class LifeGame implements Listener {
                 // Player quit mid-game: curse them immediately; onJoin will return them to overworld
                 if (plugin.ghost() != null) plugin.ghost().curse(pid, plugin.ghost().defaultDurationMs());
             } else {
-                p.sendMessage(Component.text("You lost Bet Your Life. Keep your stuff... as a ghost.", NamedTextColor.AQUA));
+                p.sendMessage(Component.text("Your stake is claimed. You keep your pack, yet walk pale.", NamedTextColor.AQUA));
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     if (!p.isOnline()) return;
                     if (plugin.retaliation() != null) plugin.retaliation().betLifeLoss(p);
@@ -394,7 +394,7 @@ final class LifeGame implements Listener {
             p.closeDialog();
             p.teleport(returnLoc);
             clearReturn(plugin, pid);
-            p.sendMessage(Component.text("The Hell game was called off. You're back safe.", NamedTextColor.GRAY));
+            p.sendMessage(Component.text("The pit seals early; you return unscathed.", NamedTextColor.GRAY));
         }
         build.undo();
     }
@@ -479,7 +479,7 @@ final class LifeGame implements Listener {
             if (back != null) {
                 p.teleport(back);
                 clearReturn(pl, id);
-                p.sendMessage(Component.text("You were returned from Hell.", NamedTextColor.GRAY));
+                p.sendMessage(Component.text("The embers release you back to the world above.", NamedTextColor.GRAY));
             }
         }, 10L);
     }

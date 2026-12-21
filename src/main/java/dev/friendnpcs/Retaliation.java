@@ -105,8 +105,8 @@ public final class Retaliation implements Listener {
             boolean last = g.warned == warnings;
             f.say(pick(last ? lastWarning(f.id) : warning(f.id)));
             p.sendActionBar(Component.text(last
-                    ? "LAST WARNING. Hit " + f.name() + " again and they fight back."
-                    : f.name() + " is getting mad. Keep it up and they'll fight back.", NamedTextColor.RED));
+                    ? "One blow more, and " + f.name() + " answers in kind."
+                    : f.name() + "'s temper stirs...", NamedTextColor.RED));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
             return;
         }
@@ -165,7 +165,9 @@ public final class Retaliation implements Listener {
     // ================================================================ attacks
 
     private void attack(Friend f, Player p, boolean big) {
-        Location from = f.body().location().add(0, 1.4, 0);
+        Location base = f.entityLocation();
+        if (base == null) return;
+        Location from = base.add(0, 1.4, 0);
         World w = from.getWorld();
         ThreadLocalRandom r = ThreadLocalRandom.current();
         switch (f.id) {
@@ -213,6 +215,19 @@ public final class Retaliation implements Listener {
                     f.say(pick("DAAAAD", "DAD THEY'RE HITTING ME", "I'm telling dad"));
                     summon(f, p, from, IronGolem.class, "Cooper's Dad", 20);
                     for (int i = 0; i < 4; i++) summon(f, p, from, Bee.class, "Farm Bee", 20);
+                }
+            }
+            case HoneyKeeper.ID -> {
+                if (!big) {
+                    f.say(pick("You asked for the sticky treatment!", "Catch this jar, darling!", "Oh, now you're getting glazed!"));
+                    throwItem(f, from, p, new ItemStack(Material.HONEY_BOTTLE), 5, 1.4, "honey");
+                } else {
+                    f.say("Royal guard! Stingers out!");
+                    for (int i = 0; i < 4; i++) summon(f, p, from, Bee.class, "Royal Guard Bee", 20);
+                    for (int i = 0; i < 3; i++) {
+                        int d = i;
+                        later(d * 6L, () -> throwItem(f, from, p, new ItemStack(Material.HONEY_BOTTLE), 5, 1.45, "honey"));
+                    }
                 }
             }
             default -> { // landon
@@ -396,12 +411,12 @@ public final class Retaliation implements Listener {
             Friend.privately(p, () -> execute(f, p));
             return;
         }
-        p.damage(amount, f.isSpawned() ? f.body().skin() : null);
+        p.damage(amount, f.isSpawned() ? f.damageSource() : null);
     }
 
     /** A blast that hurts but never breaks or burns anything. */
     private void boom(Friend f, Location at, float power) {
-        at.getWorld().createExplosion(at, power, false, false, f.isSpawned() ? f.body().skin() : null);
+        at.getWorld().createExplosion(at, power, false, false, f.isSpawned() ? f.damageSource() : null);
     }
 
     private <T extends Mob> void summon(Friend f, Player p, Location from, Class<T> type, String name, int seconds) {
@@ -444,13 +459,16 @@ public final class Retaliation implements Listener {
         Double dmg = pr.getPersistentDataContainer().get(damageKey, PersistentDataType.DOUBLE);
         if (dmg == null) return;
         Entity hit = e.getHitEntity();
-        Friend f = plugin.friends().get(pr.getPersistentDataContainer().get(friendKey(), PersistentDataType.STRING));
+        Friend f = findFriend(pr.getPersistentDataContainer().get(friendKey(), PersistentDataType.STRING));
         String fx = pr.getPersistentDataContainer().get(fxKey(), PersistentDataType.STRING);
         Location where = pr.getLocation();
         if ("tin".equals(fx) || "zyn".equals(fx)) { // tins pop open in a burst of mint
             where.getWorld().spawnParticle(Particle.DUST, where, 14, 0.3, 0.3, 0.3, 0,
                     new Particle.DustOptions(Color.fromRGB(0x8FE3D0), 1.2f));
             where.getWorld().playSound(where, Sound.BLOCK_CHAIN_HIT, 0.8f, 1.6f);
+        } else if ("honey".equals(fx)) {
+            where.getWorld().spawnParticle(Particle.FALLING_HONEY, where, 20, 0.35, 0.35, 0.35, 0);
+            where.getWorld().playSound(where, Sound.BLOCK_HONEY_BLOCK_FALL, 1f, 0.9f);
         }
         if (hit instanceof Player p && dmg > 0) {
             if (f != null) hurt(f, p, dmg);
@@ -462,6 +480,9 @@ public final class Retaliation implements Listener {
             } else if ("brownie".equals(fx)) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 1));
                 p.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 160, 2));
+            } else if ("honey".equals(fx)) {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 1));
+                p.sendActionBar(Component.text("*splat* thick and sticky.", NamedTextColor.GOLD));
             }
         }
         if (hit != null && hit.getScoreboardTags().contains(NpcBody.ENTITY_TAG)) e.setCancelled(true);
@@ -510,7 +531,15 @@ public final class Retaliation implements Listener {
                 id = parts.length >= 3 ? parts[1] : null;
             } else id = owner;
         }
-        return id == null ? null : plugin.friends().get(id);
+        return findFriend(id);
+    }
+
+    private Friend findFriend(String id) {
+        if (id == null) return null;
+        Friend f = plugin.friends().get(id);
+        if (f != null) return f;
+        if (id.equals(HoneyKeeper.ID) && plugin.honey() != null) return plugin.honey().identity();
+        return null;
     }
 
     private void fought(Player p) {
@@ -551,13 +580,13 @@ public final class Retaliation implements Listener {
             if (bet) {
                 later(30L, () -> {
                     if (p.isOnline()) p.sendMessage(Component.text(
-                            "You kept your inventory, but losing Bet Your Life turned you into a ghost for a Minecraft day.",
+                            "Your pack remains, yet your soul walks pale until the sun turns full.",
                             NamedTextColor.AQUA));
                 });
             } else {
                 later(30L, () -> {
                     if (p.isOnline()) p.sendMessage(Component.text(
-                            "You kept your inventory and levels. Fighting friends never takes your stuff.",
+                            "Your pack stays whole \u2014 old friends never strip the fallen.",
                             NamedTextColor.GRAY));
                 });
             }
@@ -580,6 +609,7 @@ public final class Retaliation implements Listener {
             case "alex" -> List.of("chill", "bro you're gonna make me drop my Zyn", "yo. don't");
             case "derek" -> List.of("not the face bro", "careful. I know people", "my girlfriends will hear about this");
             case "cooper" -> List.of("ow??", "why'd you do that", "I'm gonna tell dad");
+            case HoneyKeeper.ID -> List.of("Careful, sweetheart \u2014 you'll bruise the comb.", "Hands off the merchandise unless you brought flowers.", "Easy! The bees are watching.");
             default -> List.of("rude", "um??", "we were literally vibing");
         };
     }
@@ -590,6 +620,7 @@ public final class Retaliation implements Listener {
             case "alex" -> List.of("last chance. I'm taking the snus out", "do it again. I dare you");
             case "derek" -> List.of("I'm about to call ALL of them", "one more. ONE more.");
             case "cooper" -> List.of("I'm grabbing the pitchfork", "dad's in the field. he can hear you");
+            case HoneyKeeper.ID -> List.of("One more smack and I'm opening the sticky jar.", "Last chance before the royal guard swarms you, baby.");
             default -> List.of("okay you're blocked. one more and you're ratioed", "babe, get ready");
         };
     }
@@ -600,6 +631,7 @@ public final class Retaliation implements Listener {
             case "alex" -> List.of("the house ALWAYS wins.", "jackpot.");
             case "derek" -> List.of("NOBODY touches me OR the Mustang.", "you messed with the wrong guy.");
             case "cooper" -> List.of("dad taught me this one.", "this is for the chickens.");
+            case HoneyKeeper.ID -> List.of("Time to seal you in amber, darling.", "Slow, thick, and golden. Goodnight.");
             default -> List.of("you just got ratioed. permanently.", "babe. finish it.");
         };
     }

@@ -428,7 +428,7 @@ public final class Bosses implements Listener {
         }
         int fr = isHoney && plugin.honey() != null ? plugin.honey().friendship(p) : plugin.data().friendship(p.getUniqueId(), f.id);
         if (fr < friendshipNeeded()) {
-            p.sendMessage(Component.text(f.name() + " doesn't respect you enough to fight you. (friendship " + friendshipNeeded() + ")", NamedTextColor.RED));
+            p.sendMessage(Component.text(f.name() + " will not yet answer your challenge. (friendship " + friendshipNeeded() + ")", NamedTextColor.RED));
             return;
         }
         List<Check> checks = checkArena(lode, f.id);
@@ -498,8 +498,8 @@ public final class Bosses implements Listener {
         else {
             for (UUID id : f.everFought()) {
                 Player p = Bukkit.getPlayer(id);
-                if (p != null) p.sendMessage(Component.text(f.friend.name() + " won this one. Your "
-                        + (f.friend.id.equals(HoneyKeeper.ID) ? "honey blocks are" : "tokens are") + " gone.", NamedTextColor.RED));
+                if (p != null) p.sendMessage(Component.text(f.friend.name() + " prevails. Your "
+                        + (f.friend.id.equals(HoneyKeeper.ID) ? "honey blocks" : "tokens") + " are forfeit.", NamedTextColor.RED));
             }
         }
     }
@@ -538,9 +538,9 @@ public final class Bosses implements Listener {
             Friend.give(p, loot.toArray(new ItemStack[0]));
             p.giveExp(1500);
             if (wins == 0) d.addFriendship(p.getUniqueId(), f.friend.id, plugin.getConfig().getInt("bosses.first-win-friendship", 20));
-            p.sendMessage(Component.text("You beat " + f.friend.name() + "! " + (wins == 0
-                    ? "First win: " + BossLoot.uniqueName(f.friend.id) + ", and they respect you a lot more now."
-                    : "Win #" + (wins + 1) + "."), NamedTextColor.GOLD));
+            p.sendMessage(Component.text("Victory over " + f.friend.name() + "! " + (wins == 0
+                    ? "Claimed " + BossLoot.uniqueName(f.friend.id) + " \u2014 their regard deepens."
+                    : "Victory #" + (wins + 1) + "."), NamedTextColor.GOLD));
         }
         d.save();
         if (!names.isEmpty()) {
@@ -763,14 +763,14 @@ public final class Bosses implements Listener {
                     e.setKeepLevel(true);
                     e.setDroppedExp(0);
                     Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        if (p.isOnline()) p.sendMessage(Component.text("You kept your inventory. Boss fights never take your stuff.",
+                        if (p.isOnline()) p.sendMessage(Component.text("Your pack remains \u2014 the ring claims no gear.",
                                 NamedTextColor.GRAY));
                     }, 30L);
                 }
                 f.leave(p, null);
                 if (by != null) e.deathMessage(Component.text(p.getName() + " was destroyed by " + by, NamedTextColor.RED));
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (p.isOnline()) p.sendMessage(Component.text("You're out of the fight.", NamedTextColor.GRAY));
+                    if (p.isOnline()) p.sendMessage(Component.text("You are cast from the ring.", NamedTextColor.GRAY));
                 }, 20L);
             }
         }

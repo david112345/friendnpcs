@@ -347,3 +347,86 @@ landon:
           goto: root
         - label: "Mid"
           do: ["friendship -3", "say MID?? the TRANSITION alone", "close"]
+
+honeykeeper:
+  # placeholders: {errand} {errand_item}
+  # actions: trade, errand, friendship
+  start: root
+  nodes:
+    root:
+      text:
+        - "Oh, hello, sweetheart. Come by for a jar, or just to hear the hives hum?"
+        - "Still warm from the comb. Pull up a stool and talk sticky to me."
+        - "Careful where you step \u2014 the floor is half wax and half devotion."
+      options:
+        - label: "Open honey trades"
+          do: ["action trade"]
+        - label: "Need anything for the hive?"
+          do: ["action errand"]
+        - label: "Why honey?"
+          goto: why
+        - label: "How are the bees treating you?"
+          goto: bees
+        - label: "[Quest] Candlelight Feast (4 yellow candles + 2 honey blocks)"
+          if: ["!flag hk_feast_started", "!flag hk_feast_done"]
+          goto: feast_start
+        - label: "[Quest] Hand over the Candlelight Feast"
+          if: ["flag hk_feast_started", "has YELLOW_CANDLE 4", "has HONEY_BLOCK 2"]
+          goto: feast_done
+        - label: "[Quest] Royal Tasting (8 honeycomb + 4 dandelions)"
+          if: ["!flag hk_tasting_started", "!flag hk_tasting_done"]
+          goto: tasting_start
+        - label: "[Quest] Hand over the Royal Tasting"
+          if: ["flag hk_tasting_started", "has HONEYCOMB 8", "has DANDELION 4"]
+          goto: tasting_done
+        - label: "Leave"
+          do: ["close"]
+    why:
+      text: ["Some folk chase diamonds. I chase something golden, slow, and unapologetically sticky."]
+      options:
+        - label: "Honestly, I respect the commitment"
+          once: true
+          do: ["friendship +4", "tell Finally, somebody with refined taste."]
+          goto: root
+        - label: "Isn't white sugar basically the same?"
+          do: ["friendship -4", "say Wash your mouth out with clover. Leave.", "close"]
+        - label: "Back"
+          goto: root
+    bees:
+      text: ["Working overtime, buzzing in harmony, making sweet magic one drop at a time."]
+      options:
+        - label: "Tell them they're doing great"
+          once: true
+          do: ["friendship +3", "sound entity.bee.pollinate", "tell Hear that? They like you already."]
+          goto: root
+        - label: "Back"
+          goto: root
+    feast_start:
+      text: ["A proper evening calls for atmosphere: four yellow candles and two firm honey blocks. Nothing rushed."]
+      options:
+        - label: "I'll gather them for you"
+          do: ["flag hk_feast_started", "tell Oh, darling. I'll leave the porch light glowing.", "close"]
+        - label: "Maybe later"
+          goto: root
+    feast_done:
+      text: ["Candlelight and two full blocks... somebody fan me before I swoon."]
+      options:
+        - label: "Set the table"
+          do: ["take YELLOW_CANDLE 4", "take HONEY_BLOCK 2", "unflag hk_feast_started", "flag hk_feast_done",
+               "friendship +12", "give item:GOLDEN_NECTAR 2", "give EMERALD 8",
+               "sound entity.player.levelup", "tell You really know how to court an apiarist. Take these from the cellar.", "close"]
+    tasting_start:
+      text: ["I'm blending a private vintage. Eight honeycombs and four fresh dandelions ought to sing."]
+      options:
+        - label: "I'll pick them up"
+          do: ["flag hk_tasting_started", "tell Sweet soul. Come back smelling faintly of meadow.", "close"]
+        - label: "Maybe later"
+          goto: root
+    tasting_done:
+      text: ["Golden comb and sunrise petals... oh, that's going straight into the reserve shelf."]
+      options:
+        - label: "Hand them over"
+          do: ["take HONEYCOMB 8", "take DANDELION 4", "unflag hk_tasting_started", "flag hk_tasting_done",
+               "friendship +12", "give item:ROYAL_JELLY 2", "give BEEHIVE 1",
+               "sound entity.bee.pollinate", "tell A masterpiece. Here \u2014 a spare hive and a taste fit for royalty.", "close"]
+

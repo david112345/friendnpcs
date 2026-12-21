@@ -144,6 +144,14 @@ public abstract class Friend {
         return body;
     }
 
+    public Location entityLocation() {
+        return body == null ? null : body.location();
+    }
+
+    public Entity damageSource() {
+        return body == null ? null : body.skin();
+    }
+
     public boolean owns(Entity e) {
         return body != null && body.owns(e);
     }
@@ -574,7 +582,7 @@ public abstract class Friend {
         }
         if (barViewers.add(p.getUniqueId())) p.showBossBar(healthBar);
         if (!geared) {
-            p.sendActionBar(Component.text("Barely felt that. Only full netherite + a netherite blade hurts them.",
+            p.sendActionBar(Component.text("Scarcely a scratch \u2014 only full netherite steel bites deep.",
                     NamedTextColor.GRAY));
         }
     }

@@ -97,7 +97,7 @@ public final class GhostCurse implements Listener {
             p.removePotionEffect(PotionEffectType.INVISIBILITY);
             p.removePotionEffect(PotionEffectType.GLOWING);
             if (announce && wasCursed) {
-                p.sendMessage(Component.text("You feel solid again. The ghost curse has worn off.", NamedTextColor.GREEN));
+                p.sendMessage(Component.text("Warmth returns to your bones; the pale veil lifts.", NamedTextColor.GREEN));
                 p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.7f, 1.3f);
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
             }
@@ -111,10 +111,10 @@ public final class GhostCurse implements Listener {
         p.playSound(l, Sound.ENTITY_VEX_AMBIENT, 0.9f, 0.7f);
         p.playSound(l, Sound.BLOCK_SOUL_SAND_BREAK, 1.0f, 0.7f);
         long secs = remainingSeconds(p.getUniqueId());
-        String label = secs >= 1140 && secs <= 1260 ? "1 Minecraft day" : formatTime(secs);
+        String label = secs >= 1140 && secs <= 1260 ? "a full day" : formatTime(secs);
         p.showTitle(Title.title(
-                Component.text("YOU ARE A GHOST", NamedTextColor.AQUA),
-                Component.text("NPCs are terrified of you for " + label, NamedTextColor.GRAY),
+                Component.text("PALE SHADE", NamedTextColor.AQUA),
+                Component.text("You haunt the living for " + label, NamedTextColor.GRAY),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(3200), Duration.ofMillis(700))));
     }
 
@@ -142,8 +142,8 @@ public final class GhostCurse implements Listener {
         }
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.3f);
         p.playSound(p.getLocation(), Sound.ENTITY_GHAST_AMBIENT, 0.35f, 1.5f);
-        p.sendActionBar(Component.text("You're a ghost (" + formatTime(remainingSeconds(p.getUniqueId()))
-                + " left) \u2014 NPCs won't go near you.", NamedTextColor.AQUA));
+        p.sendActionBar(Component.text("Pale shade (" + formatTime(remainingSeconds(p.getUniqueId()))
+                + ") \u2014 all eyes flee you.", NamedTextColor.AQUA));
         return true;
     }
 
@@ -219,8 +219,8 @@ public final class GhostCurse implements Listener {
                     p.getWorld().spawnParticle(Particle.DUST, l.clone().add(0, 0.6, 0), 2, 0.3, 0.4, 0.3, 0,
                             new Particle.DustOptions(WISP_COLOR, 1.0f));
                     if (tickCount % 8 == 0 && p.getOpenInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
-                        p.sendActionBar(Component.text("Ghost form \u2022 " + formatTime(remainingSeconds(p.getUniqueId()))
-                                + " left \u2022 NPCs fear you", NamedTextColor.AQUA));
+                        p.sendActionBar(Component.text("Shade \u2022 " + formatTime(remainingSeconds(p.getUniqueId()))
+                                + " \u2022 the living shy away", NamedTextColor.AQUA));
                     }
                 }
             } else {
@@ -293,8 +293,8 @@ public final class GhostCurse implements Listener {
                 cure(pl, true);
             } else if (until > System.currentTimeMillis()) {
                 applyVisuals(pl);
-                pl.sendMessage(Component.text("You're still a ghost for " + formatTime(remainingSeconds(id))
-                        + ". NPCs won't go near you.", NamedTextColor.AQUA));
+                pl.sendMessage(Component.text("Your soul still walks pale for " + formatTime(remainingSeconds(id)) + ".",
+                        NamedTextColor.AQUA));
             } else {
                 removeFromTeam(pl);
             }
@@ -311,7 +311,7 @@ public final class GhostCurse implements Listener {
             Player pl = Bukkit.getPlayer(id);
             if (pl != null && pl.isOnline() && isGhost(pl)) {
                 applyVisuals(pl);
-                pl.sendActionBar(Component.text("Milk can't bring you back from the dead.", NamedTextColor.AQUA));
+                pl.sendActionBar(Component.text("No mortal draught lifts a shade's curse.", NamedTextColor.AQUA));
             }
         }, 1L);
     }

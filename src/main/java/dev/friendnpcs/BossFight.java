@@ -440,7 +440,7 @@ abstract class BossFight {
                 it.remove();
                 if (p != null && !p.isDead()) {
                     p.hideBossBar(bar);
-                    p.sendMessage(Component.text("You left the arena. " + friend.name() + " won't follow you out.", NamedTextColor.GRAY));
+                    p.sendMessage(Component.text("Beyond the chalk line, " + friend.name() + " waits.", NamedTextColor.GRAY));
                 }
             }
         }

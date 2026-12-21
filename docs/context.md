@@ -185,14 +185,26 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 
 ### Honey Keeper (HoneyKeeper.java, BossHoney.java)
 - Villager `ID = "honeykeeper"`, home in `data.home("honeykeeper")`, appears on first full-hive
-  harvest; trades via a Merchant; lightweight `HoneyIdentity` (`Friend` subclass not in
-  `FriendManager`) lets Houses/Bosses treat him like the five.
+  harvest; trades via a Merchant; `HoneyIdentity` (`Friend` subclass not in `FriendManager`) lets
+  Houses, Bosses, Retaliation, Finishers, and Dialogue treat him like the five.
+- Vulnerable (no longer `setInvulnerable`): 96-HP yellow `BossBar` knockout system matching `Friend`
+  (`maxNetherite` check, `onCombust` cancels fire, honey/comb/block/nectar drops, respawn timer,
+  `knocked out (Ns)` in `/friends`).
+- Retaliation & finisher: `Retaliation.findFriend` resolves `honeykeeper`; small attack throws
+  sticky honey bottles (`fx="honey"` Slowness II), big attack summons 4 `Royal Guard Bee`s + 3
+  bottles; finisher `"THE ROYAL HARVEST"` (`ExecutionMusic.Theme.HONEY`, giant floating `Villager`
+  + 6 orbiting `Bee`s). `/friends smitetest honeykeeper` supported.
+- Dialogue & quests: `dialogue.yml` `honeykeeper:` tree (merged automatically by
+  `Dialogue.reload()` from the bundled resource when missing on existing servers), two story quests
+  (`Candlelight Feast`, `Royal Tasting`), rotating persisted hive errands (`honeykeeper.errand`,
+  default fallback list if missing from `config.yml`), flower gifts, and sneak + right-click quick
+  trade shop.
 - Real slowed, daily-capped friendship under `honeykeeper` (`honey-love.<uuid>` migrates once via
-  `honey-love-migrated.<uuid>`); talking (+2, 5m cooldown), flower gifts, and honey trades all build
-  friendship; stock thresholds remain `honey-keeper.love-needed.*` (nectar 8, jelly 24, dipper 40,
-  boots 64). Shown in `/friends`.
-- House requirements in `Houses.needs("honeykeeper")` (bed, 2+ beehives/nests nearby, 3+ candles,
-  campfire, 4+ flowers/potted flowers, 2+ honey blocks, light).
+  `honey-love-migrated.<uuid>`); talking (+2, 5m cooldown), flower gifts, errands, quests, and honey
+  trades all build friendship; stock thresholds remain `honey-keeper.love-needed.*` (nectar 8,
+  jelly 24, dipper 40, boots 64). Shown in `/friends`.
+- House requirements in `Houses.evaluate("honeykeeper", s)` (`Candlelit Apiary`, 4 theme pts: bed,
+  2+ beehives/nests nearby, 2+ honey/comb blocks, light + flexible apiary bonuses).
 - Boss fight `BossHoney` (giant `Villager` `scale=2.0`; `BossFight.body` generalized to
   `LivingEntity` with overridable `createBody`): apiary arena theme (4+ beehives/nests + 4+ honey
   blocks), entry cost `bosses.honey-blocks-to-fight` (default 16), moves `comb_fan`, `honey_drip`,
@@ -213,8 +225,11 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   applies `GhostCurse.java` for `poker.life.ghost-minutes` (20 min = 1 Minecraft day): scoreboard
   team `friendnpcs_ghost` (`canSeeFriendlyInvisibles`), invisibility + aqua glow + soul/dust wisps,
   persisted `ghost.<uuid>.until`; every NPC flees/turns away and refuses interaction.
-- `ExecutionMusic.java` also drives all 5 friends' finishers in `Finishers.java`
+- `ExecutionMusic.java` also drives all 5 friends' + Honey Keeper's finishers in `Finishers.java`
   (`retaliation.finisher-music`, default true), cutting dead to a hollow echoing bell at kill.
+- System/death narrator copy across `Friend`, `Retaliation`, `GhostCurse`, `Bosses`, `BossFight`,
+  `Poker`, `Casino`, `CashTable`, `LifeGame`, `Houses`, and `HousePreview` uses concise storytale
+  phrasing (friend dialogue and admin diagnostics unchanged).
 
 ### Sky Example House Preview (HousePreview.java, TempBuild.java)
 - Temporary furnished 9x9 exterior (7x7 interior) sky platform at `y=260` built via `TempBuild` for

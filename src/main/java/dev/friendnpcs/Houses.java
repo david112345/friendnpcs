@@ -767,8 +767,8 @@ public final class Houses implements Listener {
         World w = door.getWorld();
         w.spawnParticle(Particle.HAPPY_VILLAGER, home.clone().add(0, 1, 0), 40, 1.5, 1, 1.5);
         w.playSound(home, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
-        p.sendMessage(Component.text(f.name() + (auto ? " saw the house you built and moved straight in!" : " moved into your house!") + (firstTime ? " (+" + bonus + " friendship)" : "")
-                + " You'll keep getting friendship while they're happy there.", NamedTextColor.GREEN));
+        p.sendMessage(Component.text(f.name() + (auto ? " wandered in and claimed the hearth!" : " crossed the threshold and stayed!")
+                + (firstTime ? " (+" + bonus + " friendship)" : ""), NamedTextColor.GREEN));
         Bukkit.getScheduler().runTaskLater(plugin, Friend.carry(() -> f.say(moveInLine(f.id))), 40L);
         return true;
     }
@@ -928,7 +928,7 @@ public final class Houses implements Listener {
         e.setCancelled(true);
         Player p = e.getPlayer();
         if (plugin.ghost() != null && plugin.ghost().isGhost(p)) {
-            p.sendMessage(Component.text("Nobody will sign a lease with a ghost. Come back when you're solid again.", NamedTextColor.AQUA));
+            p.sendMessage(Component.text("No hearth opens to a pale shade. Return in flesh.", NamedTextColor.AQUA));
             return;
         }
         if (b == null || !Tag.DOORS.isTagged(b.getType())) {
@@ -989,7 +989,7 @@ public final class Houses implements Listener {
             }));
         } else {
             lines.add(Component.text(" "));
-            lines.add(Component.text(f.name() + " wants the core checks plus enough " + ev.themeName().toLowerCase() + " theme points.", NamedTextColor.GRAY));
+            lines.add(Component.text(f.name() + " seeks the essentials and the spirit of a " + ev.themeName().toLowerCase() + ".", NamedTextColor.GRAY));
         }
         buttons.add(button(p, "Show me an example", pl -> HousePreview.start(plugin, pl, f)));
         buttons.add(button(p, "Close", null));
@@ -1033,7 +1033,7 @@ public final class Houses implements Listener {
                         .append(Component.text("yo something's wrong with the house. missing: " + String.join(", ", missing),
                                 NamedTextColor.WHITE)));
             } else if (ok && wasBroken) {
-                p.sendMessage(Component.text(f.name() + " says the house is perfect again.", NamedTextColor.GREEN));
+                p.sendMessage(Component.text(f.name() + "'s hearth shines true again.", NamedTextColor.GREEN));
             } else if (ok) {
                 data.addFriendship(p.getUniqueId(), f.id, plugin.getConfig().getInt("houses.friendship-per-check", 1));
             }

@@ -202,7 +202,7 @@ you while a roulette wheel of Zyn tins spins in and hits the jackpot. Derek's ex
 ghosts, circle you, and dive in one by one. Cooper's tornado carries you up with the chickens and
 his dad drops an anvil on you. Landon's ??? is always right behind you, closer each time, until
 he isn't. A totem still saves you. Grudges cool off over time. Nothing breaks blocks.
-`/friends calm <player>` ends it (and clears the ghost curse); `/friends smitetest <id> world x y z` previews one on a dummy.
+`/friends calm <player>` ends it (and clears the ghost curse); `/friends smitetest <id|honeykeeper> world x y z` previews one on a dummy.
 
 **Houses.** Build one of them (or the Honey Keeper) a house. Once someone has found a friend, a house that ticks
 everything on their list makes them move in on their own: just be within about 12 blocks of the door when you
@@ -251,9 +251,12 @@ it), and dying in one keeps your inventory and XP (`bosses.armor-wears`, `bosses
 
 **The Honey Keeper.** Not one of the five: a villager in love with honey, slow-jam R&B style. He
 shows up the first time anyone bottles (or shears) a full beehive, with a swarm of bees, and lives
-where he appeared. Right-click him to hear him croon and open his trades (sneak + right-click to
-just talk, or gift him flowers for friendship). Hold sugar and he won't trade with you at all.
-Trades restock every Minecraft day. He now has real slowed, daily-capped friendship under
+where he appeared. Right-click him to open his conversation menu (banter, two story quests, rotating
+hive errands, and honey trades; sneak + right-click to jump straight into trades, or hand him a
+flower for friendship). Hold sugar and he won't trade with you at all. He can also be fought and
+knocked out just like the five (96 HP bar, honey/comb/block/nectar drops, retaliation with sticky
+honey bottles and Royal Guard Bees, and a `"THE ROYAL HARVEST"` finisher with note-block music).
+Trades restock every Minecraft day. He has real slowed, daily-capped friendship under
 `honeykeeper` (existing `honey-love` migrates automatically), shows up in `/friends`, wants his own
 house, and can be fought as a boss (Sovereign of the Hive).
 

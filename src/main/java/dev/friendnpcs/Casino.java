@@ -130,10 +130,9 @@ public final class Casino implements InventoryHolder {
         if (cfg.getBoolean("poker.life.enabled", true)) {
             boolean broke = viewer != null && Poker.broke(FriendNPCsPlugin.get(), viewer);
             inv.setItem(LIFE, button(broke ? Material.WITHER_SKELETON_SKULL : Material.SKELETON_SKULL, "Bet Your Life", broke
-                    ? List.of("No emeralds? Bet your life in Hell.", "5-seat Hold'em vs Alex + 3 vex girls.",
-                        "Near-GTO bots, no cheating.",
-                        "Lose: keep items, become a GHOST for 1 MC day.",
-                        "Win: Alex dies and drops " + cfg.getInt("poker.life.reward-emeralds", 40) + " emeralds.")
+                    ? List.of("Coinless? Wager your soul below.", "Alex and three vexes. No tricks.",
+                        "Fall: keep your pack, walk pale 1 day.",
+                        "Win: Alex falls, drops " + cfg.getInt("poker.life.reward-emeralds", 40) + " emeralds.")
                     : List.of("Only for people who can't afford a buy-in.", "Alex: \"you've got emeralds. play for those.\"")));
         }
         boolean open = viewer != null && CashTable.unlocked(FriendNPCsPlugin.get(), viewer);

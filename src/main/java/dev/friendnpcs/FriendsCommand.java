@@ -289,7 +289,7 @@ final class FriendsCommand implements TabExecutor {
                 msg(sender, "Setting up the cash table for a 10-second preview.", NamedTextColor.YELLOW);
             }
             case "smitetest" -> {
-                Friend f = friendArg(sender, args);
+                Friend f = friendOrHoneyArg(sender, args);
                 if (f == null) return true;
                 org.bukkit.entity.LivingEntity victim;
                 if (args.length >= 6 && Bukkit.getWorld(args[2]) != null) {
@@ -388,9 +388,10 @@ final class FriendsCommand implements TabExecutor {
                     int fr = plugin.honey().friendship(p);
                     line = line.append(Component.text("friendship " + fr + "/100  ", fr >= 60 ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
                 }
-                String where = hk.isSpawned()
-                        ? "around " + hHome.getBlockX() + ", " + hHome.getBlockY() + ", " + hHome.getBlockZ()
-                        : "home at " + hHome.getBlockX() + ", " + hHome.getBlockY() + ", " + hHome.getBlockZ() + " (area not loaded)";
+                String where;
+                if (hk.isSpawned()) where = "around " + hHome.getBlockX() + ", " + hHome.getBlockY() + ", " + hHome.getBlockZ();
+                else if (!hk.canRespawnNow()) where = "knocked out (" + hk.respawnInSeconds() + "s)";
+                else where = "home at " + hHome.getBlockX() + ", " + hHome.getBlockY() + ", " + hHome.getBlockZ() + " (area not loaded)";
                 sender.sendMessage(line.append(Component.text(where, NamedTextColor.GRAY)));
                 if (sender instanceof Player p) {
                     String h = honeyHints(p, hk);
@@ -662,9 +663,9 @@ final class FriendsCommand implements TabExecutor {
         } else if (!sender.hasPermission("friendnpcs.admin")) {
             if (args.length == 1) out.addAll(List.of("hint", "help", "example", "vote", "tips"));
         } else if (args.length == 1) out.addAll(SUBS);
-        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "smitetest").contains(args[0].toLowerCase(Locale.ROOT))) {
+        else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
-        } else if (args.length == 2 && List.of("checkhouse", "arena", "bosstest").contains(args[0].toLowerCase(Locale.ROOT))) {
+        } else if (args.length == 2 && List.of("checkhouse", "arena", "bosstest", "smitetest").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
             out.add(HoneyKeeper.ID);
         } else if (args.length == 2 && List.of("give", "calm", "helltest", "ghost").contains(args[0].toLowerCase(Locale.ROOT))) {

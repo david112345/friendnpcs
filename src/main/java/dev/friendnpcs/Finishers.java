@@ -90,6 +90,7 @@ final class Finishers {
                 case "alex" -> ExecutionMusic.Theme.ALEX;
                 case "derek" -> ExecutionMusic.Theme.DEREK;
                 case "cooper" -> ExecutionMusic.Theme.COOPER;
+                case HoneyKeeper.ID -> ExecutionMusic.Theme.HONEY;
                 default -> ExecutionMusic.Theme.LANDON;
             };
             s.music = ExecutionMusic.start(plugin, () -> s.anchor, s::musicListeners, theme, 0.9f);
@@ -99,10 +100,78 @@ final class Finishers {
             case "alex" -> alex(s);
             case "derek" -> derek(s);
             case "cooper" -> cooper(s);
+            case HoneyKeeper.ID -> honeykeeper(s);
             default -> landon(s);
         }
         // whatever happens, everything's gone after 14 seconds
         Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 14);
+    }
+
+    // ================================================================ Honey Keeper: the royal harvest
+
+    private void honeykeeper(Scene s) {
+        s.title("THE ROYAL HARVEST", "sealed in amber", NamedTextColor.GOLD);
+        s.hold();
+        Location over = s.anchor.clone().add(0, 3.6, 0);
+        org.bukkit.entity.Villager sovereign = s.w.spawn(over, org.bukkit.entity.Villager.class, v -> {
+            v.customName(s.f.nameComponent());
+            v.setCustomNameVisible(true);
+            v.setProfession(org.bukkit.entity.Villager.Profession.FARMER);
+            v.setVillagerType(org.bukkit.entity.Villager.Type.PLAINS);
+            v.setVillagerLevel(5);
+            v.setAI(false);
+            v.setGravity(false);
+            v.setSilent(true);
+            v.setInvulnerable(true);
+            v.setCollidable(false);
+            var sc = v.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+            if (sc != null) sc.setBaseValue(2.0);
+        });
+        s.own(sovereign);
+
+        List<org.bukkit.entity.Bee> bees = new ArrayList<>();
+        for (int k = 0; k < 6; k++) {
+            Location at = s.ring(4.2, k * Math.PI / 3.0, 2.0);
+            org.bukkit.entity.Bee bee = s.w.spawn(at, org.bukkit.entity.Bee.class, b -> {
+                b.setAI(false);
+                b.setGravity(false);
+                b.setInvulnerable(true);
+                b.setSilent(true);
+                b.setHasStung(false);
+            });
+            s.own(bee);
+            bees.add(bee);
+        }
+
+        // Orbiting bees and amber rings tighten around the victim
+        s.every(0, 2, 34, i -> {
+            double rad = Math.max(0.8, 4.2 - i * 0.10);
+            double angBase = i * 0.28;
+            for (int k = 0; k < bees.size(); k++) {
+                Location to = s.facing(s.ring(rad, angBase + k * Math.PI / 3.0, 1.4 + Math.sin(i * 0.3 + k) * 0.5));
+                bees.get(k).teleport(to);
+                s.w.spawnParticle(Particle.FALLING_HONEY, to, 2, 0.15, 0.15, 0.15, 0);
+            }
+            for (int k = 0; k < 12; k++) {
+                double a = angBase + k * Math.PI / 6.0;
+                Location ringAt = s.anchor.clone().add(Math.cos(a) * rad, 0.6 + (i % 4) * 0.35, Math.sin(a) * rad);
+                s.w.spawnParticle(Particle.WAX_ON, ringAt, 1, 0, 0, 0, 0);
+            }
+            if (i % 4 == 0) s.sound(s.anchor, Sound.BLOCK_HONEY_BLOCK_SLIDE, 0.9f, 0.8f + i * 0.02f);
+            if (i % 6 == 0) s.sound(s.anchor, Sound.BLOCK_BEEHIVE_DRIP, 1.0f, 0.9f + i * 0.02f);
+            sovereign.teleport(s.facing(s.anchor.clone().add(0, Math.max(1.8, 3.6 - i * 0.05), 0)));
+        });
+
+        s.after(70L, () -> {
+            for (org.bukkit.entity.Bee bee : bees) {
+                if (bee.isValid()) s.beam(bee.getLocation(), s.chest(), Particle.FALLING_HONEY);
+            }
+            s.w.spawnParticle(Particle.FALLING_HONEY, s.chest(), 65, 0.8, 1.0, 0.8, 0);
+            s.w.spawnParticle(Particle.WAX_ON, s.chest(), 45, 0.8, 0.9, 0.8, 0);
+            s.sound(s.anchor, Sound.BLOCK_HONEY_BLOCK_FALL, 1.5f, 0.65f);
+            s.sound(s.anchor, Sound.ENTITY_BEE_LOOP_AGGRESSIVE, 1.4f, 1.2f);
+            s.kill(" was sealed in amber by " + s.f.name());
+        });
     }
 
     // ================================================================ Luke: lag switch
@@ -608,7 +677,7 @@ final class Finishers {
             victim.setNoDamageTicks(0);
             killing = true;
             try {
-                victim.damage(Math.max(1000, victim.getHealth() * 10), f.isSpawned() ? f.body().skin() : null);
+                victim.damage(Math.max(1000, victim.getHealth() * 10), f.isSpawned() ? f.damageSource() : null);
             } finally {
                 killing = false;
             }

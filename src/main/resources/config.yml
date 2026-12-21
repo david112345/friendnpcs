@@ -557,7 +557,7 @@ bosses:
 # time someone bottles (or shears) a full beehive, and lives where he appeared.
 # He has his own slowed, daily-capped friendship (old honey-love migrates automatically), wants a
 # house with beehives/candles/flowers/honey blocks, and can be fought as a boss in an apiary arena.
-# Right-click him to talk and open his trades (sneak + right-click to just talk).
+# Right-click him to open his dialogue, quests, errands and trades (sneak + right-click to jump straight to trades).
 # /friends honey moves him.
 honey-keeper:
   enabled: true
@@ -709,3 +709,15 @@ honey-keeper:
     - "Ow! Rough. The bees don't even do that, and they have stingers."
     - "Easy! Bruise me and the honey goes sour."
     - "If you wanted my attention, a honey bottle works much better."
+  knockout-lines:
+    - "Whoa... sticky floor... I'll sleep it off in the comb."
+    - "Okay, okay, you win this round. Back once the jars cool."
+  errands:
+    - "YELLOW_CANDLE:4:A hive needs warm candlelight before dusk."
+    - "DANDELION:8:Fresh yellow blooms for the worker bees."
+    - "GLASS_BOTTLE:6:I ran dry of jars for tonight's harvest."
+    - "HONEYCOMB:6:Fresh combs so the rafters smell sweet."
+    - "CAMPFIRE:1:Smoke keeps the girls gentle while I pour."
+    - "OAK_PLANKS:16:Dry boards to patch the apiary shelves."
+    - "FLOWER_POT:2:Something dainty for the windowsill blooms."
+    - "LANTERN:2:Soft light to check the frames past midnight."

@@ -2398,7 +2398,7 @@ public final class CashTable implements Listener {
                     },
                     ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(30)).build());
             Component tip = b.label().equals("Forfeit") ? Component.text("Leave the table. Alex keeps your buy-in.")
-                    : b.label().startsWith("Give up") ? Component.text("Keep your stuff, but become a ghost for a full Minecraft day.")
+                    : b.label().startsWith("Give up") ? Component.text("Keep your pack, walk pale for a full day.")
                     : b.withAmount() != null ? Component.text("Bets what the slider says.") : null;
             actions.add(ActionButton.create(Component.text(b.label()), tip, 128, action));
         }
