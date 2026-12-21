@@ -269,8 +269,17 @@ public final class Houses implements Listener {
 
     /** Where the friend hangs out in the house: Luke at his chair, Landon on his couch, others on the floor. */
     private Location spot(String friend, Scan s) {
+        Location seat = seat(friend, s.all);
+        if (seat != null) return seat;
+        return floorSpot(s);
+    }
+
+    /** Luke's chair or Landon's couch among these blocks, or null. */
+    private Location seat(String friend, java.util.Collection<Block> blocks) {
         if (friend.equals("luke")) {
-            for (Block b : s.all) {
+            Block any = null;
+            for (Block b : blocks) {
+                if (Tag.STAIRS.isTagged(b.getType()) && any == null) any = b;
                 if (Tag.STAIRS.isTagged(b.getType()) && nextTo(b, Material.REDSTONE_LAMP)) {
                     Location l = b.getLocation().add(0.5, 0.5, 0.5);
                     for (BlockFace f : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST}) {
@@ -281,9 +290,10 @@ public final class Houses implements Listener {
                     return l;
                 }
             }
+            if (any != null) return any.getLocation().add(0.5, 0.5, 0.5); // a chair with no lamp still beats the floor
         }
         if (friend.equals("landon")) {
-            for (Block b : s.all) {
+            for (Block b : blocks) {
                 Block other = couchPartner(b);
                 if (other == null) continue;
                 float yaw = seatYaw(b);
@@ -295,6 +305,10 @@ public final class Houses implements Listener {
                 return home;
             }
         }
+        return null;
+    }
+
+    private Location floorSpot(Scan s) {
         double cx = s.box.getCenterX(), cz = s.box.getCenterZ();
         Block best = null;
         double bestD = Double.MAX_VALUE;
@@ -381,7 +395,47 @@ public final class Houses implements Listener {
      * ticks everything on their checklist, no Lease needed. Checks right after someone places or
      * breaks a block, and sweeps everyone every 30 seconds (for houses that were already built).
      */
+    private final Map<String, Long> reseatTried = new HashMap<>();
+
+    /**
+     * Luke and Landon sit where their chair or couch is. If someone moves or breaks the one in the
+     * house you built them, they get up and sit wherever it is in the house now, instead of sitting
+     * on thin air. (Homes the plugin made, like Luke's basement, are left alone.)
+     */
+    private void reseat() {
+        for (String id : new String[]{"luke", "landon"}) {
+            Friend f = plugin.friends().get(id);
+            if (plugin.data().getString("house." + id + ".builder", null) == null) continue; // only a house you built
+            Location home = plugin.data().home(id);
+            if (f == null || home == null || home.getWorld() == null) continue;
+            if (!home.getWorld().isChunkLoaded(home.getBlockX() >> 4, home.getBlockZ() >> 4)) continue;
+            Block b = home.getBlock();
+            boolean ok = id.equals("luke") ? Tag.STAIRS.isTagged(b.getType()) : couchPartner(b) != null;
+            if (ok) {
+                reseatTried.remove(id);
+                continue;
+            }
+            long now = System.currentTimeMillis();
+            if (now - reseatTried.getOrDefault(id, 0L) < 10_000L) continue;
+            reseatTried.put(id, now);
+            Location to = null;
+            String base = "house." + id + ".";
+            World w = Bukkit.getWorld(plugin.data().getString(base + "world", ""));
+            if (plugin.data().getString(base + "builder", null) != null && w != null) {
+                Block door = w.getBlockAt(plugin.data().getInt(base + "x", 0), plugin.data().getInt(base + "y", 0), plugin.data().getInt(base + "z", 0));
+                if (Tag.DOORS.isTagged(door.getType())) {
+                    Scan s = scan(door);
+                    if (s.leak == null) to = seat(id, s.all);
+                }
+            }
+            if (to == null) continue; // no chair in there right now: he stays put till there is one
+            plugin.data().setHome(id, to);
+            f.despawn(); // back in a moment, sitting in the new spot
+        }
+    }
+
     public void autoTick() {
+        reseat();
         if (!plugin.getConfig().getBoolean("houses.auto-move-in", true)) {
             building.clear();
             return;

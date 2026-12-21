@@ -191,7 +191,8 @@ off with a roof, have 24+ blocks of floor, a light, and the things they want. Lu
 and absolutely no windows, Alex wants a slot machine and windows to watch his car, Derek wants
 three beds (don't ask), Cooper wants a farm outside, Landon wants a couch and two beds. You get a
 checklist of what's missing. Once they move in you get friendship, then a bit more every few
-minutes while the house still has everything.
+minutes while the house still has everything. Luke sits at his chair and Landon on his couch; move them
+somewhere else in the house and they get up and sit at the new spot within about 10 seconds.
 
 **Boss fights (endgame, optional).** Each friend can be fought as a three-phase boss. Build an
 arena: a Lodestone in the middle of a round floor 29 blocks across, 10 blocks of open space above
