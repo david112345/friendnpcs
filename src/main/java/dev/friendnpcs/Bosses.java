@@ -105,6 +105,12 @@ public final class Bosses implements Listener {
         return fights.containsKey(friendId);
     }
 
+    /** True while this player is in a boss fight. */
+    public boolean inFight(Player p) {
+        for (BossFight f : fights.values()) if (f.isFighter(p)) return true;
+        return false;
+    }
+
     void later(long ticks, Runnable r) {
         Bukkit.getScheduler().runTaskLater(plugin, r, Math.max(1, ticks));
     }

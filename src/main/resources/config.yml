@@ -37,6 +37,15 @@ friendship:
 # be moved, dropped or lost, and comes back after death. Read it by clicking it, sneak + F, or /guide.
 guide-book: true
 guide-slot: 17               # 9-35 is the main inventory; 17 is the top-right corner
+# Little tips over the hotbar now and then, picked for how far along each player is (Cooper tips
+# once Cooper's around, house tips once a friend wants a house...). Only time spent actually playing
+# counts, and they never pop up during poker, boss fights, cutscenes, menus or right after a hit.
+# Players can switch them off for themselves with /friends tips off.
+tips:
+  enabled: true
+  first-after-minutes: 3     # the first one, after joining
+  minutes: 10                # then one every this many minutes
+  repeat-minutes: 30         # once a player has seen every tip that applies to them, they slow to this
 # When you talk to a friend, give them something, do their quests, play poker, use their car or hit
 # them, their replies go only to you. Their own random chatter still reaches anyone in chat-radius.
 private-chat: true

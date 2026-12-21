@@ -76,6 +76,11 @@ public final class Scene extends BukkitRunnable {
         RUNNING.remove(this);
     }
 
+    /** True while any cutscene (an intro) is playing. */
+    public static boolean anyRunning() {
+        return !RUNNING.isEmpty();
+    }
+
     public static void stopAll() {
         for (Scene s : new ArrayList<>(RUNNING)) s.stopScene();
     }

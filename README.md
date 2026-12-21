@@ -99,6 +99,14 @@ it can't be moved, dropped, stored or lost, never drops on death, and comes back
 missing. Read it by clicking it, pressing sneak + F anywhere, or `/guide`. `guide-slot` in
 config.yml picks the slot (9-35); `guide-book: false` turns it off.
 
+**Tips.** Every 10 minutes or so of actual play, a short tip shows over your hotbar for a few
+seconds, picked for where you're at: Cooper box tips once Cooper's shown up, house tips once a friend
+wants a house, boss tips once you're close enough to fight one. Ones you haven't seen come first; once
+you've seen everything that applies to you they slow to one every 30 minutes. They never show during
+poker, boss fights, cutscenes, menus or right after you've been hit, and AFK time doesn't count.
+`/friends tips off` (or `on`) switches them for yourself, `/friends tips now` shows one right away.
+Timings are under `tips:` in config.yml.
+
 **Private chat.** When you talk to a friend, give them something, do their quests, play poker, use
 their car or hit them, what they say back goes only to you. Their own random chatter still reaches
 anyone close by. Set `private-chat: false` to make everything public again.
@@ -274,6 +282,7 @@ are all still there when it comes back.
 | `/guide` | everyone | read The Book of the Boys (or sneak + F) |
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
+| `/friends tips off` / `on` / `now` | everyone | hide or bring back the hotbar tips, or get one right now |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
 | `/friends honey [here \| world x y z \| remove]` | op | where the Honey Keeper lives; move or remove him |
 | `/friends tabletest [world x y z [yaw]]` | op | a 10-second preview of the cash game's table with bots in every seat |

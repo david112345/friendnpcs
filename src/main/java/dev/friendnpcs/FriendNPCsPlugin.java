@@ -36,6 +36,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private Bosses bosses;
     private Retaliation retaliation;
     private HoneyKeeper honey;
+    private Tips tips;
 
     public static FriendNPCsPlugin get() {
         return instance;
@@ -55,6 +56,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     public Retaliation retaliation() {
         return retaliation;
+    }
+
+    Tips tips() {
+        return tips;
     }
 
     public HoneyKeeper honey() {
@@ -175,6 +180,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         });
         honey = new HoneyKeeper(this);
         getServer().getPluginManager().registerEvents(honey, this);
+        tips = new Tips(this);
+        getServer().getPluginManager().registerEvents(tips, this);
 
         Bukkit.getScheduler().runTaskTimer(this, friends::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, cars::tick, 20L, 1L);
@@ -182,6 +189,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, honey::tick, 40L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, guide::enforceAll, 60L, 40L);
+        Bukkit.getScheduler().runTaskTimer(this, tips::tick, 400L, 400L);
         Bukkit.getScheduler().runTaskTimer(this, houses::autoTick, 200L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, houses::tick, 600L, 20L * 60 * getConfig().getLong("houses.check-minutes", 5));
     }

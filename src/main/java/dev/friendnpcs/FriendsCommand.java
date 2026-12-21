@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "enable", "disable", "calm", "pokertest", "smitetest", "tabletest", "honey");
+    private static final List<String> SUBS = List.of("help", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "enable", "disable", "calm", "pokertest", "smitetest", "tabletest", "honey");
 
     private final FriendNPCsPlugin plugin;
 
@@ -47,6 +47,10 @@ final class FriendsCommand implements TabExecutor {
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (sub.equals("vote")) {
             vote(sender, args);
+            return true;
+        }
+        if (sub.equals("tips") && plugin.running()) {
+            tips(sender, args);
             return true;
         }
         if (!plugin.running() && !List.of("enable", "disable", "help").contains(sub)) {
@@ -367,6 +371,7 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends bosstest <id> [phase] [move] - run a boss fight against a test dummy", NamedTextColor.GRAY);
         msg(s, "/friends boss [status|stop|hit <id> <amount>|move <id> <move>|loot <id>] - boss fight controls", NamedTextColor.GRAY);
         msg(s, "/friends reload", NamedTextColor.GRAY);
+        msg(s, "/friends tips on|off|now - the little tips over your hotbar (anyone can use it)", NamedTextColor.GRAY);
         msg(s, "/friends vote off|on|status - everyone can vote the whole plugin off or back on", NamedTextColor.GRAY);
         msg(s, "/friends enable|disable - switch it without a vote", NamedTextColor.GRAY);
     }
@@ -405,6 +410,27 @@ final class FriendsCommand implements TabExecutor {
         plugin.data().save();
         f.despawn();
         msg(sender, f.name() + "'s home set. They'll show up in a second.", NamedTextColor.GREEN);
+    }
+
+    private void tips(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player p) || plugin.tips() == null) {
+            msg(sender, "Tips are for players.", NamedTextColor.RED);
+            return;
+        }
+        String what = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        switch (what) {
+            case "off" -> {
+                plugin.tips().setEnabled(p, false);
+                msg(sender, "No more tips. /friends tips on brings them back.", NamedTextColor.GRAY);
+            }
+            case "on" -> {
+                plugin.tips().setEnabled(p, true);
+                msg(sender, "Tips are on. One shows up every so often over your hotbar.", NamedTextColor.GRAY);
+            }
+            case "now" -> plugin.tips().show(p);
+            default -> msg(sender, "Tips are " + (plugin.tips().enabled(p) ? "on" : "off")
+                    + ". /friends tips on|off, or /friends tips now for one right away.", NamedTextColor.GRAY);
+        }
     }
 
     private void vote(CommandSender sender, String[] args) {
@@ -474,8 +500,9 @@ final class FriendsCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 2 && args[0].equalsIgnoreCase("vote")) out.addAll(List.of("off", "on", "status"));
+        else if (args.length == 2 && args[0].equalsIgnoreCase("tips")) out.addAll(List.of("off", "on", "now"));
         else if (!sender.hasPermission("friendnpcs.admin")) {
-            if (args.length == 1) out.addAll(List.of("help", "vote"));
+            if (args.length == 1) out.addAll(List.of("help", "vote", "tips"));
         } else if (args.length == 1) out.addAll(SUBS);
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "smitetest").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
