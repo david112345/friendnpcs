@@ -281,7 +281,7 @@ public abstract class Friend {
 
     private static final Map<java.util.UUID, Long> gossipMs = new HashMap<>();
 
-    /** Sometimes tells you where one of the boys who hasn't shown up yet might be. */
+    /** Sometimes tells you where a friend who hasn't shown up yet might be. */
     private void gossip(Player p) {
         if (plugin.intros() == null) return;
         long now = System.currentTimeMillis();
@@ -502,7 +502,7 @@ public abstract class Friend {
         }
     }
 
-    /** Full netherite armour and a netherite blade in hand. Anything less barely scratches the boys. */
+    /** Full netherite armour and a netherite blade in hand. Anything less barely scratches them. */
     public static boolean maxNetherite(Player p) {
         var inv = p.getInventory();
         for (ItemStack piece : new ItemStack[]{inv.getHelmet(), inv.getChestplate(), inv.getLeggings(), inv.getBoots()}) {
@@ -525,7 +525,7 @@ public abstract class Friend {
         }
         if (barViewers.add(p.getUniqueId())) p.showBossBar(healthBar);
         if (!geared) {
-            p.sendActionBar(Component.text("Barely felt that. Only full netherite + a netherite blade hurts the boys.",
+            p.sendActionBar(Component.text("Barely felt that. Only full netherite + a netherite blade hurts them.",
                     NamedTextColor.GRAY));
         }
     }

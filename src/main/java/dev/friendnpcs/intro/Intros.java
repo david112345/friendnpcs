@@ -121,7 +121,7 @@ public final class Intros implements Listener {
         data().save();
     }
 
-    /** How to find a friend who hasn't shown up yet. Gets clearer as more of the boys are found. */
+    /** How to find a friend who hasn't shown up yet. Gets clearer as more friends are found. */
     public String hint(String id) {
         List<String> steps = plugin.getConfig().getStringList("intros.hint-steps." + id);
         if (steps.isEmpty()) return plugin.getConfig().getString("intros.hints." + id, "???");

@@ -82,7 +82,7 @@ final class Listeners implements Listener {
 
     // ---------------------------------------------------------------- finding them
 
-    /** A nudge on join while some of the boys still haven't shown up. */
+    /** A nudge on join while some friends still haven't shown up. */
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         UUID id = e.getPlayer().getUniqueId();
@@ -92,7 +92,7 @@ final class Listeners implements Listener {
             List<String> missing = plugin.intros().missing();
             if (missing.isEmpty()) return;
             String id0 = missing.get(ThreadLocalRandom.current().nextInt(missing.size()));
-            p.sendMessage(Component.text(missing.size() + " of the boys are still out there. ", NamedTextColor.LIGHT_PURPLE)
+            p.sendMessage(Component.text(missing.size() + " of the five are still out there. ", NamedTextColor.LIGHT_PURPLE)
                     .append(Component.text("Hint: " + plugin.intros().hint(id0) + ". ", NamedTextColor.GRAY))
                     .append(Component.text("/friends for the rest.", NamedTextColor.DARK_GRAY)));
         }, 200L);

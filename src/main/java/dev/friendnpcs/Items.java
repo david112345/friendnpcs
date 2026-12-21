@@ -145,7 +145,7 @@ public final class Items {
             case SOUL_KEY -> carKey(Kind.SOUL_KEY, "Landon's Car Keys", NamedTextColor.LIGHT_PURPLE,
                     "Smells like a dispensary. Air freshener did not help.", "Landon's Soul");
             case LEASE -> revival(Kind.LEASE, "Lease", NamedTextColor.GOLD, "minecraft:writable_book", List.of(
-                    "Build one of the boys a house and they'll move in.",
+                    "Build one of your friends a house and they'll move in.",
                     "Every friend wants different things in it.",
                     "",
                     "1. Build a closed house with a roof and a door",
@@ -442,7 +442,7 @@ public final class Items {
         ItemStack stack = new ItemStack(Material.TOTEM_OF_UNDYING);
         ItemMeta meta = stack.getItemMeta();
         meta.displayName(plain("The Group Chat", NamedTextColor.LIGHT_PURPLE).decorate(TextDecoration.BOLD));
-        meta.lore(List.of(lore("Saves you from death."), lore("The boys always show up. Eventually.")));
+        meta.lore(List.of(lore("Saves you from death."), lore("They always show up. Eventually.")));
         meta.setEnchantmentGlintOverride(true);
         tag(meta, Kind.GROUP_CHAT);
         stack.setItemMeta(meta);

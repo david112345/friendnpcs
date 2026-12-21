@@ -40,7 +40,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The boys fight back.
+ * Friends fight back.
  *
  * Every hit on a friend adds to that friend's grudge against you. The first couple of hits get a
  * warning. After that they hit back, each in their own way, harder the angrier they are. Push it

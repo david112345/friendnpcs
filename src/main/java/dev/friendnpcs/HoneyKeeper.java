@@ -39,7 +39,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The Honey Keeper: a villager who is far too into honey. Not one of the boys, just a guy.
+ * The Honey Keeper: a villager who is far too into honey. Not one of the five, just a guy.
  * He turns up the first time someone bottles a full hive, then lives where he appeared.
  * Talk to him and he gushes. Hand him honey and he pays in emeralds (and gushes harder).
  */

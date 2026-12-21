@@ -105,7 +105,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
             return;
         }
         startFeatures();
-        getLogger().info("The boys are out there somewhere. /friends shows hints.");
+        getLogger().info("Your friends are out there somewhere. /friends shows hints.");
     }
 
     @Override

@@ -164,7 +164,7 @@ final class SkinPack implements Listener {
                     .packs(info)
                     .replace(false)
                     .required(plugin.getConfig().getBoolean("skin-pack.required", false))
-                    .prompt(Component.text("Skins for the boys. (Without it they look like Steve.)"))
+                    .prompt(Component.text("Skins for your friends. (Without it they look like Steve.)"))
                     .build());
         } catch (RuntimeException ex) {
             plugin.getLogger().warning("Couldn't send the skin pack to " + p.getName() + ": " + ex.getMessage());

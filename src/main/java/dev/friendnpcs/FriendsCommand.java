@@ -187,7 +187,7 @@ final class FriendsCommand implements TabExecutor {
                 int n = plugin.retaliation().calm(t);
                 msg(sender, "Everyone has forgiven " + t.getName() + ". Bad effects cleared"
                         + (n > 0 ? ", " + n + " summons sent home." : "."), NamedTextColor.GREEN);
-                if (t != sender) t.sendMessage(Component.text("The boys have calmed down. You're forgiven.", NamedTextColor.GREEN));
+                if (t != sender) t.sendMessage(Component.text("Everyone's calmed down. You're forgiven.", NamedTextColor.GREEN));
             }
             case "honey" -> {
                 HoneyKeeper hk = plugin.honey();
@@ -294,7 +294,7 @@ final class FriendsCommand implements TabExecutor {
     }
 
     private void status(CommandSender sender) {
-        msg(sender, "--- The Boys ---", NamedTextColor.LIGHT_PURPLE);
+        msg(sender, "--- Friends ---", NamedTextColor.LIGHT_PURPLE);
         for (Friend f : plugin.friends().all()) {
             Component line = Component.text(f.name() + ": ", NamedTextColor.WHITE);
             if (sender instanceof Player p) {

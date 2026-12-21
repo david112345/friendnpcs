@@ -19,7 +19,7 @@ import org.bukkit.inventory.meta.BookMeta;
 import java.util.List;
 
 /**
- * The Book of the Boys: a guide in the style of an old book of folk tales. Everyone gets one on
+ * The Book of Friends: a guide in the style of an old book of folk tales. Everyone gets one on
  * their first join and again whenever they respawn without one. It never drops on death.
  */
 public final class Guide implements Listener {
@@ -42,22 +42,24 @@ public final class Guide implements Listener {
                 .append(Component.text("\n\n" + body, INK).decoration(TextDecoration.BOLD, false));
     }
 
+    static final String TITLE = "The Book of Friends";
+
     static ItemStack create() {
         ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
         BookMeta meta = (BookMeta) book.getItemMeta();
-        meta.setTitle("The Book of the Boys");
+        meta.setTitle(TITLE);
         meta.setAuthor("the Elders");
         meta.setGeneration(BookMeta.Generation.TATTERED);
-        meta.displayName(Items.plain("The Book of the Boys", NamedTextColor.GOLD));
+        meta.displayName(Items.plain(TITLE, NamedTextColor.GOLD));
         meta.lore(List.of(Component.text("Bound to this slot for good.", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, true),
                 Component.text("Click it, sneak + F, or /guide to read.", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false)));
         meta.pages(List.of(
-            page("THE BOOK OF THE BOYS", "Being a true account of five wanderers, their customs, and how a traveller may win their favour.\n\nKeep it close. It finds its way back to thee, even in death."),
+            page("THE BOOK OF FRIENDS", "Being a true account of five wanderers, their customs, and how a traveller may win their favour.\n\nKeep it close. It finds its way back to thee, even in death."),
             page("I. Of the Five", "Five souls wander these lands: Luke, Alex, Derek, Cooper and Landon.\n\nNone walk the world until some strange deed calls them forth. Speak /friends and the wind shall whisper hints."),
             page("II. The Riddles", "LUKE dwells beneath the earth. Heed the voice that speaks numbers in the chat, and dig where it points.\n\nALEX keeps company in the halls of trial, deep below, where copper keys turn."),
             page("II. The Riddles", "DEREK cannot resist a steed. Tame a wild one.\n\nCOOPER rides the storm. Raise the three-headed terror.\n\nLANDON follows music. Set a disc spinning."),
             page("III. Of Speech", "Lay thy hand upon one (right-click) to speak with him. Gifts he loves raise his favour, to a hundred. Slow it comes, a little each day, but it never fades, though thou strike him.\n\nWhat he says to thee is for thine ears alone."),
-            page("III. Of Tokens", "Each friend bears a token. Gather all five, add a block of gold, and craft The Group Chat.\n\nIt saves the bearer from death itself. The boys always come. Eventually."),
+            page("III. Of Tokens", "Each friend bears a token. Gather all five, add a block of gold, and craft The Group Chat.\n\nIt saves the bearer from death itself. The five always come. Eventually."),
             page("IV. A Warning", "Strike not the five. Twice they warn thee. Then they strike back.\n\nPersist, and each ends thee in his own terrible way. Grudges cool with time. A totem may yet save thee."),
             page("V. Of Hearth", "Build one a house to his liking and he moves in of his own will. Stand near the door as the last stone is laid."),
             page("V. Of Hearth", "To learn his wants, craft a Lease: paper, a bed, and a block of emerald. Touch it to the door.\n\nA roof, a floor of twenty-four, a light, and his heart's desires."),
@@ -67,10 +69,15 @@ public final class Guide implements Listener {
             page("VIII. The Trials", "When one respects thee (75 favour), thou mayst face him in battle.\n\nRaise a round arena about a Lodestone and dress it his way. The Fight Contract, touched to it, tells what is lacking."),
             page("VIII. The Trials", "Craft the Contract: paper, netherite ingot, nether star. Then pay five of his tokens to begin.\n\nArmour availeth little. Dodge, or perish."),
             page("IX. The Honey Keeper", "Open a hive brimming with honey and a strange man cometh. He loveth honey. Too well.\n\nTrade with him. Sell him honey, and as his love grows, so do his treasures."),
-            page("X. Last Words", "Shouldst thou tire of the five, gather three souls and speak /friends vote off.\n\nGo now, traveller. The boys are out there somewhere.")));
+            page("X. Last Words", "Shouldst thou tire of the five, gather three souls and speak /friends vote off.\n\nGo now, traveller. The five are out there somewhere.")));
         Items.tagGuide(meta);
         book.setItemMeta(meta);
         return book;
+    }
+
+    /** Not an old copy under a previous title. */
+    private static boolean current(ItemStack s) {
+        return s.getItemMeta() instanceof BookMeta m && TITLE.equals(m.getTitle());
     }
 
     static boolean isGuide(ItemStack s) {
@@ -98,7 +105,8 @@ public final class Guide implements Listener {
         }
         if (isGuide(p.getItemOnCursor())) p.setItemOnCursor(null);
         ItemStack there = inv.getItem(slot);
-        if (isGuide(there)) return;
+        if (isGuide(there) && current(there)) return;
+        if (isGuide(there)) there = null; // an old copy: swap in the new one
         inv.setItem(slot, create());
         if (there != null && !there.getType().isAir()) { // shuffle whatever was in the way somewhere else
             for (ItemStack left : inv.addItem(there).values()) p.getWorld().dropItem(p.getLocation(), left);

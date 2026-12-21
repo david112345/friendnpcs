@@ -134,18 +134,18 @@ final class Tips implements Listener {
     private void build() {
         Predicate<Player> always = p -> true;
         tip("book", 4, p -> plugin.getConfig().getBoolean("guide-book", true),
-                "Sneak + F opens the Book of the Boys, wherever you are.");
+                "Sneak + F opens the Book of Friends, wherever you are.");
         tip("off", 3, always, "Tips show up now and then. /friends tips off hides them.");
-        tip("status", 2, always, "/friends shows where you stand with each of the boys.");
+        tip("status", 2, always, "/friends shows where you stand with each friend.");
         tip("missing", 2, p -> !allFound(), "Not everyone's shown up yet. /friends hints at who's missing.");
         tip("riddles", 1, p -> !allFound() && plugin.getConfig().getBoolean("guide-book", true),
                 "The book's first pages are riddles: how each friend turns up.");
 
-        tip("talk", 2, p -> anyFound(), "Right-click one of the boys to talk. What you say matters.");
+        tip("talk", 2, p -> anyFound(), "Right-click a friend to talk. What you say matters.");
         tip("daily", 2, p -> anyFound(), p -> "Friendship comes slowly, up to " + cfg("friendship.daily-cap", 12)
                 + " a day with each friend, and it never wears off.");
-        tip("hit", 1, p -> anyFound(), "Hitting the boys costs no friendship. Keep at it and they end you.");
-        tip("netherite", 1, p -> anyFound(), "Only full netherite + a netherite blade really hurts the boys.");
+        tip("hit", 1, p -> anyFound(), "Hitting friends costs no friendship. Keep at it and they end you.");
+        tip("netherite", 1, p -> anyFound(), "Only full netherite + a netherite blade really hurts them.");
         tip("bigreward", 2, p -> anyFr(p, 40), p -> "At " + cfg("big-reward.friendship-needed", 60) + " friendship, hand a friend "
                 + cfg("big-reward.tokens-needed", 3) + " of his tokens for something big.");
         tip("groupchat", 2, this::holdsToken, "All five tokens + a gold block craft The Group Chat. It cheats death.");

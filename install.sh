@@ -151,7 +151,7 @@ fi
 cat <<'EOF'
 
 Done. In game:
-  /friends               hints for finding the boys
+  /friends               hints for finding your friends
 Players get a prompt for the skin pack on join. It comes through the Minecraft port; nothing to forward.
 EOF
 

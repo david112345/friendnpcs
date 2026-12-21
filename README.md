@@ -1,6 +1,6 @@
 # FriendNPCs
 
-A Paper plugin (Minecraft 26.4) that puts the boys in the game as NPCs.
+A Paper plugin (Minecraft 26.4) that puts your friends in the game as NPCs.
 Server-side only: players join with a normal client.
 
 ## Install
@@ -58,7 +58,7 @@ http://<the VM's Tailscale IP>:8123/
 
 **Friends.** Luke, Alex, Derek, Cooper and Landon. None of them exist until something strange
 happens in the world. `/friends` gives a hint for each one still missing, and the hints get
-clearer as more of the boys are found. You get one on join too, and the friends you've already
+clearer as more of them are found. You get one on join too, and the friends you've already
 found sometimes tell you where the others are. Each has their own behaviour, mechanics and loot.
 
 Alex never goes anywhere without his crowd of 9 girls trailing behind him (names, count, size
@@ -92,7 +92,7 @@ even knocking them out, doesn't cost any; it only goes down if you crash their c
 wrong thing. Friendship (and
 everything else) is saved every minute, so a crash or a hard restart doesn't lose any.
 
-**The Book of the Boys.** Everyone gets a guide on their first join, written like an old book of
+**The Book of Friends.** Everyone gets a guide on their first join, written like an old book of
 folk tales: how to find each friend (as riddles), talking and favour, tokens, houses, cars, cards,
 boss fights and the Honey Keeper. It's locked into the top-right slot of your inventory for good:
 it can't be moved, dropped, stored or lost, never drops on death, and comes back if it goes
@@ -193,7 +193,7 @@ his dad drops an anvil on you. Landon's ??? is always right behind you, closer e
 he isn't. A totem still saves you. Grudges cool off over time. Nothing breaks blocks.
 `/friends calm <player>` ends it; `/friends smitetest <id> world x y z` previews one on a dummy.
 
-**Houses.** Build one of the boys a house. Once someone has found a friend, a house that ticks
+**Houses.** Build one of them a house. Once someone has found a friend, a house that ticks
 everything on that friend's checklist makes them move in on their own: just be within about 12
 blocks of the door when you place the last block. No Lease needed. To see what's missing, craft a
 Lease (paper + any bed + emerald block) and right-click the door with it. Pick who it's for and
@@ -230,7 +230,7 @@ Every win also gives 4 tokens, diamonds, netherite scrap, golden apples and 1500
 tokens are gone. Your armor doesn't wear down during a fight (boss hits are huge and would shred
 it), and dying in one keeps your inventory and XP (`bosses.armor-wears`, `bosses.keep-inventory`). `/friends` shows hints as your friendship grows.
 
-**The Honey Keeper.** Not one of the boys: a villager in love with honey, slow-jam R&B style. He
+**The Honey Keeper.** Not one of the five: a villager in love with honey, slow-jam R&B style. He
 shows up the first time anyone bottles (or shears) a full beehive, with a swarm of bees, and lives
 where he appeared. Right-click him to hear him croon and open his trades (sneak + right-click to
 just talk). Hold sugar and he won't trade with you at all. Trades restock every Minecraft day.
@@ -279,7 +279,7 @@ are all still there when it comes back.
 | Command | Who | What |
 |---|---|---|
 | `/friends` | everyone | status and hints |
-| `/guide` | everyone | read The Book of the Boys (or sneak + F) |
+| `/guide` | everyone | read The Book of Friends (or sneak + F) |
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends tips off` / `on` / `now` | everyone | hide or bring back the hotbar tips, or get one right now |

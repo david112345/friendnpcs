@@ -33,7 +33,7 @@ friendship:
   gain-multiplier: 0.5       # every gain is scaled by this (0.5 = half as much as the number says)
   daily-cap: 12              # most friendship you can earn with each friend per day (0 = no cap)
 
-# Everyone has "The Book of the Boys" (a guide) locked into one inventory slot for good: it can't
+# Everyone has "The Book of Friends" (a guide) locked into one inventory slot for good: it can't
 # be moved, dropped or lost, and comes back after death. Read it by clicking it, sneak + F, or /guide.
 guide-book: true
 guide-slot: 17               # 9-35 is the main inventory; 17 is the top-right corner
@@ -62,7 +62,7 @@ intros:
     - "is anyone gonna come visit or what. {x} {z}. I'm not getting up."
     - "my basement is like {x} {z} if anyone wants to watch me play. don't talk though."
     - "who keeps turning off the wifi. anyway I'm at {x} {z}"
-  # How to find each friend, in /friends. Hints get clearer the more of the boys are found:
+  # How to find each friend, in /friends. Hints get clearer the more friends are found:
   # step 1 with nobody found, step 2 after 1 friend, step 3 after 3.
   hint-steps:
     luke:
@@ -229,7 +229,7 @@ friends:
     idle-lines:
       - "nothing sounds better than a V8"
       - "I swear this one's different"
-      - "babe I said I'm with the boys"
+      - "babe I told you I'm out with Luke"
       - "Mustang > everything. fact."
       - "she's texting me again. which one? good question."
       - "you ever just rev it in the parking lot for no reason"
@@ -516,7 +516,7 @@ houses:
   friendship-per-check: 1
   check-minutes: 5
 
-# The boys fight back. Each hit on a friend adds a point of grudge. The first `warnings` hits only
+# Friends fight back. Each hit on a friend adds a point of grudge. The first `warnings` hits only
 # get a warning; after that they hit back in their own way, harder as it builds. At `smite-at`
 # they kill you with their finisher (a short scene, then dead; /friends smitetest previews it). Knocking a friend out adds knockout-rage, so going back
 # for seconds is a bad idea. Grudges cool off by one point every cool-off-minutes-per-point.

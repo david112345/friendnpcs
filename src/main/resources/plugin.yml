@@ -8,7 +8,7 @@ commands:
     description: FriendNPCs commands
     usage: /friends help
   guide:
-    description: Read The Book of the Boys
+    description: Read The Book of Friends
     usage: /guide
 permissions:
   friendnpcs.admin:
