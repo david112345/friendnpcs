@@ -49,6 +49,8 @@ public final class Guide implements Listener {
         meta.setAuthor("the Elders");
         meta.setGeneration(BookMeta.Generation.TATTERED);
         meta.displayName(Items.plain("The Book of the Boys", NamedTextColor.GOLD));
+        meta.lore(List.of(Component.text("Bound to this slot for good.", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, true),
+                Component.text("Click it, sneak + F, or /guide to read.", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false)));
         meta.pages(List.of(
             page("THE BOOK OF THE BOYS", "Being a true account of five wanderers, their customs, and how a traveller may win their favour.\n\nKeep it close. It finds its way back to thee, even in death."),
             page("I. Of the Five", "Five souls wander these lands: Luke, Alex, Derek, Cooper and Landon.\n\nNone walk the world until some strange deed calls them forth. Speak /friends and the wind shall whisper hints."),
@@ -75,33 +77,90 @@ public final class Guide implements Listener {
         return Items.is(s, Items.Kind.GUIDE);
     }
 
-    private static boolean has(Player p) {
-        for (ItemStack s : p.getInventory().getContents()) if (isGuide(s)) return true;
-        return false;
+    // ================================================================ the locked slot
+    // The book lives in one slot of the main inventory for good: it can't be moved, dropped,
+    // stored or lost, and it's put back if it ever goes missing. Read it by clicking it,
+    // sneak + F (swap hands), or /guide.
+
+    /** Inventory slot it lives in (9-35 is the main inventory; 17 is the top-right corner). */
+    private int slot() {
+        int s = plugin.getConfig().getInt("guide-slot", 17);
+        return s < 9 || s > 35 ? 17 : s;
     }
 
-    private void giveIfMissing(Player p) {
-        if (!enabled() || !p.isOnline() || has(p)) return;
-        for (ItemStack left : p.getInventory().addItem(create()).values()) p.getWorld().dropItem(p.getLocation(), left);
+    /** Puts the book in its slot, moves whatever was there, and removes any stray copies. */
+    void enforce(Player p) {
+        if (!enabled() || !p.isOnline() || p.isDead()) return;
+        var inv = p.getInventory();
+        int slot = slot();
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (i != slot && isGuide(inv.getItem(i))) inv.setItem(i, null);
+        }
+        if (isGuide(p.getItemOnCursor())) p.setItemOnCursor(null);
+        ItemStack there = inv.getItem(slot);
+        if (isGuide(there)) return;
+        inv.setItem(slot, create());
+        if (there != null && !there.getType().isAir()) { // shuffle whatever was in the way somewhere else
+            for (ItemStack left : inv.addItem(there).values()) p.getWorld().dropItem(p.getLocation(), left);
+        }
+    }
+
+    void enforceAll() {
+        for (Player p : Bukkit.getOnlinePlayers()) enforce(p);
+    }
+
+    void open(Player p) {
+        p.closeInventory();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline()) p.openBook(create());
+        });
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onClick(org.bukkit.event.inventory.InventoryClickEvent e) {
+        if (!enabled() || !(e.getWhoClicked() instanceof Player p)) return;
+        boolean hotbarSwap = e.getClick() == org.bukkit.event.inventory.ClickType.NUMBER_KEY && e.getHotbarButton() >= 0
+                && isGuide(p.getInventory().getItem(e.getHotbarButton()));
+        if (isGuide(e.getCurrentItem()) || isGuide(e.getCursor()) || hotbarSwap) {
+            e.setCancelled(true);
+            if (isGuide(e.getCurrentItem())) open(p); // clicking it reads it
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDrag(org.bukkit.event.inventory.InventoryDragEvent e) {
+        if (enabled() && isGuide(e.getOldCursor())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDrop(org.bukkit.event.player.PlayerDropItemEvent e) {
+        if (enabled() && isGuide(e.getItemDrop().getItemStack())) e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
+        if (!enabled()) return;
+        if (isGuide(e.getMainHandItem()) || isGuide(e.getOffHandItem())) e.setCancelled(true);
+        if (e.getPlayer().isSneaking()) { // sneak + F reads it from anywhere
+            e.setCancelled(true);
+            open(e.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDeath(PlayerDeathEvent e) {
+        e.getDrops().removeIf(Guide::isGuide); // it's put back on respawn
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        String key = "guide-given." + p.getUniqueId();
-        if (plugin.data().getInt(key, 0) == 1) return; // only the first time; after that it comes back on respawn
-        plugin.data().set(key, 1);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> giveIfMissing(p), 20L);
-    }
-
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onDeath(PlayerDeathEvent e) {
-        e.getDrops().removeIf(Guide::isGuide); // it finds its way back on respawn
+        Bukkit.getScheduler().runTaskLater(plugin, () -> enforce(p), 20L);
     }
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
         Player p = e.getPlayer();
-        Bukkit.getScheduler().runTaskLater(plugin, () -> giveIfMissing(p), 2L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> enforce(p), 2L);
     }
 }

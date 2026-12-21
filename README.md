@@ -78,8 +78,10 @@ friend's token to craft The Group Chat.
 
 **The Book of the Boys.** Everyone gets a guide on their first join, written like an old book of
 folk tales: how to find each friend (as riddles), talking and favour, tokens, houses, cars, cards,
-boss fights and the Honey Keeper. It comes back every time you respawn and never drops on death.
-`guide-book: false` turns it off; `/friends give <player> guide` hands out another.
+boss fights and the Honey Keeper. It's locked into the top-right slot of your inventory for good:
+it can't be moved, dropped, stored or lost, never drops on death, and comes back if it goes
+missing. Read it by clicking it, pressing sneak + F anywhere, or `/guide`. `guide-slot` in
+config.yml picks the slot (9-35); `guide-book: false` turns it off.
 
 **Private chat.** When you talk to a friend, give them something, do their quests, play poker, use
 their car or hit them, what they say back goes only to you. Their own random chatter still reaches
@@ -210,6 +212,7 @@ are all still there when it comes back.
 | Command | Who | What |
 |---|---|---|
 | `/friends` | everyone | status and hints |
+| `/guide` | everyone | read The Book of the Boys (or sneak + F) |
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |

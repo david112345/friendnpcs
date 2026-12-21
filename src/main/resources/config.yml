@@ -26,9 +26,10 @@ big-reward:
 
 chat-radius: 20
 
-# Everyone gets "The Book of the Boys" (a guide) on their first join, and again every time
-# they respawn without one. It never drops on death.
+# Everyone has "The Book of the Boys" (a guide) locked into one inventory slot for good: it can't
+# be moved, dropped or lost, and comes back after death. Read it by clicking it, sneak + F, or /guide.
 guide-book: true
+guide-slot: 17               # 9-35 is the main inventory; 17 is the top-right corner
 # When you talk to a friend, give them something, do their quests, play poker, use their car or hit
 # them, their replies go only to you. Their own random chatter still reaches anyone in chat-radius.
 private-chat: true

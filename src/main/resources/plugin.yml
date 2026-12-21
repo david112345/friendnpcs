@@ -7,6 +7,9 @@ commands:
   friends:
     description: FriendNPCs commands
     usage: /friends help
+  guide:
+    description: Read The Book of the Boys
+    usage: /guide
 permissions:
   friendnpcs.admin:
     description: Set homes, spawn/despawn friends, give items, reload

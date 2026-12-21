@@ -158,7 +158,18 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(cars, this);
         bosses = new Bosses(this);
         getServer().getPluginManager().registerEvents(bosses, this);
-        getServer().getPluginManager().registerEvents(new Guide(this), this);
+        Guide guide = new Guide(this);
+        getServer().getPluginManager().registerEvents(guide, this);
+        var guideCmd = getCommand("guide");
+        if (guideCmd != null) guideCmd.setExecutor((sender, c, l, a) -> {
+            if (!(sender instanceof Player gp)) return true;
+            if (!running() || !getConfig().getBoolean("guide-book", true)) {
+                gp.sendMessage(Component.text("The guide is switched off.", NamedTextColor.GRAY));
+                return true;
+            }
+            guide.open(gp);
+            return true;
+        });
         honey = new HoneyKeeper(this);
         getServer().getPluginManager().registerEvents(honey, this);
 
@@ -167,6 +178,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, bosses::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, honey::tick, 40L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, guide::enforceAll, 60L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, houses::autoTick, 200L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, houses::tick, 600L, 20L * 60 * getConfig().getLong("houses.check-minutes", 5));
     }
