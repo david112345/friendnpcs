@@ -543,6 +543,7 @@ bosses:
   friendship-needed: 75      # they only fight people they respect
   tokens-to-fight: 5         # that friend's tokens, paid each attempt (lost if you lose)
   honey-blocks-to-fight: 16  # Honey Keeper's entry cost (he has no token)
+  pig-iron-blocks-to-fight: 8 # Jacked Pig's arena rematch cost
   keep-inventory: true       # dying in a boss fight keeps your inventory and XP (nothing drops)
   armor-wears: false         # false: armor takes no durability damage during a boss fight (their hits would shred it)
   health: 2400               # boss health for one player; +70% for each extra player
@@ -721,3 +722,48 @@ honey-keeper:
     - "OAK_PLANKS:16:Dry boards to patch the apiary shelves."
     - "FLOWER_POT:2:Something dainty for the windowsill blooms."
     - "LANTERN:2:Soft light to check the frames past midnight."
+
+# Jacked Pig: 1/100 chance when breeding two pigs to mutate into a 2.4x Skeletron-style boss
+# with two independent floating fists. Defeating him drops the Boar's Iron Tonic Blueprint and
+# unlocks him as a resident NPC (Gym house, friendship, dialogue, errands, Iron Shop).
+# He sells Anabolic Steroids for emerald blocks; after steroid-days, the PCT Demon visits and
+# applies pct-days of crash debuffs.
+# /friends pig manages him.
+jacked-pig:
+  enabled: true
+  name: "Jacked Pig"
+  skin: ""
+  spawn-chance: 0.01
+  boss-health: 1800
+  fist-health: 450
+  tonic-bonus-damage: 2.0
+  steroid-emerald-blocks: 10
+  steroid-days: 7.0
+  pct-days: 2.0
+  day-minutes: 20.0
+  steroid-scale-bonus: 0.11
+  idle-lines:
+    - "Light weight, baby!"
+    - "Did you hit legs today? Be honest."
+    - "Two hundred grams of protein before noon or you're shrinking."
+    - "*flexes so hard a seam pops*"
+    - "Cardio kills gains. Walking to the mirror counts."
+    - "Spot me on the anvil bench when you're free."
+  hit-lines:
+    - "Bro, that didn't even break my pump."
+    - "Careful, you'll chip a 45lb plate."
+    - "Cute warm-up. Try harder."
+    - "You hit like someone on PCT."
+  knockout-lines:
+    - "Okay... okay... skipped recovery day. Back in five."
+    - "Dropping the bar... need a protein shake and a nap."
+  errands:
+    - "IRON_INGOT:8:I'm forging fresh collars for the squat bar."
+    - "BONE_MEAL:16:Running low on grip chalk for heavy pulls."
+    - "GOLDEN_CARROT:8:Pre-workout carbs. Don't ask questions."
+    - "COOKED_BEEF:8:Post-lift protein. Pure clean macros."
+    - "MILK_BUCKET:1:Whole milk recovery shake. Straight from the barn."
+    - "IRON_CHAIN:4:Need heavier rigging for the pull-up rig."
+    - "IRON_BLOCK:1:Time to add another plate to the deadlift bar."
+    - "LEATHER:6:Re-stitching my lifting straps."
+

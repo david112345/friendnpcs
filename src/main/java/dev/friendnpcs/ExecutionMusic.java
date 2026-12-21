@@ -20,7 +20,7 @@ import java.util.function.Supplier;
 final class ExecutionMusic {
 
     enum Theme {
-        LUKE, ALEX, DEREK, COOPER, LANDON, HONEY, HELL_INTRO, HELL_LOOP
+        LUKE, ALEX, DEREK, COOPER, LANDON, HONEY, PIG, HELL_INTRO, HELL_LOOP
     }
 
     static final class Track {
@@ -184,6 +184,14 @@ final class ExecutionMusic {
                 if (i % 2 == 0) emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_FLUTE, honeyArp[i], 0.58f * vol, direct);
                 if (i == 3 || i == 11) emitRaw(ps, loc, Sound.BLOCK_BEEHIVE_DRIP, 1.15f + (i == 11 ? 0.2f : 0f), 0.7f * vol, direct);
                 if (i == 7 || i == 15) emitRaw(ps, loc, Sound.ENTITY_VILLAGER_YES, i == 15 ? 1.75f : 1.5f, 0.35f * vol, direct);
+            }
+            case PIG -> { // Heavy gym-metal power chords + clanging iron plates
+                int[] pigRiff = {0, 0, 0, 3, 0, 0, 5, 3, 0, 0, 6, 5, 3, 2, 0, -1};
+                int[] pigBass = {0, -1, 0, -1, 0, -1, 5, 3, 0, -1, 6, 5, 3, -1, 0, -1};
+                emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_GUITAR, pigRiff[i], 0.95f * vol, direct);
+                emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, pigBass[i], 0.95f * vol, direct);
+                if (i == 0 || i == 8) emitRaw(ps, loc, Sound.BLOCK_ANVIL_LAND, 0.55f + (i == 8 ? 0.1f : 0f), 0.45f * vol, direct);
+                if (i % 4 == 2) emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_COW_BELL, i == 14 ? 1.25f : 0.95f, 0.7f * vol, direct);
             }
             default -> { // LANDON: eerie twisted music-box waltz + heavy bass + glitches
                 emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_CHIME, LANDON_BOX[i], 0.7f * vol, direct);

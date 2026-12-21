@@ -543,6 +543,169 @@ def dealer():
     return s.save("dealer")
 
 
+# ---------------------------------------------------------------- Jacked Pig: fierce pink muscular boar
+# in a black gym stringer, lifting belt, wrist wraps, gym shorts and lifting shoes.
+
+def jackedpig():
+    s = Skin({
+        "P": (240, 158, 168, 255), "p": (214, 124, 138, 255), "d": (182, 92, 108, 255),
+        "N": (250, 178, 186, 255), "n": (122, 48, 60, 255), "T": (248, 245, 232, 255),
+        "W": (252, 252, 250, 255), "E": (196, 36, 48, 255), "B": (40, 24, 28, 255),
+        "K": (28, 28, 34, 255), "k": (48, 48, 56, 255), "S": (196, 200, 210, 255),
+        "R": (204, 42, 54, 255), "C": (236, 236, 240, 255), "V": (202, 104, 122, 255),
+    })
+    # Fierce pig head: angry brows, red-hot eyes, protruding shaded snout, tusks
+    s.draw(HEAD, "front", [
+        "PPpPPpPP",
+        "PpPPPPpP",
+        "BBPPPPBB",
+        "BWEPPWEB",
+        "PdNNNNdP",
+        "PNnNNnNP",
+        "TdNNNNdT",
+        "ppddddpp",
+    ])
+    s.draw(HEAD, "right", [
+        "PPpPPpPP",
+        "pPPPPPPp",
+        "PPPPPPBB",
+        "PPPPPPBW",
+        "pPPPPpdN",
+        "pPPPPPpN",
+        "ppPPPPdT",
+        "pppdddpp",
+    ])
+    s.draw(HEAD, "left", [
+        "PPpPPpPP",
+        "pPPPPPPp",
+        "BBPPPPPP",
+        "WBPPPPPP",
+        "NdPPPPpp",
+        "NpPPPPpp",
+        "TdPPPPpp",
+        "ppdddppp",
+    ])
+    s.draw(HEAD, "top", ["PPpPPpPP", "pPPPPPPp", "PPPPPPPP", "PPpPPpPP", "PPPPPPPP", "pPPpPPpP", "PPpPPpPP", "PpPPPPpP"])
+    s.draw(HEAD, "back", ["PPpPPpPP", "pPPPPPPp", "PPpPPpPP", "pPPpPPpP", "PPPPPPPP", "ppPPPPpp", "pddPPddp", "ppddddpp"])
+    s.fill(HEAD, "bottom", "d")
+    # Floppy pig ears + angry headband on HAT layer
+    s.draw(HAT, "front", ["........", "KKKKKKKK", "........", "........", "........", "........", "........", "........"])
+    s.draw(HAT, "back",  ["........", "KKRKKRKK", "........", "........", "........", "........", "........", "........"])
+    s.draw(HAT, "right", ["..PPp...", ".pPPp...", ".pddp...", "........", "........", "........", "........", "........"])
+    s.draw(HAT, "left",  ["...pPP..", "...pPPp.", "...pddp.", "........", "........", "........", "........", "........"])
+    # Shredded pink torso with black stringer straps, 6-pack abs, and lifting belt
+    s.draw_band(BODY, "PPPPPPPPPPKK")
+    s.draw(BODY, "front", [
+        "PKPPPPKP",
+        "PKdPPdKP",
+        "PKPPPPKP",
+        "pKPPPPKp",
+        "ddKPPKdd",
+        "pPppppPp",
+        "pPdppdPp",
+        "pPppppPp",
+        "dPdppdPd",
+        "KKKKKKKK",
+        "KKkSSkKK",
+        "kkkkkkkk",
+    ])
+    s.draw(BODY, "back", [
+        "PKPPPPKP",
+        "PPKPPKPP",
+        "dPPKKPPd",
+        "pPdKKdPp",
+        "PPpKKpPP",
+        "pPdKKdPp",
+        "pPPddPPp",
+        "ppPddPpp",
+        "dppddppd",
+        "KKKKKKKK",
+        "kkkkkkkk",
+        "kkkkkkkk",
+    ])
+    s.fill(BODY, "top", "P")
+    s.fill(BODY, "bottom", "K")
+    # Veined buff arms with black wrist wraps and chalked hands
+    for box in (RARM, LARM):
+        s.draw_band(box, "PPpPPpPPKKCC")
+        s.draw(box, "front", ["PPpP", "PPVP", "PPpP", "pPPp", "dVVd", "pPPp", "PPPP", "pddp", "KKKK", "kKKk", "CCCC", "CCdC"])
+        s.fill(box, "top", "P")
+        s.fill(box, "bottom", "C")
+    # Black gym shorts and red-trimmed lifting shoes
+    for box in (RLEG, LLEG):
+        s.draw_band(box, "KKKKKKpPPpRR")
+        s.draw(box, "front", ["KKKK", "kKKk", "KKKK", "kKKk", "KKKK", "kkkk", "pPPp", "pVPp", "ppPp", "RRKR", "KKKK", "RRRR"])
+        s.fill(box, "top", "K")
+        s.fill(box, "bottom", "R")
+    return s.save("jackedpig")
+
+
+# ---------------------------------------------------------------- PCT Demon: whimsical crimson-violet
+# endocrine imp in a white lab coat, purple shirt, crooked magenta bow tie, glowing cyan goggles.
+
+def pctdemon():
+    s = Skin({
+        "C": (186, 46, 86, 255), "c": (146, 28, 66, 255), "V": (122, 42, 138, 255),
+        "v": (92, 28, 108, 255), "W": (244, 244, 250, 255), "w": (212, 212, 224, 255),
+        "G": (245, 198, 68, 255), "g": (196, 148, 36, 255), "B": (72, 232, 248, 255),
+        "b": (40, 178, 204, 255), "M": (255, 86, 196, 255), "Y": (255, 242, 140, 255),
+        "K": (32, 26, 42, 255), "k": (52, 42, 68, 255), "T": (250, 248, 244, 255),
+    })
+    # Mischievous grin + glowing yellow eyes
+    s.draw(HEAD, "front", [
+        "cCCCCCCc",
+        "CCcCCcCC",
+        "CCCCCCCC",
+        "CKYCCYKC",
+        "CCCCCCCC",
+        "CcTTTTcC",
+        "CTcTTcTC",
+        "ccCCCCcc",
+    ])
+    side_head(s, [
+        "cCCCCCCc",
+        "CCcCCCCC",
+        "CCCCCCCC",
+        "CCCCCCCK",
+        "CCCCCCCC",
+        "CCCCCcTT",
+        "CCCCCCCT",
+        "ccCCCCcc",
+    ])
+    s.fill(HEAD, "top", "C")
+    s.draw(HEAD, "back", ["cCCCCCCc", "CCcCCcCC", "CCCCCCCC", "cCCCCCCc", "CCCCCCCC", "ccCCCCcc", "cCCCCCCc", "ccCCCCcc"])
+    s.fill(HEAD, "bottom", "c")
+    # Tiny golden horns + glowing cyan lab goggles on HAT layer
+    s.draw(HAT, "front", ["G......G", "g......g", ".KbKKbK.", ".KBBBBK.", ".KbKKbK.", "........", "........", "........"])
+    s.draw(HAT, "top",  ["G......G", "........", "........", "........", "........", "........", "........", "........"])
+    s.draw(HAT, "right", ["........", "........", "..KKKKKK", "..KKKKbK", "..KKKKKK", "........", "........", "........"])
+    s.draw(HAT, "left",  ["........", "........", "KKKKKK..", "KbKKKK..", "KKKKKK..", "........", "........", "........"])
+    # White lab coat open over purple shirt + crooked magenta bow tie
+    s.draw_band(BODY, "WWWWWWWWWWww")
+    s.draw(BODY, "front", [
+        "WWVVVVWW",
+        "WWMvvMWW",
+        "WWMMMMWW",
+        "WWVVVVWW",
+        "WwVVVVwW",
+        "WwVvVVwW",
+        "WWVVVVWW",
+        "WwVVVVwW",
+        "WwVVVVwW",
+        "WWVVVVWW",
+        "wwKKKKww",
+        "wwkkkkww",
+    ])
+    s.draw(BODY, "back", ["WWWWWWWW", "WwWWWWwW", "WWWWWWWW", "WwWWWWwW", "WWWWWWWW", "wwWWWWww", "WWWWWWWW", "WwWWWWwW", "WWWWWWWW", "WwWWWWwW", "wwWWWWww", "wwwwwwww"])
+    s.fill(BODY, "top", "W")
+    s.fill(BODY, "bottom", "K")
+    # Coat sleeves + crimson mischievous hands
+    plain_limbs(s, "W", "C", "K", "M", sleeve_rows=10, shoe_rows=2, cuff="w")
+    for box in (RLEG, LLEG):
+        s.fill(box, "bottom", "c")
+    return s.save("pctdemon")
+
+
 # ---------------------------------------------------------------- preview
 
 def front_view(img, scale):
@@ -576,7 +739,8 @@ def head_views(img, scale):
 
 if __name__ == "__main__":
     skins = [("Luke", luke()), ("Alex", alex()), ("Derek", derek()), ("Cooper", cooper()),
-             ("Landon", landon()), ("???", boyfriend())] + [(n, girl(n)) for n in GIRLS] + [("Dealer", dealer())]
+             ("Landon", landon()), ("???", boyfriend())] + [(n, girl(n)) for n in GIRLS] + [
+                 ("Dealer", dealer()), ("JackedPig", jackedpig()), ("PCTDemon", pctdemon())]
     if len(sys.argv) > 1:
         sc = 10
         col_w = 26 * 8 + 20

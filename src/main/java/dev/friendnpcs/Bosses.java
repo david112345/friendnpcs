@@ -104,9 +104,14 @@ public final class Bosses implements Listener {
         return plugin.getConfig().getInt("bosses.honey-blocks-to-fight", 16);
     }
 
+    int pigIronBlocksNeeded() {
+        return plugin.getConfig().getInt("bosses.pig-iron-blocks-to-fight", 8);
+    }
+
     private List<Friend> contenders() {
         List<Friend> l = new ArrayList<>(plugin.friends().all());
         if (plugin.honey() != null && plugin.honey().enabled()) l.add(plugin.honey().identity());
+        if (plugin.jackedPig() != null && plugin.jackedPig().enabled() && plugin.jackedPig().unlocked()) l.add(plugin.jackedPig().identity());
         return l;
     }
 
@@ -154,6 +159,9 @@ public final class Bosses implements Listener {
                     if (f.friend.id.equals(HoneyKeeper.ID)) {
                         Friend.give(p, new ItemStack(Material.HONEY_BLOCK, n));
                         p.sendMessage(Component.text("The fight was called off. Your honey blocks are back.", NamedTextColor.GRAY));
+                    } else if (f.friend.id.equals(JackedPig.ID)) {
+                        Friend.give(p, new ItemStack(Material.IRON_BLOCK, n));
+                        p.sendMessage(Component.text("The fight was called off. Your iron blocks are back.", NamedTextColor.GRAY));
                     } else {
                         ItemStack refund = Items.create(f.friend.tokenItem(), 1);
                         for (int i = 0; i < n; i++) Friend.give(p, refund.clone());
@@ -171,6 +179,35 @@ public final class Bosses implements Listener {
             if (e != null) e.remove();
         }
         allies.clear();
+    }
+
+    /** Launches the wild Skeletron-style Jacked Pig boss right where a rare piglet was bred. */
+    public boolean startWildPig(Location at, Player breeder) {
+        if (plugin.jackedPig() == null || busy(JackedPig.ID)) return false;
+        Friend f = plugin.jackedPig().identity();
+        BossJackedPig fight = new BossJackedPig(plugin, this, f, at, 24.0,
+                breeder == null ? null : breeder.getUniqueId(), true);
+        List<Player> in = new ArrayList<>();
+        for (Player p : fight.w.getPlayers()) {
+            if (!p.isDead() && fight.inArena(p.getLocation())
+                    && (p.getGameMode() == org.bukkit.GameMode.SURVIVAL || p.getGameMode() == org.bukkit.GameMode.ADVENTURE)) {
+                in.add(p);
+            }
+        }
+        if (breeder != null && breeder.isOnline() && !breeder.isDead() && !in.contains(breeder)
+                && (breeder.getGameMode() == org.bukkit.GameMode.SURVIVAL || breeder.getGameMode() == org.bukkit.GameMode.ADVENTURE)) {
+            in.add(breeder);
+        }
+        if (in.isEmpty()) {
+            if (breeder != null) {
+                breeder.sendMessage(Component.text("Wild Jacked Pig only fights Survival/Adventure players nearby (switch gamemode or use /friends bosstest jackedpig).", NamedTextColor.YELLOW));
+            }
+            return false;
+        }
+        f.despawn();
+        fights.put(f.id, fight);
+        fight.begin(in);
+        return true;
     }
 
     // ================================================================ arenas
@@ -261,6 +298,9 @@ public final class Bosses implements Listener {
             case "honeykeeper" -> new Check("The apiary: 4+ Beehives/Bee Nests and 4+ Honey Blocks",
                     n(c, m -> m == Material.BEEHIVE || m == Material.BEE_NEST) >= 4
                             && n(c, m -> m == Material.HONEY_BLOCK) >= 4);
+            case JackedPig.ID -> new Check("The Iron Ring: 4+ Iron Blocks and 2+ Anvils",
+                    n(c, m -> m == Material.IRON_BLOCK) >= 4
+                            && n(c, m -> m == Material.ANVIL || m == Material.CHIPPED_ANVIL || m == Material.DAMAGED_ANVIL) >= 2);
             default -> new Check("The aesthetic: 6+ pink blocks and a Campfire",
                     n(c, m -> m.name().startsWith("PINK_") && m.isBlock()) >= 6
                             && n(c, m -> m == Material.CAMPFIRE || m == Material.SOUL_CAMPFIRE) >= 1);
@@ -356,6 +396,8 @@ public final class Bosses implements Listener {
         if (lode.getType() != Material.LODESTONE) return;
         int fr = f.id.equals(HoneyKeeper.ID) && plugin.honey() != null
                 ? plugin.honey().friendship(p)
+                : f.id.equals(JackedPig.ID) && plugin.jackedPig() != null
+                ? plugin.jackedPig().friendship(p)
                 : plugin.data().friendship(p.getUniqueId(), f.id);
         List<Component> lines = new ArrayList<>();
         List<Check> checks = checkArena(lode, f.id);
@@ -373,7 +415,9 @@ public final class Bosses implements Listener {
                 assign(f, lode, pl);
                 lode.getWorld().playSound(lode.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.6f, 1.6f);
                 lode.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, lode.getLocation().add(0.5, 1.2, 0.5), 40, 0.4, 0.5, 0.4, 0.03);
-                String costText = f.id.equals(HoneyKeeper.ID) ? honeyBlocksNeeded() + " Honey Blocks" : tokensNeeded() + " of their tokens";
+                String costText = f.id.equals(HoneyKeeper.ID) ? honeyBlocksNeeded() + " Honey Blocks"
+                        : f.id.equals(JackedPig.ID) ? pigIronBlocksNeeded() + " Iron Blocks"
+                        : tokensNeeded() + " of their tokens";
                 pl.sendMessage(Component.text(f.name() + " signed. Right-click the Lodestone when you're ready. Bring "
                         + costText + ", good armor, food and potions. Seriously.", NamedTextColor.GOLD));
             }));
@@ -391,15 +435,19 @@ public final class Bosses implements Listener {
 
     private void offerFight(Player p, Friend f, Block lode) {
         boolean isHoney = f.id.equals(HoneyKeeper.ID);
+        boolean isPig = f.id.equals(JackedPig.ID);
         List<Component> lines = new ArrayList<>();
         lines.add(Component.text(BossLoot.blurb(f.id), NamedTextColor.GRAY));
         lines.add(Component.text(" "));
-        lines.add(Component.text("Costs " + (isHoney ? honeyBlocksNeeded() + "x Honey Block" : tokensNeeded() + "x " + tokenName(f)) + ".",
-                NamedTextColor.YELLOW));
+        lines.add(Component.text("Costs " + (isHoney ? honeyBlocksNeeded() + "x Honey Block"
+                : isPig ? pigIronBlocksNeeded() + "x Iron Block"
+                : tokensNeeded() + "x " + tokenName(f)) + ".", NamedTextColor.YELLOW));
         lines.add(Component.text("Everyone standing in the arena fights. More people, more health.", NamedTextColor.GRAY));
         lines.add(Component.text("Die or leave the arena and you're out. Armor helps a little. Dodging helps a lot.", NamedTextColor.GRAY));
         lines.add(Component.text("Drops: " + BossLoot.uniqueName(f.id) + " (always the first win), "
-                + (isHoney ? "Golden Nectar, Honey Blocks" : "tokens") + ", diamonds, netherite.", NamedTextColor.GOLD));
+                + (isHoney ? "Golden Nectar, Honey Blocks"
+                : isPig ? "Anabolic Steroids"
+                : "tokens") + ", diamonds, netherite.", NamedTextColor.GOLD));
         int wins = plugin.data().getInt("boss." + f.id + ".wins." + p.getUniqueId(), 0);
         if (wins > 0) lines.add(Component.text("You've beaten " + f.name() + " " + wins + "x.", NamedTextColor.GREEN));
         List<ActionButton> buttons = new ArrayList<>();
@@ -416,6 +464,7 @@ public final class Bosses implements Listener {
 
     private void start(Player p, Friend f, Block lode) {
         boolean isHoney = f.id.equals(HoneyKeeper.ID);
+        boolean isPig = f.id.equals(JackedPig.ID);
         if (busy(f.id)) {
             p.sendMessage(Component.text(f.name() + " is already fighting someone.", NamedTextColor.RED));
             return;
@@ -426,7 +475,9 @@ public final class Bosses implements Listener {
                 return;
             }
         }
-        int fr = isHoney && plugin.honey() != null ? plugin.honey().friendship(p) : plugin.data().friendship(p.getUniqueId(), f.id);
+        int fr = isHoney && plugin.honey() != null ? plugin.honey().friendship(p)
+                : isPig && plugin.jackedPig() != null ? plugin.jackedPig().friendship(p)
+                : plugin.data().friendship(p.getUniqueId(), f.id);
         if (fr < friendshipNeeded()) {
             p.sendMessage(Component.text(f.name() + " will not yet answer your challenge. (friendship " + friendshipNeeded() + ")", NamedTextColor.RED));
             return;
@@ -456,6 +507,15 @@ public final class Bosses implements Listener {
             }
             Friend.removePlain(p.getInventory(), Material.HONEY_BLOCK, need);
             paid.put(f.id, need);
+        } else if (isPig) {
+            int need = pigIronBlocksNeeded();
+            int have = Friend.countPlain(p.getInventory(), Material.IRON_BLOCK);
+            if (have < need) {
+                p.sendMessage(Component.text("You need " + need + "x Iron Block (you have " + have + ").", NamedTextColor.RED));
+                return;
+            }
+            Friend.removePlain(p.getInventory(), Material.IRON_BLOCK, need);
+            paid.put(f.id, need);
         } else {
             int have = Friend.countItems(p.getInventory(), f.tokenItem());
             if (have < tokensNeeded()) {
@@ -476,6 +536,7 @@ public final class Bosses implements Listener {
             case "derek" -> new BossDerek(plugin, this, f, center, r, starter);
             case "cooper" -> new BossCooper(plugin, this, f, center, r, starter);
             case "honeykeeper" -> new BossHoney(plugin, this, f, center, r, starter);
+            case JackedPig.ID -> new BossJackedPig(plugin, this, f, center, r, starter, false);
             default -> new BossLandon(plugin, this, f, center, r, starter);
         };
     }
@@ -494,12 +555,28 @@ public final class Bosses implements Listener {
     void fightEnded(BossFight f, boolean won) {
         fights.remove(f.friend.id);
         paid.remove(f.friend.id);
-        if (won) reward(f);
-        else {
+        if (won) {
+            reward(f);
+            if (f.friend.id.equals(JackedPig.ID) && plugin.jackedPig() != null) {
+                List<Player> winners = new ArrayList<>();
+                for (UUID id : f.everFought()) {
+                    Player p = Bukkit.getPlayer(id);
+                    if (p != null) winners.add(p);
+                }
+                plugin.jackedPig().onDefeated(f.center, winners);
+            }
+        } else {
             for (UUID id : f.everFought()) {
                 Player p = Bukkit.getPlayer(id);
-                if (p != null) p.sendMessage(Component.text(f.friend.name() + " prevails. Your "
-                        + (f.friend.id.equals(HoneyKeeper.ID) ? "honey blocks" : "tokens") + " are forfeit.", NamedTextColor.RED));
+                if (p != null) {
+                    String forfeit = f.friend.id.equals(HoneyKeeper.ID) ? "honey blocks"
+                            : f.friend.id.equals(JackedPig.ID) ? "iron blocks"
+                            : "tokens";
+                    p.sendMessage(Component.text(f.friend.name() + " prevails. "
+                            + (f instanceof BossJackedPig jp && jp.wild
+                                ? "The Iron Boar recedes into legend until another rare piglet rises."
+                                : "Your " + forfeit + " are forfeit."), NamedTextColor.RED));
+                }
             }
         }
     }
@@ -507,6 +584,7 @@ public final class Bosses implements Listener {
     private void reward(BossFight f) {
         DataStore d = plugin.data();
         boolean isHoney = f.friend.id.equals(HoneyKeeper.ID);
+        boolean isPig = f.friend.id.equals(JackedPig.ID);
         List<String> names = new ArrayList<>();
         double min = f.maxHp * 0.03;
         for (UUID id : f.everFought()) {
@@ -522,15 +600,23 @@ public final class Bosses implements Listener {
             d.set(key, wins + 1);
             ThreadLocalRandom r = ThreadLocalRandom.current();
             List<ItemStack> loot = new ArrayList<>();
-            if (wins == 0 || r.nextDouble() < plugin.getConfig().getDouble("bosses.unique-chance", 0.33)) {
-                loot.add(BossLoot.unique(f.friend.id));
-            }
-            if (isHoney) {
-                loot.add(Items.create(Items.Kind.GOLDEN_NECTAR, 4));
-                loot.add(new ItemStack(Material.HONEY_BLOCK, 8));
+            if (isPig) {
+                if (wins == 0 || (plugin.steroids() != null && !plugin.steroids().hasLearnedRecipe(p))
+                        || r.nextDouble() < plugin.getConfig().getDouble("bosses.unique-chance", 0.33)) {
+                    loot.add(Items.create(Items.Kind.STRENGTH_RECIPE));
+                }
+                loot.add(Items.create(Items.Kind.STEROIDS, 1));
             } else {
-                ItemStack tok = Items.create(f.friend.tokenItem());
-                for (int i = 0; i < 4; i++) loot.add(tok.clone());
+                if (wins == 0 || r.nextDouble() < plugin.getConfig().getDouble("bosses.unique-chance", 0.33)) {
+                    loot.add(BossLoot.unique(f.friend.id));
+                }
+                if (isHoney) {
+                    loot.add(Items.create(Items.Kind.GOLDEN_NECTAR, 4));
+                    loot.add(new ItemStack(Material.HONEY_BLOCK, 8));
+                } else {
+                    ItemStack tok = Items.create(f.friend.tokenItem());
+                    for (int i = 0; i < 4; i++) loot.add(tok.clone());
+                }
             }
             loot.add(new ItemStack(Material.DIAMOND, wins == 0 ? 16 : r.nextInt(6, 13)));
             loot.add(new ItemStack(Material.NETHERITE_SCRAP, r.nextInt(2, 5)));
@@ -583,7 +669,7 @@ public final class Bosses implements Listener {
             h.setHealth(1024);
         });
         launch(f, fight);
-        fight.maxHp = fight.hp = plugin.getConfig().getDouble("bosses.health", 2400);
+        fight.maxHp = fight.hp = fight.baseHealth();
         if (phase > 1 || move != null) {
             later(110, () -> {
                 if (fight.ended) return;
@@ -635,7 +721,7 @@ public final class Bosses implements Listener {
         Location l = b.getLocation().add(0.5, 1.2, 0.5);
         List<ItemStack> all = new ArrayList<>();
         all.add(Items.create(Items.Kind.FIGHT_CONTRACT));
-        for (String id : List.of("luke", "alex", "derek", "cooper", "landon", "honeykeeper")) all.add(BossLoot.unique(id));
+        for (String id : List.of("luke", "alex", "derek", "cooper", "landon", "honeykeeper", JackedPig.ID)) all.add(BossLoot.unique(id));
         for (ItemStack it : all) l.getWorld().dropItem(l, it);
         to.sendMessage(Component.text("Dropped " + all.size() + " items at " + b.getX() + " " + b.getY() + " " + b.getZ(), NamedTextColor.GREEN));
     }

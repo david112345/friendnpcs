@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("hint", "help", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey");
+    private static final List<String> SUBS = List.of("hint", "help", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig");
 
     private final FriendNPCsPlugin plugin;
 
@@ -269,6 +269,81 @@ final class FriendsCommand implements TabExecutor {
                     msg(sender, "/friends honey here | <world x y z [yaw]> | remove", NamedTextColor.GRAY);
                 }
             }
+            case "pig" -> {
+                JackedPig jp = plugin.jackedPig();
+                if (jp == null) {
+                    msg(sender, "Jacked Pig isn't available.", NamedTextColor.RED);
+                    return true;
+                }
+                String what = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+                if (what.equals("remove")) {
+                    jp.remove();
+                    msg(sender, "Jacked Pig despawned and home cleared.", NamedTextColor.YELLOW);
+                } else if (what.equals("reset")) {
+                    jp.reset();
+                    msg(sender, "Jacked Pig reset: locked again until a rare piglet is bred.", NamedTextColor.YELLOW);
+                } else if (what.equals("here") && sender instanceof Player self) {
+                    jp.setHome(self.getLocation());
+                    msg(sender, "Jacked Pig is unlocked and lives here now.", NamedTextColor.LIGHT_PURPLE);
+                } else if (what.equals("spawn")) {
+                    Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2])
+                            : sender instanceof Player self ? self : null;
+                    if (target == null) {
+                        msg(sender, "/friends pig spawn <player>", NamedTextColor.RED);
+                        return true;
+                    }
+                    jp.spawnWild(target.getLocation().add(3, 0, 0), target);
+                    msg(sender, "Mutating a wild Jacked Pig near " + target.getName() + ".", NamedTextColor.LIGHT_PURPLE);
+                } else if (what.equals("fight")) {
+                    Location at;
+                    if (args.length >= 6 && Bukkit.getWorld(args[2]) != null) {
+                        try {
+                            at = new Location(Bukkit.getWorld(args[2]), Double.parseDouble(args[3]),
+                                    Double.parseDouble(args[4]), Double.parseDouble(args[5]));
+                        } catch (NumberFormatException ex) {
+                            msg(sender, "Coordinates must be numbers.", NamedTextColor.RED);
+                            return true;
+                        }
+                    } else if (sender instanceof Player self) {
+                        at = self.getLocation();
+                    } else {
+                        msg(sender, "/friends pig fight [world x y z]", NamedTextColor.RED);
+                        return true;
+                    }
+                    boolean ok = plugin.bosses().startWildPig(at, sender instanceof Player self ? self : null);
+                    msg(sender, ok ? "Started wild Jacked Pig fight." : "Couldn't start (already fighting?).",
+                            ok ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.RED);
+                } else if (what.equals("pct")) {
+                    Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2])
+                            : sender instanceof Player self ? self : null;
+                    if (target == null) {
+                        msg(sender, "/friends pig pct <player>", NamedTextColor.RED);
+                        return true;
+                    }
+                    plugin.steroids().visitPctDemon(target);
+                    msg(sender, "Summoned the PCT Demon for " + target.getName() + ".", NamedTextColor.LIGHT_PURPLE);
+                } else if (what.equals("clear")) {
+                    Player target = args.length >= 3 ? Bukkit.getPlayerExact(args[2])
+                            : sender instanceof Player self ? self : null;
+                    if (target == null) {
+                        msg(sender, "/friends pig clear <player>", NamedTextColor.RED);
+                        return true;
+                    }
+                    plugin.steroids().clear(target);
+                    msg(sender, "Cleared steroid cycle and PCT crash for " + target.getName() + ".", NamedTextColor.GREEN);
+                } else if (args.length >= 5 && Bukkit.getWorld(args[1]) != null) {
+                    try {
+                        jp.setHome(new Location(Bukkit.getWorld(args[1]), Double.parseDouble(args[2]), Double.parseDouble(args[3]),
+                                Double.parseDouble(args[4]), args.length > 5 ? Float.parseFloat(args[5]) : 0f, 0f));
+                        msg(sender, "Jacked Pig is unlocked and lives there now.", NamedTextColor.LIGHT_PURPLE);
+                    } catch (NumberFormatException ex) {
+                        msg(sender, "Coordinates must be numbers.", NamedTextColor.RED);
+                    }
+                } else {
+                    msg(sender, jp.where(), NamedTextColor.LIGHT_PURPLE);
+                    msg(sender, "/friends pig here | <world x y z [yaw]> | spawn [player] | fight [world x y z] | pct <player> | clear <player> | remove | reset", NamedTextColor.GRAY);
+                }
+            }
             case "tabletest" -> {
                 Location at;
                 if (args.length >= 5 && Bukkit.getWorld(args[1]) != null) {
@@ -399,7 +474,49 @@ final class FriendsCommand implements TabExecutor {
                 }
             }
         }
+        if (plugin.jackedPig() != null && plugin.jackedPig().enabled()) {
+            JackedPig pig = plugin.jackedPig();
+            if (!pig.unlocked()) {
+                sender.sendMessage(Component.text("??? ", NamedTextColor.WHITE)
+                        .append(Component.text("breed pigs \u2014 one in a hundred is built different", NamedTextColor.GRAY)));
+            } else {
+                Location pHome = pig.home();
+                Friend jp = pig.identity();
+                Component line = Component.text(jp.name() + ": ", NamedTextColor.LIGHT_PURPLE);
+                if (sender instanceof Player p) {
+                    int fr = pig.friendship(p);
+                    line = line.append(Component.text("friendship " + fr + "/100  ", fr >= 60 ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+                }
+                String where;
+                if (pHome == null) where = "no home set";
+                else if (jp.isSpawned()) where = "around " + pHome.getBlockX() + ", " + pHome.getBlockY() + ", " + pHome.getBlockZ();
+                else if (!jp.canRespawnNow()) where = "knocked out (" + jp.respawnInSeconds() + "s)";
+                else where = "home at " + pHome.getBlockX() + ", " + pHome.getBlockY() + ", " + pHome.getBlockZ() + " (area not loaded)";
+                sender.sendMessage(line.append(Component.text(where, NamedTextColor.GRAY)));
+                if (sender instanceof Player p) {
+                    String h = pigHints(p, jp);
+                    if (!h.isEmpty()) sender.sendMessage(Component.text("   " + h, NamedTextColor.DARK_GRAY));
+                }
+            }
+        }
         if (sender.hasPermission("friendnpcs.admin")) msg(sender, "/friends help for admin commands", NamedTextColor.DARK_GRAY);
+    }
+
+    private String pigHints(Player p, Friend jp) {
+        int fr = plugin.jackedPig().friendship(p);
+        var cfg = plugin.getConfig();
+        List<String> out = new ArrayList<>();
+        String lives = plugin.houses() == null ? null : plugin.houses().livesWith(JackedPig.ID);
+        if (lives != null) out.add("lives in " + lives);
+        else if (fr >= 20) out.add("wants a gym (/friends example jackedpig)");
+        else out.add("house: ???");
+        String arena = plugin.bosses() == null ? null : plugin.bosses().arenaLine(jp, p);
+        int bossFr = cfg.getInt("bosses.friendship-needed", 75);
+        int ironNeed = plugin.bosses() == null ? cfg.getInt("bosses.pig-iron-blocks-to-fight", 8) : plugin.bosses().pigIronBlocksNeeded();
+        if (arena != null) out.add("boss: " + arena);
+        else if (fr >= bossFr) out.add("boss: Fight Contract on a Lodestone in an Iron Ring (" + ironNeed + " iron blocks)");
+        else if (fr >= 50) out.add("boss: ??? (needs " + bossFr + " friendship)");
+        return String.join("  |  ", out);
     }
 
     private String honeyHints(Player p, Friend hk) {
@@ -453,7 +570,7 @@ final class FriendsCommand implements TabExecutor {
 
     private void example(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            msg(sender, "/friends example <luke|alex|derek|cooper|landon|honeykeeper>"
+            msg(sender, "/friends example <luke|alex|derek|cooper|landon|honeykeeper|jackedpig>"
                     + (sender.hasPermission("friendnpcs.admin") ? " | verify" : ""), NamedTextColor.GRAY);
             return;
         }
@@ -476,18 +593,20 @@ final class FriendsCommand implements TabExecutor {
         }
         String norm = HousePreview.normalizeId(target);
         if (norm == null) {
-            msg(sender, "Which friend? luke, alex, derek, cooper, landon or honeykeeper", NamedTextColor.RED);
+            msg(sender, "Which friend? luke, alex, derek, cooper, landon, honeykeeper or jackedpig", NamedTextColor.RED);
             return;
         }
         String name = norm.equals(HoneyKeeper.ID) && plugin.honey() != null
                 ? plugin.honey().identity().name()
+                : norm.equals(JackedPig.ID) && plugin.jackedPig() != null
+                ? plugin.jackedPig().name()
                 : plugin.friends().get(norm) != null ? plugin.friends().get(norm).name() : norm;
         HousePreview.start(plugin, p, norm, name);
     }
 
     private void help(CommandSender s) {
         msg(s, "/friends (or /friends hint) - friendship, hints and what's next with each friend", NamedTextColor.GRAY);
-        msg(s, "/friends example <luke|alex|derek|cooper|landon|honeykeeper> - preview an example house in the sky", NamedTextColor.GRAY);
+        msg(s, "/friends example <luke|alex|derek|cooper|landon|honeykeeper|jackedpig> - preview an example house in the sky", NamedTextColor.GRAY);
         msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
         msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
         msg(s, "/friends calm [player] - forgive them, clear the friends' effects and summons", NamedTextColor.GRAY);
@@ -496,16 +615,17 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends helltest [player] - launch Bet Your Life in Hell (forces even in creative)", NamedTextColor.GRAY);
         msg(s, "/friends ghost <player> [seconds|off] - apply or cure the ghost curse", NamedTextColor.GRAY);
         msg(s, "/friends honey [here | world x y z [yaw] | remove] - where the Honey Keeper lives, or move him", NamedTextColor.GRAY);
+        msg(s, "/friends pig [here | world x y z | spawn [player] | fight [world x y z] | pct <player> | clear <player> | remove | reset]", NamedTextColor.GRAY);
         msg(s, "/friends smitetest <id> [player | world x y z] - preview a friend's finisher (it kills!) or run it on a dummy", NamedTextColor.GRAY);
         msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);
         msg(s, "/friends intro <id> - play a friend's intro around you (cooper's spawns a real Wither!)", NamedTextColor.GRAY);
         msg(s, "/friends reset <id> - forget a friend so their intro happens again", NamedTextColor.GRAY);
         msg(s, "/friends setcar <id> [world x y z yaw] - park a friend's car here", NamedTextColor.GRAY);
-        msg(s, "/friends checkhouse <id|honeykeeper> [world x y z] - a house checklist for a door", NamedTextColor.GRAY);
-        msg(s, "/friends example verify - build, scan and undo all 6 example houses", NamedTextColor.GRAY);
-        msg(s, "/friends arena <id|honeykeeper> [world x y z] - sign to the arena at a lodestone (no checks)", NamedTextColor.GRAY);
-        msg(s, "/friends bosstest <id|honeykeeper> [phase] [move] - run a boss fight against a test dummy", NamedTextColor.GRAY);
+        msg(s, "/friends checkhouse <id|honeykeeper|jackedpig> [world x y z] - a house checklist for a door", NamedTextColor.GRAY);
+        msg(s, "/friends example verify - build, scan and undo all 7 example houses", NamedTextColor.GRAY);
+        msg(s, "/friends arena <id|honeykeeper|jackedpig> [world x y z] - sign to the arena at a lodestone (no checks)", NamedTextColor.GRAY);
+        msg(s, "/friends bosstest <id|honeykeeper|jackedpig> [phase] [move] - run a boss fight against a test dummy", NamedTextColor.GRAY);
         msg(s, "/friends boss [status|stop|hit <id> <amount>|move <id> <move>|loot <id>] - boss fight controls", NamedTextColor.GRAY);
         msg(s, "/friends reload", NamedTextColor.GRAY);
         msg(s, "/friends tips on|off|now - the little tips over your hotbar (anyone can use it)", NamedTextColor.GRAY);
@@ -525,16 +645,21 @@ final class FriendsCommand implements TabExecutor {
             if ((raw.equals("honeykeeper") || raw.equals("honey")) && plugin.honey() != null) {
                 return plugin.honey().identity();
             }
+            if ((raw.equals("jackedpig") || raw.equals("pig") || raw.equals("jacked")) && plugin.jackedPig() != null) {
+                return plugin.jackedPig().identity();
+            }
             Friend f = plugin.friends().get(raw);
             if (f != null) return f;
         }
-        msg(sender, "Which friend? luke, alex, derek, cooper, landon or honeykeeper", NamedTextColor.RED);
+        msg(sender, "Which friend? luke, alex, derek, cooper, landon, honeykeeper or jackedpig", NamedTextColor.RED);
         return null;
     }
 
     private static String normalizeBossId(String raw) {
         String s = raw.toLowerCase(Locale.ROOT);
-        return s.equals("honey") ? HoneyKeeper.ID : s;
+        if (s.equals("honey")) return HoneyKeeper.ID;
+        if (s.equals("pig") || s.equals("jacked")) return JackedPig.ID;
+        return s;
     }
 
     private void setHome(CommandSender sender, String[] args) {
@@ -659,6 +784,7 @@ final class FriendsCommand implements TabExecutor {
         else if (args.length == 2 && args[0].equalsIgnoreCase("example")) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
             out.add(HoneyKeeper.ID);
+            out.add(JackedPig.ID);
             if (sender.hasPermission("friendnpcs.admin")) out.add("verify");
         } else if (!sender.hasPermission("friendnpcs.admin")) {
             if (args.length == 1) out.addAll(List.of("hint", "help", "example", "vote", "tips"));
@@ -668,13 +794,20 @@ final class FriendsCommand implements TabExecutor {
         } else if (args.length == 2 && List.of("checkhouse", "arena", "bosstest", "smitetest").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
             out.add(HoneyKeeper.ID);
+            out.add(JackedPig.ID);
         } else if (args.length == 2 && List.of("give", "calm", "helltest", "ghost").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         } else if (args.length == 2 && args[0].equalsIgnoreCase("honey")) {
             out.addAll(List.of("here", "remove"));
             for (World w : Bukkit.getWorlds()) out.add(w.getName());
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("pig")) {
+            out.addAll(List.of("here", "remove", "reset", "spawn", "fight", "pct", "clear"));
+            for (World w : Bukkit.getWorlds()) out.add(w.getName());
         } else if (args.length == 2 && args[0].equalsIgnoreCase("boss")) {
             out.addAll(List.of("status", "stop", "hit", "move", "loot"));
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("pig")
+                && List.of("spawn", "pct", "clear").contains(args[1].toLowerCase(Locale.ROOT))) {
+            for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         } else if (args.length == 3 && args[0].equalsIgnoreCase("give")) {
             for (Items.Kind k : Items.Kind.values()) out.add(k.name().toLowerCase(Locale.ROOT));
         } else if (args.length == 3 && args[0].equalsIgnoreCase("ghost")) {
@@ -683,6 +816,7 @@ final class FriendsCommand implements TabExecutor {
                 && List.of("hit", "move", "loot").contains(args[1].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
             out.add(HoneyKeeper.ID);
+            out.add(JackedPig.ID);
         }
         String last = args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(s -> !s.toLowerCase(Locale.ROOT).startsWith(last));

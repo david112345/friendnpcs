@@ -181,6 +181,11 @@ final class Tips implements Listener {
                 "The Honey Keeper accepts challenges in an apiary arena for 16 honey blocks.");
         tip("example", 2, this::wantsHouse, "Unsure what a friend's house needs? /friends example <name> shows one in the sky.");
         tip("sugar", 1, p -> honeyKeeper(), "Holding sugar? The Honey Keeper won't trade with you.");
+        tip("pigspawn", 1, p -> plugin.jackedPig() != null && plugin.jackedPig().enabled() && !plugin.jackedPig().unlocked(),
+                "Breed enough pigs and one in a hundred wakes up built different.");
+        tip("pighouse", 2, p -> plugin.jackedPig() != null && plugin.jackedPig().unlocked()
+                && fr(p, JackedPig.ID) >= 20 && !livesInHouse(JackedPig.ID),
+                "Jacked Pig wants a gym to live in. Try /friends example jackedpig.");
     }
 
     // ================================================================ when

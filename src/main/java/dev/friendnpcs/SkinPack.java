@@ -42,7 +42,7 @@ import java.util.zip.ZipOutputStream;
  */
 final class SkinPack implements Listener {
 
-    static final List<String> SKINS = List.of("luke", "alex", "derek", "cooper", "landon", "landon_bf", "girl1", "girl2", "girl3", "dealer");
+    static final List<String> SKINS = List.of("luke", "alex", "derek", "cooper", "landon", "landon_bf", "girl1", "girl2", "girl3", "dealer", "jackedpig", "pctdemon");
     private static final UUID PACK_ID = UUID.nameUUIDFromBytes("friendnpcs:skins".getBytes(StandardCharsets.UTF_8));
     private static final Key HOOK = Key.key("friendnpcs", "skin_pack");
     private static final byte[] GET = "GET ".getBytes(StandardCharsets.US_ASCII);

@@ -169,6 +169,8 @@ public final class Houses implements Listener {
     private List<Friend> residents() {
         List<Friend> l = new ArrayList<>(plugin.friends().all());
         if (plugin.honey() != null && plugin.honey().enabled()) l.add(plugin.honey().identity());
+        if (plugin.jackedPig() != null && plugin.jackedPig().enabled() && plugin.jackedPig().unlocked())
+            l.add(plugin.jackedPig().identity());
         return l;
     }
 
@@ -421,6 +423,15 @@ public final class Houses implements Listener {
                 l.add(new Need("2+ Honey Blocks or Honeycomb Blocks",
                         s -> s.n(m -> m == Material.HONEY_BLOCK || m == Material.HONEYCOMB_BLOCK) >= 2));
             }
+            case JackedPig.ID -> {
+                l.add(new Need("A bed", s -> s.beds >= 1));
+                l.add(new Need("Weights/plates: 2+ Anvils, Iron Blocks or Heavy Cores",
+                        s -> s.n(m -> m == Material.ANVIL || m == Material.CHIPPED_ANVIL || m == Material.DAMAGED_ANVIL
+                                || m == Material.IRON_BLOCK || m == Material.HEAVY_CORE) >= 2));
+                l.add(new Need("Gym rack/bars: 2+ Iron Bars, Iron Chains, Pistons or End Rods",
+                        s -> s.n(m -> m == Material.IRON_BARS || m == Material.IRON_CHAIN
+                                || m == Material.PISTON || m == Material.STICKY_PISTON || m == Material.END_ROD) >= 2));
+            }
             default -> { }
         }
         l.add(new Need("Some light (torch, lantern, lamp, candle...)", Houses::isAnyLight));
@@ -435,13 +446,14 @@ public final class Houses implements Listener {
             case "cooper" -> "Barn with Plumbing";
             case "landon" -> "Aesthetic Lounge";
             case HoneyKeeper.ID -> "Candlelit Apiary";
+            case JackedPig.ID -> "Gym";
             default -> "House";
         };
     }
 
     private int themeTarget(String friend) {
         return switch (friend) {
-            case "alex", "derek", "cooper" -> 5;
+            case "alex", "derek", "cooper", JackedPig.ID -> 5;
             default -> 4;
         };
     }
@@ -559,6 +571,32 @@ public final class Houses implements Listener {
                             s -> s.n(m -> m == Material.BARREL || m == Material.CHEST
                                     || m == Material.TRAPPED_CHEST || m == Material.LANTERN
                                     || m == Material.SOUL_LANTERN) >= 2)
+            );
+            case JackedPig.ID -> List.of(
+                    new ThemeBonus("Gym flooring & mats (16+ black/gray concrete/wool/carpet, blackstone or deepslate)", 2,
+                            s -> s.n(m -> m == Material.BLACK_CONCRETE || m == Material.GRAY_CONCRETE
+                                    || m == Material.BLACK_WOOL || m == Material.GRAY_WOOL
+                                    || m == Material.BLACK_CARPET || m == Material.RED_CARPET
+                                    || m.name().contains("BLACKSTONE") || m.name().contains("DEEPSLATE")) >= 16),
+                    new ThemeBonus("Free weights & plates (4+ anvils, iron blocks or heavy cores)", 2,
+                            s -> s.n(m -> m == Material.ANVIL || m == Material.CHIPPED_ANVIL || m == Material.DAMAGED_ANVIL
+                                    || m == Material.IRON_BLOCK || m == Material.HEAVY_CORE) >= 4),
+                    new ThemeBonus("Squat rack / pull-up bars (4+ iron bars, iron chains, pistons or end rods)", 2,
+                            s -> s.n(m -> m == Material.IRON_BARS || m == Material.IRON_CHAIN
+                                    || m == Material.PISTON || m == Material.STICKY_PISTON || m == Material.END_ROD) >= 4),
+                    new ThemeBonus("Gym mirrors (4+ glass, panes or ice)", 2,
+                            s -> s.n(m -> m.name().contains("GLASS") || m == Material.ICE || m == Material.PACKED_ICE) >= 4),
+                    new ThemeBonus("High gym ceiling (4+ blocks tall)", 2,
+                            s -> s.box != null && (s.box.getMaxY() - s.box.getMinY()) >= 4.0),
+                    new ThemeBonus("Protein bar / locker (Brewing Stand, Cauldron, Barrel or Chest)", 1,
+                            s -> s.n(m -> m == Material.BREWING_STAND || m.name().endsWith("CAULDRON")
+                                    || m == Material.BARREL || m == Material.CHEST) >= 1),
+                    new ThemeBonus("Speakers or PR bell (Jukebox, Note Block or Bell)", 1,
+                            s -> s.n(m -> m == Material.JUKEBOX || m == Material.NOTE_BLOCK || m == Material.BELL) >= 1),
+                    new ThemeBonus("Bench / mat seating (stairs, slabs or carpets)", 1,
+                            s -> s.n(m -> Tag.STAIRS.isTagged(m) || Tag.SLABS.isTagged(m) || m.name().endsWith("_CARPET")) >= 2),
+                    new ThemeBonus("Gym lighting (2+ sea lanterns, lamps, end rods or froglights)", 1,
+                            s -> s.n(Houses::isGarageLight) >= 2)
             );
             default -> List.of();
         };
@@ -742,6 +780,8 @@ public final class Houses implements Listener {
         DataStore data = plugin.data();
         if (f.id.equals(HoneyKeeper.ID) && plugin.honey() != null) {
             plugin.honey().setHome(home);
+        } else if (f.id.equals(JackedPig.ID) && plugin.jackedPig() != null) {
+            plugin.jackedPig().setHome(home);
         } else {
             data.setHome(f.id, home);
         }
@@ -758,7 +798,7 @@ public final class Houses implements Listener {
         boolean firstTime = data.getInt(base + "paid." + p.getUniqueId(), 0) == 0;
         data.set(base + "paid." + p.getUniqueId(), 1);
         data.save();
-        if (!f.id.equals(HoneyKeeper.ID)) f.despawn();
+        if (!f.id.equals(HoneyKeeper.ID) && !f.id.equals(JackedPig.ID)) f.despawn();
         if (plugin.cars() != null) plugin.cars().despawnOne(f.id);
 
         if (!auto) Friend.removeItems(p.getInventory(), Items.Kind.LEASE, 1);
@@ -914,6 +954,7 @@ public final class Houses implements Listener {
             case "derek" -> "a whole garage for the Mustang?? yeah I'm moving in. don't tell any of them where the spare key is";
             case "cooper" -> "a real barn?! AND look at the plumbing in here. dad's gonna lose it";
             case "honeykeeper" -> "Candles, hives, honey blocks... oh, I'm never leaving this place. Don't knock.";
+            case JackedPig.ID -> "A whole Iron Temple?! Squat rack, mirrors, chalk... yeah, I'm living here.";
             default -> "the couch is perfect. we're moving in. he says thank you. (he didn't say anything)";
         };
     }

@@ -151,6 +151,7 @@ public final class Retaliation implements Listener {
         }
         p.setFireTicks(0);
         if (plugin.ghost() != null && plugin.ghost().isGhost(p)) plugin.ghost().cure(p, true);
+        if (plugin.steroids() != null) plugin.steroids().clear(p);
         return removed;
     }
 
@@ -227,6 +228,21 @@ public final class Retaliation implements Listener {
                     for (int i = 0; i < 3; i++) {
                         int d = i;
                         later(d * 6L, () -> throwItem(f, from, p, new ItemStack(Material.HONEY_BOTTLE), 5, 1.45, "honey"));
+                    }
+                }
+            }
+            case JackedPig.ID -> {
+                if (!big) {
+                    f.say(pick("Re-rack THAT!", "Catch a 45!", "Spot yourself!"));
+                    throwItem(f, from, p, new ItemStack(Material.ANVIL), 6, 1.45, "plate");
+                } else {
+                    f.say("SPOTTERS! GET HIM!");
+                    for (int i = 0; i < 3; i++) {
+                        summon(f, p, from, org.bukkit.entity.PiglinBrute.class, "Gym Spotter", 20);
+                    }
+                    for (int i = 0; i < 3; i++) {
+                        int d = i;
+                        later(d * 6L, () -> throwItem(f, from, p, new ItemStack(Material.ANVIL), 6, 1.5, "plate"));
                     }
                 }
             }
@@ -430,6 +446,7 @@ public final class Retaliation implements Listener {
             if (e instanceof IronGolem g) g.setPlayerCreated(false);
             if (e instanceof Bee b) b.setAnger(20 * seconds);
             if (e instanceof Vex v) v.setLimitedLifetimeTicks(20 * seconds);
+            if (e instanceof org.bukkit.entity.PiglinBrute pb) pb.setImmuneToZombification(true);
         });
         at.getWorld().spawnParticle(Particle.POOF, at, 15, 0.3, 0.5, 0.3, 0.02);
         later(20L * seconds, () -> {
@@ -469,6 +486,9 @@ public final class Retaliation implements Listener {
         } else if ("honey".equals(fx)) {
             where.getWorld().spawnParticle(Particle.FALLING_HONEY, where, 20, 0.35, 0.35, 0.35, 0);
             where.getWorld().playSound(where, Sound.BLOCK_HONEY_BLOCK_FALL, 1f, 0.9f);
+        } else if ("plate".equals(fx)) {
+            where.getWorld().spawnParticle(Particle.CRIT, where, 18, 0.35, 0.35, 0.35, 0.2);
+            where.getWorld().playSound(where, Sound.BLOCK_ANVIL_LAND, 1.0f, 0.9f);
         }
         if (hit instanceof Player p && dmg > 0) {
             if (f != null) hurt(f, p, dmg);
@@ -483,6 +503,10 @@ public final class Retaliation implements Listener {
             } else if ("honey".equals(fx)) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 1));
                 p.sendActionBar(Component.text("*splat* thick and sticky.", NamedTextColor.GOLD));
+            } else if ("plate".equals(fx)) {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 60, 0));
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 0));
+                p.sendActionBar(Component.text("*CLANG* 45lb plate to the ribs.", JackedPig.PINK));
             }
         }
         if (hit != null && hit.getScoreboardTags().contains(NpcBody.ENTITY_TAG)) e.setCancelled(true);
@@ -539,6 +563,7 @@ public final class Retaliation implements Listener {
         Friend f = plugin.friends().get(id);
         if (f != null) return f;
         if (id.equals(HoneyKeeper.ID) && plugin.honey() != null) return plugin.honey().identity();
+        if (id.equals(JackedPig.ID) && plugin.jackedPig() != null) return plugin.jackedPig().identity();
         return null;
     }
 
@@ -610,6 +635,7 @@ public final class Retaliation implements Listener {
             case "derek" -> List.of("not the face bro", "careful. I know people", "my girlfriends will hear about this");
             case "cooper" -> List.of("ow??", "why'd you do that", "I'm gonna tell dad");
             case HoneyKeeper.ID -> List.of("Careful, sweetheart \u2014 you'll bruise the comb.", "Hands off the merchandise unless you brought flowers.", "Easy! The bees are watching.");
+            case JackedPig.ID -> List.of("Bro, check your form before poking me.", "Careful — you're interrupting my rest timer.", "Swing again and you're doing cardio.");
             default -> List.of("rude", "um??", "we were literally vibing");
         };
     }
@@ -621,6 +647,7 @@ public final class Retaliation implements Listener {
             case "derek" -> List.of("I'm about to call ALL of them", "one more. ONE more.");
             case "cooper" -> List.of("I'm grabbing the pitchfork", "dad's in the field. he can hear you");
             case HoneyKeeper.ID -> List.of("One more smack and I'm opening the sticky jar.", "Last chance before the royal guard swarms you, baby.");
+            case JackedPig.ID -> List.of("One more poke and I'm loading four plates on you.", "Last set of patience. Touch me again.");
             default -> List.of("okay you're blocked. one more and you're ratioed", "babe, get ready");
         };
     }
@@ -632,6 +659,7 @@ public final class Retaliation implements Listener {
             case "derek" -> List.of("NOBODY touches me OR the Mustang.", "you messed with the wrong guy.");
             case "cooper" -> List.of("dad taught me this one.", "this is for the chickens.");
             case HoneyKeeper.ID -> List.of("Time to seal you in amber, darling.", "Slow, thick, and golden. Goodnight.");
+            case JackedPig.ID -> List.of("MAX WEIGHT. NO SPOTTER.", "Time to crush your PR.");
             default -> List.of("you just got ratioed. permanently.", "babe. finish it.");
         };
     }

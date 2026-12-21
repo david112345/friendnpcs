@@ -14,6 +14,7 @@ final class BossLoot {
             case "derek" -> Items.Kind.BLACK_BOOK;
             case "cooper" -> Items.Kind.DADS_PITCHFORK;
             case "honeykeeper" -> Items.Kind.BEE_CROWN;
+            case "jackedpig" -> Items.Kind.STRENGTH_RECIPE;
             default -> Items.Kind.LANDONS_STASH;
         };
     }
@@ -29,6 +30,7 @@ final class BossLoot {
             case "derek" -> "Derek's Little Black Book (calls his exes to fight for you)";
             case "cooper" -> "Dad's Pitchfork (a brutal trident; crops grow around you)";
             case "honeykeeper" -> "Crown of the Hive (helmet: sends angry bees after enemies you hit; bees never sting you)";
+            case "jackedpig" -> "Blueprint: Boar's Iron Tonic (permanent +2.0 Attack Damage brew)";
             default -> "Landon's Stash (heals and shields you, never runs out)";
         };
     }
@@ -40,6 +42,7 @@ final class BossLoot {
             case "derek" -> "the Player";
             case "cooper" -> "the Farmhand";
             case "honeykeeper" -> "the Sovereign of the Hive";
+            case "jackedpig" -> "the Unstoppable Bulk";
             default -> "the Algorithm";
         };
     }
@@ -56,6 +59,8 @@ final class BossLoot {
                     + "shockwave. Later: his dad (Cooper takes half damage while Dad's up), eggs, and a tornado.";
             case "honeykeeper" -> "Comb fans, sticky honey-drip circles that slow you, and royal bee swarms. Later: a sweeping "
                     + "serenade beam and rhythmic slow-jam shockwaves to jump. Phase 3: nectar storm and sticky charges.";
+            case "jackedpig" -> "Two independent floating fists guard his chest — smash them first to break his guard. "
+                    + "Sweeping slaps, barbell slams, plate tosses, and a spinning chase. Break the fists or reach Stage 2 for homing skulls and quakes.";
             default -> "Walls of bullets with one gap (look for the sparkles), smoke rings to jump, homing hearts. Later: ??? "
                     + "dashes at you (hit either, they share health), and a hotbox: stay in the clean air.";
         };

@@ -36,6 +36,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private Bosses bosses;
     private Retaliation retaliation;
     private HoneyKeeper honey;
+    private JackedPig jackedPig;
+    private SteroidSystem steroids;
     private Tips tips;
     private GhostCurse ghost;
 
@@ -69,6 +71,14 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     public HoneyKeeper honey() {
         return honey;
+    }
+
+    public JackedPig jackedPig() {
+        return jackedPig;
+    }
+
+    public SteroidSystem steroids() {
+        return steroids;
     }
 
     public Houses houses() {
@@ -189,6 +199,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         });
         honey = new HoneyKeeper(this);
         getServer().getPluginManager().registerEvents(honey, this);
+        steroids = new SteroidSystem(this);
+        getServer().getPluginManager().registerEvents(steroids, this);
+        jackedPig = new JackedPig(this);
+        getServer().getPluginManager().registerEvents(jackedPig, this);
         tips = new Tips(this);
         getServer().getPluginManager().registerEvents(tips, this);
 
@@ -197,6 +211,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, bosses::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, this::headsetTick, 40L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, honey::tick, 40L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, jackedPig::tick, 1L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, steroids::tick, 40L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, ghost::tick, 10L, 10L);
         Bukkit.getScheduler().runTaskTimer(this, guide::enforceAll, 60L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, tips::tick, 400L, 400L);
@@ -214,10 +230,12 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         TempBuild.undoAll();
         if (bosses != null) bosses.stopAll();
         if (ghost != null) ghost.stopAll();
+        if (steroids != null) steroids.stopAll();
         if (skinPack != null) skinPack.stop();
         if (cars != null) cars.despawn();
         if (friends != null) friends.despawnAll();
         if (honey != null) honey.despawn();
+        if (jackedPig != null) jackedPig.despawn();
         data.save();
         Bukkit.getScheduler().cancelTasks(this);
         HandlerList.unregisterAll(this);
@@ -226,6 +244,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.removeRecipe(new NamespacedKey(this, "group_chat"));
         Bukkit.removeRecipe(new NamespacedKey(this, "lease"));
         Bukkit.removeRecipe(new NamespacedKey(this, "fight_contract"));
+        Bukkit.removeRecipe(new NamespacedKey(this, SteroidSystem.TONIC_RECIPE_NAME));
         removeOurEntities();
     }
 
@@ -272,6 +291,17 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         contract.addIngredient(Material.NETHERITE_INGOT);
         contract.addIngredient(Material.NETHER_STAR);
         addRecipe(contract);
+
+        // Boar's Iron Tonic: endgame permanent slight strength boost (requires blueprint from Jacked Pig)
+        ShapelessRecipe tonic = new ShapelessRecipe(new NamespacedKey(this, SteroidSystem.TONIC_RECIPE_NAME), Items.create(Items.Kind.BOARS_TONIC));
+        tonic.addIngredient(2, Material.DIAMOND_BLOCK);
+        tonic.addIngredient(Material.NETHER_STAR);
+        tonic.addIngredient(Material.NETHERITE_INGOT);
+        tonic.addIngredient(2, Material.GOLDEN_APPLE);
+        tonic.addIngredient(Material.BLAZE_ROD);
+        tonic.addIngredient(Material.GHAST_TEAR);
+        tonic.addIngredient(Material.COOKED_PORKCHOP);
+        addRecipe(tonic);
     }
 
     private void addRecipe(ShapelessRecipe r) {

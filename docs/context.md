@@ -231,13 +231,37 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   `Poker`, `Casino`, `CashTable`, `LifeGame`, `Houses`, and `HousePreview` uses concise storytale
   phrasing (friend dialogue and admin diagnostics unchanged).
 
+### Jacked Pig, Steroids & PCT Demon (JackedPig.java, BossJackedPig.java, SteroidSystem.java)
+- Rare wild boss: `EntityBreedEvent` on two pigs gives 1/100 (`jacked-pig.spawn-chance`) swell mutation
+  into `BossJackedPig` (`wild` outdoor fight bypassing arena wall checks; `BossFight` exposes
+  `startCountdown`, `overrideYaw`, `baseHealth()`, `onBodySpawned()`, `onEnd(boolean)`).
+- Multi-stage Skeletron-style boss: `scale = 2.4`, `boss-health = 1800`, two independent floating
+  `Fist`s (`Slime` size-3 invisible hitboxes + 3 `BlockDisplay` parts, `fist-health = 450`) guarding
+  chest (damage mult `0.20 / 0.45 / 1.0`), moves `slap_combo`, `barbell_slam`, `spin_chase`,
+  `plate_toss`, `cursed_skulls`, `deadlift_quake`, `phantom_barrage`. Rematches use Iron Ring arena
+  (`4+ IRON_BLOCK`, `2+ ANVIL`, `bosses.pig-iron-blocks-to-fight: 8`).
+- Defeating him unlocks `jackedpig.unlocked = 1` and drops `STRENGTH_RECIPE` (unlocks shapeless
+  `boars_iron_tonic` recipe: 2x `DIAMOND_BLOCK`, `NETHER_STAR`, `NETHERITE_INGOT`, 2x `GOLDEN_APPLE`,
+  `BLAZE_ROD`, `GHAST_TEAR`, `COOKED_PORKCHOP`) crafting `BOARS_TONIC` (permanent `+2.0` transient
+  `ATTACK_DAMAGE` modifier, persisted).
+- Full NPC (`PigIdentity` extending `Friend`, outer refs qualified `JackedPig.this.*`): 96-HP pink
+  `BossBar`, pork refusal, protein gifts, rotating `IRON_CHAIN` errands, `dialogue.yml` `jackedpig:`
+  tree (two gym quests), sneak quick-shop (`STEROIDS` for 10 `EMERALD_BLOCK`, `LIFTING_BELT` at 50 fr,
+  carbs, chalk, plates), retaliation (`PiglinBrute` Gym Spotters with `setImmuneToZombification(true)`
+  + anvil plates), finisher `"THE ONE-REP MAX"` (`ExecutionMusic.Theme.PIG`), ghost lines, Gym house
+  (`5` theme pts, `buildPigGym` 11x11 ext sky preview).
+- `SteroidSystem.java`: 7 MC days (`+0.11` scale, +2 hearts, Strength I, Resistance I, milk-proof 1t
+  reapply) -> 400t whimsical `PctShow` (`0.75`-scale `pctdemon` `Mannequin`, 3 orbiting props, 2
+  shrinking `SNOWBALL` spheres in Beat 4, xylophone/chime/bell melody, 6 pharmacokinetics beats) ->
+  2 MC days crash (`-0.08` scale, Weakness, Mining Fatigue, Slowness). All online timers persisted.
+
 ### Sky Example House Preview (HousePreview.java, TempBuild.java)
-- Temporary furnished 9x9 exterior (7x7 interior) sky platform at `y=260` built via `TempBuild` for
-  all 6 NPCs (`luke`, `alex`, `derek`, `cooper`, `landon`, `honeykeeper`), reachable from the Lease
-  checklist's `"Show me an example"` button or `/friends example <id>`. Countdown
-  `houses.preview-seconds` (30s), sneak after 1s to return early, protected against griefing,
-  persisted `preview.return.<uuid>`. Op `/friends example verify` tests all 6 against `Houses.scan`
-  and `Houses.needs`.
+- Temporary furnished sky platform at `y=260` (9x9 ext, 7x7 int; Jacked Pig Gym 11x11 ext, 9x9 int)
+  built via `TempBuild` for all 7 NPCs (`luke`, `alex`, `derek`, `cooper`, `landon`, `honeykeeper`,
+  `jackedpig`), reachable from the Lease checklist's `"Show me an example"` button or
+  `/friends example <id>`. Countdown `houses.preview-seconds` (30s), sneak after 1s to return early,
+  protected against griefing, persisted `preview.return.<uuid>`. Op `/friends example verify` tests
+  all 7 against `Houses.scan` and `Houses.needs`.
 
 ### Other features
 - Book of Friends (Guide.java): locked slot `guide-slot` 17; old copies with another title are

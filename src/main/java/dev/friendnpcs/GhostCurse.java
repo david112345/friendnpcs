@@ -185,6 +185,10 @@ public final class GhostCurse implements Listener {
                     "OH! OH NO! You're cold! You're SO cold! Stay away from the hives!",
                     "Ghosts don't even taste honey! Shoo! Back to the nether!",
                     "My bees are panicking and honestly so am I! Leave!");
+            case "jackedpig" -> List.of(
+                    "WHOA! Zero body fat AND zero opacity?! Back off my rack!",
+                    "Bro, I can bench four plates — I am NOT spotting a ghost!",
+                    "Nope! Cardio I hate, hauntings I hate MORE!");
             default -> List.of(
                     "A GHOST! Stay back!",
                     "Nope! Not talking to a ghost!",

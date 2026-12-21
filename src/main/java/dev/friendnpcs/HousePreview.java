@@ -66,7 +66,7 @@ final class HousePreview implements Listener {
     private static final int BASE_X = 0;
     private static final int BASE_Z = 0;
     private static final int SLOT_SPACING = 48;
-    private static final List<String> ALL_IDS = List.of("luke", "alex", "derek", "cooper", "landon", HoneyKeeper.ID);
+    private static final List<String> ALL_IDS = List.of("luke", "alex", "derek", "cooper", "landon", HoneyKeeper.ID, JackedPig.ID);
 
     private static final Map<UUID, HousePreview> ACTIVE = new HashMap<>();
     private static int nextSlot;
@@ -165,6 +165,7 @@ final class HousePreview implements Listener {
         if (raw == null) return null;
         String s = raw.toLowerCase(Locale.ROOT);
         if (s.equals("honey") || s.equals(HoneyKeeper.ID)) return HoneyKeeper.ID;
+        if (s.equals("pig") || s.equals("jacked") || s.equals(JackedPig.ID)) return JackedPig.ID;
         return ALL_IDS.contains(s) ? s : null;
     }
 
@@ -294,6 +295,7 @@ final class HousePreview implements Listener {
         if (id.equals("derek")) return buildDerekGarage(tb, cx, y, cz, tag, spawned);
         if (id.equals("cooper")) return buildCooperBarn(tb, cx, y, cz);
         if (id.equals("alex")) return buildAlexCasino(tb, cx, y, cz);
+        if (id.equals(JackedPig.ID)) return buildPigGym(tb, cx, y, cz);
         Material wall = switch (id) {
             case "luke" -> Material.DARK_OAK_PLANKS;
             case "alex" -> Material.QUARTZ_BLOCK;
@@ -380,6 +382,98 @@ final class HousePreview implements Listener {
                 if (edge) tb.set(cx + dx, y + 1, cz + dz, fence);
             }
         }
+    }
+
+    /** Jacked Pig's signature 11x11 Iron Temple gym with squat rack, bench press, mirrors, and protein bar. */
+    private static Block buildPigGym(TempBuild tb, int cx, int y, int cz) {
+        buildPlatform(tb, cx, y, cz, -8, 8, -10, 8, Material.GRAY_CONCRETE, Material.POLISHED_BLACKSTONE, Material.IRON_BARS);
+
+        // 11x11 exterior (-5..5), 9x9 interior (-4..4), 6-block tall ceiling (y+1..y+6, roof y+7)
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                boolean isWall = dx == -5 || dx == 5 || dz == -5 || dz == 5;
+                boolean corner = (dx == -5 || dx == 5) && (dz == -5 || dz == 5);
+                if (isWall) {
+                    tb.set(cx + dx, y, cz + dz, Material.POLISHED_BLACKSTONE);
+                    for (int dy = 1; dy <= 6; dy++) {
+                        Material m = corner ? Material.POLISHED_BLACKSTONE
+                                : dy == 1 ? Material.GRAY_CONCRETE : Material.LIGHT_GRAY_CONCRETE;
+                        tb.set(cx + dx, y + dy, cz + dz, m);
+                    }
+                } else {
+                    boolean mat = Math.abs(dx) <= 1 && dz >= -1 && dz <= 2;
+                    tb.set(cx + dx, y, cz + dz, mat ? Material.BLACK_CONCRETE
+                            : (dx + dz) % 2 == 0 ? Material.GRAY_CONCRETE : Material.POLISHED_BLACKSTONE);
+                    for (int dy = 1; dy <= 6; dy++) tb.set(cx + dx, y + dy, cz + dz, Material.AIR);
+                }
+                tb.set(cx + dx, y + 7, cz + dz, (dx == -5 || dx == 5 || dz == -5 || dz == 5)
+                        ? Material.POLISHED_BLACKSTONE : Material.GRAY_CONCRETE);
+            }
+        }
+
+        // Front door at (cx, y+1..y+2, cz-5), facing SOUTH inside + signage
+        placeDoor(tb, cx, y + 1, cz - 5, Material.IRON_DOOR, BlockFace.SOUTH);
+        tb.set(cx - 2, y + 2, cz - 6, Material.LANTERN);
+        tb.set(cx + 2, y + 2, cz - 6, Material.LANTERN);
+        placeWallSign(tb, cx, y + 3, cz - 6, BlockFace.NORTH, "IRON TEMPLE", "NO SKIPPING", "LEG DAY", "");
+
+        // Red carpet lifting platform in center
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 2; dz++) tb.set(cx + dx, y + 1, cz + dz, Material.RED_CARPET);
+        }
+
+        // Squat rack along back wall (cz+3..cz+4)
+        for (int dy = 1; dy <= 3; dy++) {
+            tb.set(cx - 2, y + dy, cz + 3, Material.IRON_BARS);
+            tb.set(cx + 2, y + dy, cz + 3, Material.IRON_BARS);
+        }
+        for (int dx = -1; dx <= 1; dx++) tb.set(cx + dx, y + 3, cz + 3, Material.IRON_CHAIN);
+        tb.set(cx - 2, y + 1, cz + 2, Material.IRON_BLOCK);
+        tb.set(cx + 2, y + 1, cz + 2, Material.IRON_BLOCK);
+        tb.set(cx - 1, y + 1, cz + 3, Material.ANVIL);
+        tb.set(cx + 1, y + 1, cz + 3, Material.ANVIL);
+
+        // Dumbbell rack & free weights on West wall
+        for (int dz = -2; dz <= 1; dz++) {
+            tb.set(cx - 4, y + 1, cz + dz, Material.SMOOTH_STONE_SLAB);
+            tb.set(cx - 4, y + 2, cz + dz, dz % 2 == 0 ? Material.ANVIL : Material.IRON_BLOCK);
+        }
+
+        // Bench press near front-west corner
+        placeStairs(tb, cx - 2, y + 1, cz - 2, Material.POLISHED_BLACKSTONE_STAIRS, BlockFace.NORTH);
+        tb.set(cx - 2, y + 1, cz - 1, Material.BLACK_WOOL);
+
+        // Mirror wall along East wall (glass panes)
+        for (int dz = -2; dz <= 2; dz++) {
+            for (int dy = 2; dy <= 4; dy++) tb.set(cx + 5, y + dy, cz + dz, Material.LIGHT_BLUE_STAINED_GLASS_PANE);
+        }
+
+        // Pull-up bar hanging from ceiling
+        tb.set(cx, y + 6, cz, Material.IRON_CHAIN);
+        tb.set(cx, y + 5, cz, Material.IRON_CHAIN);
+        tb.set(cx - 1, y + 5, cz, Material.IRON_BARS);
+        tb.set(cx + 1, y + 5, cz, Material.IRON_BARS);
+
+        // Protein shake bar & lockers on East side
+        tb.set(cx + 4, y + 1, cz + 1, Material.BARREL);
+        tb.set(cx + 4, y + 2, cz + 1, Material.BREWING_STAND);
+        tb.set(cx + 4, y + 1, cz + 2, Material.CAULDRON);
+        tb.set(cx + 4, y + 1, cz + 3, Material.BARREL);
+        tb.set(cx + 4, y + 2, cz + 3, Material.BARREL);
+
+        // PR Bell + Jukebox + Bed
+        tb.set(cx + 2, y + 1, cz - 4, Material.BELL);
+        tb.set(cx - 3, y + 1, cz - 4, Material.JUKEBOX);
+        placeBed(tb, cx + 3, y + 1, cz - 2, Material.RED_BED, BlockFace.EAST);
+
+        // Bright gym ceiling lighting
+        for (int lx : new int[]{-2, 2}) {
+            for (int lz : new int[]{-2, 2}) tb.set(cx + lx, y + 7, cz + lz, Material.SEA_LANTERN);
+        }
+        placeHangingLantern(tb, cx, y + 6, cz - 3);
+        placeHangingLantern(tb, cx, y + 6, cz + 3);
+
+        return tb.block(cx, y + 1, cz - 5);
     }
 
     private static void buildLuke(TempBuild tb, int cx, int y, int cz) {

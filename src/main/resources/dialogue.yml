@@ -430,3 +430,85 @@ honeykeeper:
                "friendship +12", "give item:ROYAL_JELLY 2", "give BEEHIVE 1",
                "sound entity.bee.pollinate", "tell A masterpiece. Here \u2014 a spare hive and a taste fit for royalty.", "close"]
 
+jackedpig:
+  # placeholders: {errand} {errand_item} {steroid_cost}
+  # actions: shop, errand, friendship
+  start: root
+  nodes:
+    root:
+      text:
+        - "Light weight, baby! You here to spot me or grab a cycle?"
+        - "No cardio talk in the squat rack. What do you need, champ?"
+        - "Two hundred and forty percent pure hypertrophy. Speak up."
+      options:
+        - label: "Open the Iron Shop (steroids: {steroid_cost} emerald blocks)"
+          do: ["action shop"]
+        - label: "Need anything for the gym?"
+          do: ["action errand"]
+        - label: "How's the PCT Demon treat you?"
+          goto: pct_talk
+        - label: "Respect the bulk"
+          goto: respect
+        - label: "[Quest] Heavy Rack (4 iron blocks + 8 bone meal)"
+          if: ["!flag jp_rack_started", "!flag jp_rack_done"]
+          goto: rack_start
+        - label: "[Quest] Deliver the Rack Supplies"
+          if: ["flag jp_rack_started", "has IRON_BLOCK 4", "has BONE_MEAL 8"]
+          goto: rack_done
+        - label: "[Quest] Clean Bulk (8 steak + 4 golden carrots)"
+          if: ["!flag jp_bulk_started", "!flag jp_bulk_done"]
+          goto: bulk_start
+        - label: "[Quest] Hand over the Clean Bulk"
+          if: ["flag jp_bulk_started", "has COOKED_BEEF 8", "has GOLDEN_CARROT 4"]
+          goto: bulk_done
+        - label: "Leave"
+          do: ["close"]
+    pct_talk:
+      text: ["Little guy shows up seven days after your shot with a xylophone and a lecture on the HPG axis. Science hurts, bro."]
+      options:
+        - label: "Wait, why do they shrink?"
+          do: ["tell Synthetic juice tricks your brain into shutting off GnRH, LH, and FSH. No signal means the factory downstairs goes on holiday. Wait it out for two days.", "friendship +2"]
+          goto: root
+        - label: "Sounds like a skill issue"
+          do: ["friendship -3", "say Say that again after day seven, toothpick.", "close"]
+        - label: "Back"
+          goto: root
+    respect:
+      text: ["You survived my floating fists once. Most players just rage-quit behind a fence."]
+      options:
+        - label: "Your form was terrifying"
+          once: true
+          do: ["friendship +4", "sound block.anvil.land", "tell Appreciate it. All neck, no cardio."]
+          goto: root
+        - label: "Do you ever eat porkchops?"
+          do: ["friendship -4", "say Get out of my gym before I deadlift your house.", "close"]
+        - label: "Back"
+          goto: root
+    rack_start:
+      text: ["The rack's short four iron blocks and eight bone meal for grip chalk. Bring 'em and I'll pay you proper."]
+      options:
+        - label: "I'll haul it in"
+          do: ["flag jp_rack_started", "tell Good. Lift with your legs.", "close"]
+        - label: "Maybe later"
+          goto: root
+    rack_done:
+      text: ["Solid iron and dry chalk. Now I can stop dropping plates on my hooves."]
+      options:
+        - label: "Rack it up"
+          do: ["take IRON_BLOCK 4", "take BONE_MEAL 8", "unflag jp_rack_started", "flag jp_rack_done",
+               "friendship +12", "give EMERALD 10", "give ANVIL 1",
+               "sound entity.player.levelup", "tell Spotter of the month. Take this anvil and keep pressing.", "close"]
+    bulk_start:
+      text: ["Cut's canceled. I need eight cooked beef and four golden carrots before my biceps deflate."]
+      options:
+        - label: "Consider it prepped"
+          do: ["flag jp_bulk_started", "tell Extra sear, zero pork. You know the drill.", "close"]
+        - label: "Maybe later"
+          goto: root
+    bulk_done:
+      text: ["Macro perfection. I can practically hear the muscle fibers weeping tears of joy."]
+      options:
+        - label: "Hand over the meal prep"
+          do: ["take COOKED_BEEF 8", "take GOLDEN_CARROT 4", "unflag jp_bulk_started", "flag jp_bulk_done",
+               "friendship +12", "give EMERALD 8", "give GOLDEN_APPLE 1",
+               "sound entity.player.levelup", "tell Pure fuel. Take this golden pre-workout on the house.", "close"]

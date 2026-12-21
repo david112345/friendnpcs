@@ -91,6 +91,7 @@ final class Finishers {
                 case "derek" -> ExecutionMusic.Theme.DEREK;
                 case "cooper" -> ExecutionMusic.Theme.COOPER;
                 case HoneyKeeper.ID -> ExecutionMusic.Theme.HONEY;
+                case JackedPig.ID -> ExecutionMusic.Theme.PIG;
                 default -> ExecutionMusic.Theme.LANDON;
             };
             s.music = ExecutionMusic.start(plugin, () -> s.anchor, s::musicListeners, theme, 0.9f);
@@ -101,10 +102,73 @@ final class Finishers {
             case "derek" -> derek(s);
             case "cooper" -> cooper(s);
             case HoneyKeeper.ID -> honeykeeper(s);
+            case JackedPig.ID -> jackedpig(s);
             default -> landon(s);
         }
         // whatever happens, everything's gone after 14 seconds
         Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 14);
+    }
+
+    // ================================================================ Jacked Pig: the one-rep max
+
+    private void jackedpig(Scene s) {
+        s.title("THE ONE-REP MAX", "crushed under the bar", NamedTextColor.LIGHT_PURPLE);
+        s.hold();
+        Location over = s.anchor.clone().add(0, 4.8, 0);
+        Mannequin titan = s.w.spawn(over, Mannequin.class, m -> {
+            m.customName(s.f.nameComponent());
+            m.setCustomNameVisible(true);
+            m.setDescription(null);
+            m.setImmovable(true);
+            m.setGravity(false);
+            m.setSilent(true);
+            m.setInvulnerable(true);
+            var prof = s.f.look().profile();
+            if (prof != null) m.setProfile(prof);
+            var sc = m.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+            if (sc != null) sc.setBaseValue(3.0);
+        });
+        s.own(titan);
+
+        // Giant barbell built from BlockDisplays
+        List<BlockDisplay> bar = new ArrayList<>();
+        BlockDisplay shaft = s.w.spawn(over, BlockDisplay.class, d -> {
+            d.setBlock(Material.IRON_BLOCK.createBlockData());
+            d.setTeleportDuration(2);
+            d.setTransformation(new Transformation(new Vector3f(-2.6f, 0f, -0.18f), new AxisAngle4f(),
+                    new Vector3f(5.2f, 0.36f, 0.36f), new AxisAngle4f()));
+        });
+        s.own(shaft);
+        bar.add(shaft);
+        for (float px : new float[]{-2.7f, -2.25f, 1.85f, 2.3f}) {
+            BlockDisplay plate = s.w.spawn(over, BlockDisplay.class, d -> {
+                d.setBlock(Material.POLISHED_BLACKSTONE.createBlockData());
+                d.setTeleportDuration(2);
+                d.setTransformation(new Transformation(new Vector3f(px, -0.75f, -0.95f), new AxisAngle4f(),
+                        new Vector3f(0.4f, 1.9f, 1.9f), new AxisAngle4f()));
+            });
+            s.own(plate);
+            bar.add(plate);
+        }
+
+        // Tension rise, then heavy barbell drop
+        s.every(0, 2, 34, i -> {
+            double yOff = i < 16 ? 4.8 + i * 0.14 : Math.max(0.6, 7.04 - (i - 16) * 0.39);
+            Location at = s.anchor.clone().add(0, yOff, 0);
+            for (BlockDisplay part : bar) part.teleport(at);
+            titan.teleport(s.facing(s.anchor.clone().add(0, Math.max(1.2, 4.2 - i * 0.08), -3.2)));
+            if (i % 5 == 0) {
+                s.sound(at, Sound.BLOCK_ANVIL_PLACE, 0.75f, 0.6f + i * 0.02f);
+                s.w.spawnParticle(Particle.FLAME, at, 8, 1.8, 0.2, 0.5, 0.02);
+            }
+        });
+
+        s.after(70L, () -> {
+            s.w.spawnParticle(Particle.EXPLOSION_EMITTER, s.anchor.clone().add(0, 0.5, 0), 2, 0.6, 0.3, 0.6, 0);
+            s.w.spawnParticle(Particle.CRIT, s.anchor.clone().add(0, 0.8, 0), 40, 1.2, 0.5, 1.2, 0.25);
+            s.sound(s.anchor, Sound.BLOCK_ANVIL_LAND, 1.8f, 0.5f);
+            s.kill(" failed to rack the weight against " + s.f.name());
+        });
     }
 
     // ================================================================ Honey Keeper: the royal harvest

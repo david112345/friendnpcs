@@ -101,7 +101,8 @@ abstract class BossFight {
     private String lastMove;
     private UUID targetId;
     private long retargetAt;
-    private int startCountdown = 100;
+    protected int startCountdown = 100;
+    protected Float overrideYaw = null;
 
     protected BossFight(FriendNPCsPlugin plugin, Bosses bosses, Friend friend, Location center, double radius, UUID starter) {
         this.plugin = plugin;
@@ -160,9 +161,19 @@ abstract class BossFight {
 
     // ================================================================ lifecycle
 
+    double baseHealth() {
+        return plugin.getConfig().getDouble("bosses.health", 2400);
+    }
+
+    protected void onBodySpawned() {
+    }
+
+    protected void onEnd(boolean won) {
+    }
+
     void begin(List<Player> players) {
         for (Player p : players) join(p);
-        double base = plugin.getConfig().getDouble("bosses.health", 2400);
+        double base = baseHealth();
         maxHp = base * (1 + 0.7 * Math.max(0, fighters.size() - 1));
         hp = maxHp;
         for (Player p : players) {
@@ -178,6 +189,7 @@ abstract class BossFight {
         w.strikeLightningEffect(pos);
         w.spawnParticle(Particle.EXPLOSION_EMITTER, pos, 2);
         say(pick(openLines()));
+        onBodySpawned();
     }
 
     /** Creates the boss's visible body entity. Override for non-mannequin bosses (e.g. giant Villager). */
@@ -215,6 +227,7 @@ abstract class BossFight {
     void end(boolean won) {
         if (ended) return;
         ended = true;
+        onEnd(won);
         for (Hazard h : hazards) h.remove();
         hazards.clear();
         for (Hazard h : newHazards) h.remove();
@@ -328,7 +341,7 @@ abstract class BossFight {
         // body
         clampPos();
         LivingEntity tg = target();
-        float yaw = tg != null ? yawTo(pos, tg.getLocation()) : body.getLocation().getYaw();
+        float yaw = overrideYaw != null ? overrideYaw : (tg != null ? yawTo(pos, tg.getLocation()) : body.getLocation().getYaw());
         Location to = pos.clone();
         to.setYaw(yaw);
         to.setPitch(0);
@@ -417,7 +430,7 @@ abstract class BossFight {
             p.showBossBar(bar);
             if (everFought.add(p.getUniqueId()) && maxHp > 0) {
                 // someone joined late: the boss gets tougher, never weaker
-                double add = plugin.getConfig().getDouble("bosses.health", 2400) * 0.7;
+                double add = baseHealth() * 0.7;
                 maxHp += add;
                 hp += add;
             }

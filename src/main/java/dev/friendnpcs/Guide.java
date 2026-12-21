@@ -69,7 +69,8 @@ public final class Guide implements Listener {
             page("VIII. The Trials", "When one respects thee (75 favour), thou mayst face him in battle.\n\nRaise a round arena about a Lodestone and dress it his way. The Fight Contract, touched to it, tells what is lacking."),
             page("VIII. The Trials", "Craft the Contract: paper, netherite ingot, nether star. Then pay five of his tokens to begin.\n\nArmour availeth little. Dodge, or perish."),
             page("IX. The Honey Keeper", "Open a hive brimming with honey and he cometh. Earn his slow favour with honey, flowers and words, build him a candlelit apiary, or pay sixteen honey blocks to face the Sovereign of the Hive."),
-            page("X. Last Words", "Shouldst thou tire of the five, gather three souls and speak /friends vote off.\n\nGo now, traveller. The five are out there somewhere.")));
+            page("X. The Iron Boar", "Breed swine and one in a hundred swells into a towering Titan of Iron. Break his twin fists, claim the Iron Tonic blueprint, and win his gym-side trade — yet beware his crimson vials, lest the PCT Demon pay a visit."),
+            page("XI. Last Words", "Shouldst thou tire of the five, gather three souls and speak /friends vote off.\n\nGo now, traveller. The five are out there somewhere.")));
         Items.tagGuide(meta);
         book.setItemMeta(meta);
         return book;

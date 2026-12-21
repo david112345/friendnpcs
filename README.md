@@ -202,7 +202,7 @@ you while a roulette wheel of Zyn tins spins in and hits the jackpot. Derek's ex
 ghosts, circle you, and dive in one by one. Cooper's tornado carries you up with the chickens and
 his dad drops an anvil on you. Landon's ??? is always right behind you, closer each time, until
 he isn't. A totem still saves you. Grudges cool off over time. Nothing breaks blocks.
-`/friends calm <player>` ends it (and clears the ghost curse); `/friends smitetest <id|honeykeeper> world x y z` previews one on a dummy.
+`/friends calm <player>` ends it (and clears the ghost curse); `/friends smitetest <id|honeykeeper|jackedpig> world x y z` previews one on a dummy.
 
 **Houses.** Build one of them (or the Honey Keeper) a house. Once someone has found a friend, a house that ticks
 everything on their list makes them move in on their own: just be within about 12 blocks of the door when you
@@ -218,18 +218,20 @@ a temporary sky-built model house for 30 seconds (`houses.preview-seconds`, snea
 - **Cooper (Barn with Plumbing):** bed, plumbing fixture (cauldron, copper, lightning-rod pipe, hopper, tripwire-hook faucet, iron-trapdoor drain, water, sponge or valve lever), hay bales or nearby farmland + 5 theme pts (barn/timber palette, plumbing variety & run length, hay loft, farm outside, workbench/composter, storage, farmhouse touches).
 - **Landon (Aesthetic Lounge):** couch (two same-facing bottom stairs side by side), 2 beds, something pink + 4 theme pts (pastel palette, ring light, campfire, greenery, music, cozy decor).
 - **Honey Keeper (Candlelit Apiary):** bed, 2+ beehives/nests nearby, 2+ honey or honeycomb blocks + 4 theme pts (warm apiary palette, candles, flower garden, bee smoker campfire, extra hives, storage/lanterns).
+- **Jacked Pig (Gym):** bed, 2+ weights/plates (anvil, iron block, heavy core), 2+ gym racks/bars (iron bars, iron chain, piston, end rod) + 5 theme pts (gym flooring/mats, extra weights, squat rack/bars, mirrors, high ceiling, protein bar/locker, speakers/PR bell, benches, gym lighting).
 Once they move in you get friendship, then a bit more every few minutes while the house still passes. Luke sits at his chair and Landon on his couch; move them
 somewhere else in the house and they get up and sit at the new spot within about 10 seconds.
 
-**Boss fights (endgame, optional).** Each friend — and the Honey Keeper — can be fought as a three-phase boss. Build an
+**Boss fights (endgame, optional).** Each friend — plus the Honey Keeper and Jacked Pig — can be fought as a multi-phase boss. Build an
 arena: a Lodestone in the middle of a round floor 29 blocks across, 10 blocks of open space above
 it, a wall at least 4 high all the way round, lit everywhere, and decorated their way (Luke: 4
 redstone lamps and a jukebox; Alex: 4 emerald and 4 gold blocks; Derek: a bell and 6 red flowers;
 Cooper: 8 hay bales and a composter; Landon: 6 pink blocks and a campfire; Honey Keeper: 4+ beehives
-or nests and 4+ honey blocks). Craft a Fight Contract
+or nests and 4+ honey blocks; Jacked Pig: 4+ iron blocks and 2+ anvils). Craft a Fight Contract
 (paper + netherite ingot + nether star), right-click the Lodestone with it and sign a friend to
-the arena (75 friendship). Then right-click the Lodestone and pay 5 of their tokens (or 16 honey
-blocks for the Honey Keeper, `bosses.honey-blocks-to-fight`) to fight.
+the arena (75 friendship). Then right-click the Lodestone and pay 5 of their tokens (16 honey
+blocks for the Honey Keeper, `bosses.honey-blocks-to-fight`; 8 iron blocks for Jacked Pig,
+`bosses.pig-iron-blocks-to-fight`) to fight.
 Everyone standing in the arena joins, and each extra player adds 70% boss health. Bosses fly,
 dash, fire bullet patterns, telegraph circles on the floor, send shockwaves you have to jump,
 sweep beams and call adds. Their damage mostly ignores enchantments (armor still halves it at
@@ -244,10 +246,30 @@ friend's unique item:
 | Cooper, the Farmhand | Dad's Pitchfork: 14-damage trident, Loyalty III; crops grow while you hold it |
 | Landon, the Algorithm | Landon's Stash: Regeneration, Absorption and Resistance, never runs out |
 | Honey Keeper, the Sovereign of the Hive | Sovereign's Bee Crown: golden helmet with Protection IV, diamond armor stats; spawns 2 allied bees when you hit something (12s cooldown) |
+| Jacked Pig, the Unstoppable Bulk | Boar's Iron Tonic Blueprint: unlocks the tough shapeless recipe for a permanent +2.0 Attack Damage tonic |
 
-Every win also gives 4 tokens (or 4 Golden Nectar + 8 honey blocks for the Honey Keeper), diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
-tokens (or honey blocks) are gone. Your armor doesn't wear down during a fight (boss hits are huge and would shred
+Every win also gives 4 tokens (4 Golden Nectar + 8 honey blocks for the Honey Keeper; the blueprint + steroids for Jacked Pig), diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
+entry cost is gone. Your armor doesn't wear down during a fight (boss hits are huge and would shred
 it), and dying in one keeps your inventory and XP (`bosses.armor-wears`, `bosses.keep-inventory`). `/friends` shows hints as your friendship grows.
+
+**Jacked Pig & Steroids.** Breeding two pigs has a 1/100 chance (`jacked-pig.spawn-chance`) to mutate
+the piglet into a **2.4×-scale Skeletron-style boss** right where it stood: two independent floating
+fists guard his chest (breaking them drops his armor from 80% down to 55% to 0%), with slap combos,
+barbell slams, spinning chases, homing skulls, deadlift quakes, and phantom barrages. Defeating him
+drops the **Boar's Iron Tonic Blueprint** (shapeless recipe: 2 diamond blocks, nether star, netherite
+ingot, 2 golden apples, blaze rod, ghast tear, cooked porkchop) for a **permanent +2.0 Attack Damage**
+boost, and unlocks him as a full resident NPC (friendship, dialogue, two gym quests, rotating errands,
+retaliation with anvil plates and Gym Spotters, `"THE ONE-REP MAX"` finisher with metal music, ghost
+fear lines, and a Gym house).
+
+Right-click him to talk (sneak + right-click for the Iron Shop; don't hold porkchops!). His headline
+item is **Anabolic Steroids** for **10 Emerald Blocks** (90 emeralds, `jacked-pig.steroid-emerald-blocks`):
+drinking a vial makes you visibly jacked (+0.11 scale, +2 hearts, Strength I, Resistance I) for a
+full in-game week (7 MC days). Once the week ends, the **PCT Demon** visits with a whimsical
+xylophone-and-bell animation, visually shrinking snowballs, and a cheerful pharmacokinetics lecture on
+ester hydrolysis, HPG negative feedback (GnRH/LH/FSH shutdown), Leydig/Sertoli disuse atrophy, and
+terminal half-life washout while applying 2 MC days of crash debuffs (−0.08 scale, Weakness, Mining
+Fatigue, Slowness). `/friends pig` manages him, spawns a wild fight, or triggers/clears PCT.
 
 **The Honey Keeper.** Not one of the five: a villager in love with honey, slow-jam R&B style. He
 shows up the first time anyone bottles (or shears) a full beehive, with a swarm of bees, and lives
@@ -304,15 +326,16 @@ are all still there when it comes back.
 
 | Command | Who | What |
 |---|---|---|
-| `/friends` or `/friends hint` | everyone | friendship, hints for anyone still missing, and what's next with each friend (including Honey Keeper) |
-| `/friends example <id\|honeykeeper>` | everyone | teleport into a temporary sky-built example house for that NPC (sneak to leave early) |
+| `/friends` or `/friends hint` | everyone | friendship, hints for anyone still missing, and what's next with each friend (including Honey Keeper and Jacked Pig) |
+| `/friends example <id\|honeykeeper\|jackedpig>` | everyone | teleport into a temporary sky-built example house for that NPC (sneak to leave early) |
 | `/guide` | everyone | read The Book of Friends (or sneak + F) |
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends tips off` / `on` / `now` | everyone | hide or bring back the hotbar tips, or get one right now |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
-| `/friends example verify` | op | build, scan and undo all 6 example houses against `Houses.needs` |
+| `/friends example verify` | op | build, scan and undo all 7 example houses against `Houses.needs` |
 | `/friends honey [here \| world x y z \| remove]` | op | where the Honey Keeper lives; move or remove him |
+| `/friends pig [here \| world x y z \| remove \| reset \| spawn \| fight \| pct \| clear]` | op | manage Jacked Pig, spawn a wild encounter, or trigger/clear the PCT Demon |
 | `/friends tabletest [world x y z [yaw]]` | op | a 10-second preview of the cash game's table with bots in every seat |
 | `/friends pokertest [hands]` | op | plays an all-bot cash game and checks no chips appear or vanish |
 | `/friends lifetest [hands]` | op | plays an all-bot Bet Your Life (all-SOLVER) table and checks chips/blinds |
@@ -320,9 +343,9 @@ are all still there when it comes back.
 | `/friends ghost <player> [seconds\|off]` | op | apply or cure the ghost curse |
 | `/friends calm [player]` | op | every friend forgives the player; clears bad effects, ghost curse and summons |
 | `/friends setcar <id>` | op | park a friend's car where you stand (or `<id> <world> <x> <y> <z> [yaw]`) |
-| `/friends checkhouse <id\|honeykeeper> [world x y z]` | op | print a house checklist for a door |
-| `/friends arena <id\|honeykeeper> [world x y z]` | op | sign to the arena at a lodestone, skipping the checks |
-| `/friends bosstest <id\|honeykeeper> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
+| `/friends checkhouse <id\|honeykeeper\|jackedpig> [world x y z]` | op | print a house checklist for a door |
+| `/friends arena <id\|honeykeeper\|jackedpig> [world x y z]` | op | sign to the arena at a lodestone, skipping the checks |
+| `/friends bosstest <id\|honeykeeper\|jackedpig> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
 | `/friends boss status\|stop\|hit\|move\|loot` | op | boss fight controls (`loot` drops all the unique items) |
 | `/friends sethome\|spawn\|despawn\|intro\|give\|reset\|reload` | op | admin (`/friends help`) |
 | `/webconsole` | op | the web console's address |

@@ -38,6 +38,8 @@ public final class Items {
         FIGHT_CONTRACT, AIMBOT, LUCKY_POD, BLACK_BOOK, DADS_PITCHFORK, LANDONS_STASH,
         // Sold by the Honey Keeper once he likes you, and dropped by his boss fight.
         GOLDEN_NECTAR, ROYAL_JELLY, HONEY_DIPPER, HONEY_BOOTS, BEE_CROWN,
+        // Jacked Pig boss drop, crafted permanent boost, steroid cycle, and gym gear.
+        STRENGTH_RECIPE, BOARS_TONIC, STEROIDS, LIFTING_BELT,
         // The guide everyone spawns with.
         GUIDE
     }
@@ -97,6 +99,10 @@ public final class Items {
             case HONEY_DIPPER -> dipper();
             case HONEY_BOOTS -> honeyBoots();
             case BEE_CROWN -> beeCrown();
+            case STRENGTH_RECIPE -> strengthRecipe();
+            case BOARS_TONIC -> boarsTonic();
+            case STEROIDS -> steroids();
+            case LIFTING_BELT -> liftingBelt();
             case SPECIAL_BROWNIE -> brownie();
             case HOODIE_PINK -> hoodie(true);
             case HOODIE_BLUE -> hoodie(false);
@@ -431,6 +437,87 @@ public final class Items {
                 Component.text("Boss drop", NamedTextColor.DARK_RED).decoration(TextDecoration.ITALIC, false)));
         meta.setRarity(org.bukkit.inventory.ItemRarity.EPIC);
         tag(meta, Kind.BEE_CROWN);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    // ---------------------------------------------------------------- Jacked Pig stock & boss drops
+
+    private static final TextColor BOAR_PINK = TextColor.color(0xFF6B8B);
+
+    private static ItemStack strengthRecipe() {
+        ItemStack stack = new ItemStack(Material.PAPER);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(plain("Blueprint: Boar's Iron Tonic", BOAR_PINK).decorate(TextDecoration.BOLD));
+        meta.setItemModel(NamespacedKey.minecraft("globe_banner_pattern"));
+        meta.setEnchantmentGlintOverride(true);
+        meta.setMaxStackSize(1);
+        meta.setRarity(org.bukkit.inventory.ItemRarity.EPIC);
+        meta.lore(List.of(
+                lore("Scribbled in gym chalk and iron dust."),
+                use("Right-click to learn this permanent strength brew."),
+                use("Ingredients (shapeless): 2x Diamond Block, 1x Nether Star,"),
+                use("1x Netherite Ingot, 2x Golden Apple, 1x Blaze Rod,"),
+                use("1x Ghast Tear, 1x Cooked Porkchop."),
+                Component.text("Boss drop", NamedTextColor.DARK_RED).decoration(TextDecoration.ITALIC, false)));
+        tag(meta, Kind.STRENGTH_RECIPE);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private static ItemStack boarsTonic() {
+        ItemStack stack = new ItemStack(Material.POTION);
+        PotionMeta meta = (PotionMeta) stack.getItemMeta();
+        meta.displayName(plain("Boar's Iron Tonic", BOAR_PINK).decorate(TextDecoration.BOLD));
+        meta.setColor(Color.fromRGB(0xD93848));
+        meta.setEnchantmentGlintOverride(true);
+        meta.setMaxStackSize(1);
+        meta.setRarity(org.bukkit.inventory.ItemRarity.EPIC);
+        meta.lore(List.of(
+                lore("Brewed from the Iron Boar's blueprint."),
+                use("Drink once: permanently grants +2.0 Attack Damage.")));
+        tag(meta, Kind.BOARS_TONIC);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private static ItemStack steroids() {
+        ItemStack stack = new ItemStack(Material.POTION);
+        PotionMeta meta = (PotionMeta) stack.getItemMeta();
+        meta.displayName(plain("Anabolic Steroids", TextColor.color(0xFF3366)).decorate(TextDecoration.BOLD));
+        meta.setColor(Color.fromRGB(0xE6194B));
+        meta.setEnchantmentGlintOverride(true);
+        meta.setMaxStackSize(16);
+        meta.lore(List.of(
+                lore("Uncut swine-grade gear from the Jacked Pig."),
+                use("Drink: bulk up (+size, +2 hearts, Strength I, Resistance I)"),
+                use("for 7 Minecraft days. The endocrine bill comes due.")));
+        tag(meta, Kind.STEROIDS);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private static ItemStack liftingBelt() {
+        ItemStack stack = new ItemStack(Material.LEATHER_LEGGINGS);
+        LeatherArmorMeta meta = (LeatherArmorMeta) stack.getItemMeta();
+        meta.displayName(plain("Iron Boar's Lifting Belt", BOAR_PINK).decorate(TextDecoration.BOLD));
+        meta.setColor(Color.fromRGB(0x1F1F24));
+        meta.addEnchant(Enchantment.PROTECTION, 4, true);
+        meta.addEnchant(Enchantment.UNBREAKING, 4, true);
+        meta.addEnchant(Enchantment.MENDING, 1, true);
+        meta.addAttributeModifier(org.bukkit.attribute.Attribute.ARMOR, new org.bukkit.attribute.AttributeModifier(
+                new NamespacedKey(FriendNPCsPlugin.get(), "lifting_belt_armor"), 6,
+                org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.LEGS));
+        meta.addAttributeModifier(org.bukkit.attribute.Attribute.ARMOR_TOUGHNESS, new org.bukkit.attribute.AttributeModifier(
+                new NamespacedKey(FriendNPCsPlugin.get(), "lifting_belt_toughness"), 2,
+                org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.LEGS));
+        meta.addAttributeModifier(org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE, new org.bukkit.attribute.AttributeModifier(
+                new NamespacedKey(FriendNPCsPlugin.get(), "lifting_belt_kb"), 0.2,
+                org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER, org.bukkit.inventory.EquipmentSlotGroup.LEGS));
+        meta.lore(List.of(
+                lore("Never drop your core."),
+                use("Diamond-grade armor + Knockback Resistance.")));
+        tag(meta, Kind.LIFTING_BELT);
         stack.setItemMeta(meta);
         return stack;
     }
