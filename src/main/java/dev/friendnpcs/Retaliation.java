@@ -266,8 +266,17 @@ public final class Retaliation implements Listener {
     }
 
     /** Runs a friend's finisher on anyone (also /friends smitetest, which uses a test dummy). */
-    public void execute(Friend f, org.bukkit.entity.LivingEntity victim) {
-        finishers.run(f, victim, pick(smiteLine(f.id)));
+    public String execute(Friend f, org.bukkit.entity.LivingEntity victim) {
+        return execute(f, victim, null);
+    }
+
+    /** Runs a specific finisher variant (or random non-repeating variant when {@code variant} is null). */
+    public String execute(Friend f, org.bukkit.entity.LivingEntity victim, String variant) {
+        return finishers.run(f, victim, pick(smiteLine(f.id)), variant);
+    }
+
+    public void stopAll() {
+        finishers.stopAll();
     }
 
     // ================================================================ building blocks
@@ -541,6 +550,20 @@ public final class Retaliation implements Listener {
             e.setCancelled(true);
             Friend.privately(p, () -> execute(f, p));
         }
+    }
+
+    /** Prevents fall/lava/mob damage from killing a player mid-aerial or mid-dimension finisher. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    public void onFinisherProtect(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (finishers.killing()) return;
+        if (e.getEntity() instanceof Player p && finishers.busy(p.getUniqueId())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+        finishers.restoreOnJoin(e.getPlayer());
     }
 
     /** Which friend is behind this entity: the friend himself, something he threw, or someone he called. */

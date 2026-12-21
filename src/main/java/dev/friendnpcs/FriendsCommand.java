@@ -366,11 +366,18 @@ final class FriendsCommand implements TabExecutor {
             case "smitetest" -> {
                 Friend f = friendOrHoneyArg(sender, args);
                 if (f == null) return true;
+                String variant = null;
+                int idx = 2;
+                if (args.length >= 3 && Finishers.variantsFor(f.id).contains(args[2].toLowerCase(Locale.ROOT))) {
+                    variant = args[2].toLowerCase(Locale.ROOT);
+                    idx = 3;
+                }
                 org.bukkit.entity.LivingEntity victim;
-                if (args.length >= 6 && Bukkit.getWorld(args[2]) != null) {
+                if (args.length >= idx + 4 && Bukkit.getWorld(args[idx]) != null) {
                     Location at;
                     try {
-                        at = new Location(Bukkit.getWorld(args[2]), Double.parseDouble(args[3]), Double.parseDouble(args[4]), Double.parseDouble(args[5]));
+                        at = new Location(Bukkit.getWorld(args[idx]), Double.parseDouble(args[idx + 1]),
+                                Double.parseDouble(args[idx + 2]), Double.parseDouble(args[idx + 3]));
                     } catch (NumberFormatException ex) {
                         msg(sender, "Coordinates must be numbers.", NamedTextColor.RED);
                         return true;
@@ -380,16 +387,21 @@ final class FriendsCommand implements TabExecutor {
                         h.setAI(false);
                         h.customName(Component.text("Test Dummy"));
                     });
-                } else if (args.length >= 3 && Bukkit.getPlayerExact(args[2]) != null) {
-                    victim = Bukkit.getPlayerExact(args[2]);
+                } else if (args.length >= idx + 1 && Bukkit.getPlayerExact(args[idx]) != null) {
+                    victim = Bukkit.getPlayerExact(args[idx]);
                 } else if (sender instanceof Player self) {
                     victim = self;
                 } else {
-                    msg(sender, "/friends smitetest <id> [player | world x y z]", NamedTextColor.RED);
+                    msg(sender, "/friends smitetest <id> [variant] [player | world x y z]  (variants: "
+                            + String.join(", ", Finishers.variantsFor(f.id)) + ")", NamedTextColor.RED);
                     return true;
                 }
-                plugin.retaliation().execute(f, victim);
-                msg(sender, "Running " + f.name() + "'s finisher on " + victim.getName() + ".", NamedTextColor.YELLOW);
+                String chosen = plugin.retaliation().execute(f, victim, variant);
+                if (chosen == null) {
+                    msg(sender, victim.getName() + " is already in a finisher.", NamedTextColor.YELLOW);
+                } else {
+                    msg(sender, "Running " + f.name() + "'s finisher (" + chosen + ") on " + victim.getName() + ".", NamedTextColor.YELLOW);
+                }
             }
             case "intro" -> {
                 Friend f = friendArg(sender, args);
@@ -616,7 +628,7 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends ghost <player> [seconds|off] - apply or cure the ghost curse", NamedTextColor.GRAY);
         msg(s, "/friends honey [here | world x y z [yaw] | remove] - where the Honey Keeper lives, or move him", NamedTextColor.GRAY);
         msg(s, "/friends pig [here | world x y z | spawn [player] | fight [world x y z] | pct <player> | clear <player> | remove | reset]", NamedTextColor.GRAY);
-        msg(s, "/friends smitetest <id> [player | world x y z] - preview a friend's finisher (it kills!) or run it on a dummy", NamedTextColor.GRAY);
+        msg(s, "/friends smitetest <id> [variant] [player | world x y z] - preview one of an NPC's 3 finishers (it kills!) or run it on a dummy", NamedTextColor.GRAY);
         msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);
         msg(s, "/friends intro <id> - play a friend's intro around you (cooper's spawns a real Wither!)", NamedTextColor.GRAY);
@@ -805,6 +817,14 @@ final class FriendsCommand implements TabExecutor {
             for (World w : Bukkit.getWorlds()) out.add(w.getName());
         } else if (args.length == 2 && args[0].equalsIgnoreCase("boss")) {
             out.addAll(List.of("status", "stop", "hit", "move", "loot"));
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("smitetest")) {
+            out.addAll(Finishers.variantsFor(normalizeBossId(args[1])));
+            for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+            for (World w : Bukkit.getWorlds()) out.add(w.getName());
+        } else if (args.length == 4 && args[0].equalsIgnoreCase("smitetest")
+                && Finishers.variantsFor(normalizeBossId(args[1])).contains(args[2].toLowerCase(Locale.ROOT))) {
+            for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+            for (World w : Bukkit.getWorlds()) out.add(w.getName());
         } else if (args.length == 3 && args[0].equalsIgnoreCase("pig")
                 && List.of("spawn", "pct", "clear").contains(args[1].toLowerCase(Locale.ROOT))) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());

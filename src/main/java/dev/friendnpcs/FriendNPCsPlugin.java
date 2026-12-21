@@ -227,6 +227,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         CashTable.stopAll();
         LifeGame.stopAll();
         HousePreview.stopAll();
+        if (retaliation != null) retaliation.stopAll();
         TempBuild.undoAll();
         if (bosses != null) bosses.stopAll();
         if (ghost != null) ghost.stopAll();

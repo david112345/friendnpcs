@@ -183,10 +183,13 @@ bet) from game to game and plays against it. Nobody cheats: no bot ever sees any
 their own way: Luke throws his controller and then aimbots you with arrows, Alex flicks a Zyn tin
 at your face and then makes it rain tins, Derek sprays a stream of cologne in your eyes and calls
 his girlfriends on you, Cooper throws his pitchfork and yells for his dad, Landon boxes you in with
-smoke columns and sends ??? after you. Their hits never kill you outright: the blow that would is
-where their finisher takes over. Push it (10 hits), or come back after knocking one out, and they
-kill you, each with their own finisher and original psycho-pop note-block execution track (cutting
-dead to a hollow echoing bell at the kill; `retaliation.finisher-music: false` turns it off).
+smoke columns and sends ??? after you. Their hits never kill you outright: the blow that would is where one of their **3 distinct finishers**
+takes over (21 scenes total, anti-repeat rotation) — including cross-dimension rift throws into the
+Nether and End, aerial Marvel-style juggles, car launches, haunted scarecrow fields, and reality
+shatters. Each finisher runs a **1-tick spatial multi-genre sound engine** spanning Danganronpa-style
+psycho-pop, detuned scary piano, hyperpop glitches, copper-brass Marvel fight scores, phonk-metal,
+and void-rift atmospheres — complete with stereo panning, silence breath-holds, risers, impact layers,
+and genre-matched kill drops (`retaliation.finisher-music: false` turns it off).
 Dying while you're fighting a friend (to their finisher, their hits, something
 they sent after you, or anything else within 20 seconds of trading hits) keeps your whole inventory
 and your levels (`retaliation.keep-inventory`). Losing Bet Your Life also keeps your items and levels,
@@ -196,13 +199,17 @@ turning you into a ghost for 1 Minecraft day instead.
 your screen when you hit them (it goes away 15 seconds after the last hit).
 Only full netherite armour plus a netherite sword or axe in hand does real damage; anything less
 does 3%. A Sharpness V netherite sword knocks one out in 9 hits, just before they'd finish you on
-the 10th. They're back to full health after 15 seconds without a hit. Luke lag-switches, blinking
-around you leaving afterimages, then four of him 360 no-scope you. Alex's 9 teleport in around
-you while a roulette wheel of Zyn tins spins in and hits the jackpot. Derek's exes come back as
-ghosts, circle you, and dive in one by one. Cooper's tornado carries you up with the chickens and
-his dad drops an anvil on you. Landon's ??? is always right behind you, closer each time, until
-he isn't. A totem still saves you. Grudges cool off over time. Nothing breaks blocks.
-`/friends calm <player>` ends it (and clears the ghost curse); `/friends smitetest <id|honeykeeper|jackedpig> world x y z` previews one on a dummy.
+the 10th. They're back to full health after 15 seconds without a hit. Luke lag-switches, bounces you
+through End/Nether server shards, or clips an aerial trickshot. Alex surrounds you with his 9,
+repossesses you across Hell and the End, or launches you with his Civic. Derek swarms you with exes,
+juggles you with his Mustang, or shatters you inside a Cologne Mirror Dimension. Cooper lifts you in
+a chicken tornado, calls Cooper's Dad for an orbital launch, or drops you into a haunted Nether
+pumpkin field. Landon creeps up with ???, swipes you into the algorithm void, or traps you on Cloud
+Nine. The Honey Keeper seals you in amber, lifts you into a sky-borne honey coffin, or caramelizes
+you in a Nether apiary. Jacked Pig drops the one-rep-max barbell, runs an aerial sky superset, or
+punches you through the Nether, End, and back. A totem still saves you. Grudges cool off over time.
+Nothing breaks blocks. `/friends calm <player>` ends it (and clears the ghost curse);
+`/friends smitetest <id|honeykeeper|jackedpig> [variant] [player | world x y z]` previews one.
 
 **Houses.** Build one of them (or the Honey Keeper) a house. Once someone has found a friend, a house that ticks
 everything on their list makes them move in on their own: just be within about 12 blocks of the door when you
@@ -346,6 +353,7 @@ are all still there when it comes back.
 | `/friends checkhouse <id\|honeykeeper\|jackedpig> [world x y z]` | op | print a house checklist for a door |
 | `/friends arena <id\|honeykeeper\|jackedpig> [world x y z]` | op | sign to the arena at a lodestone, skipping the checks |
 | `/friends bosstest <id\|honeykeeper\|jackedpig> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
+| `/friends smitetest <id\|honeykeeper\|jackedpig> [variant] [player \| world x y z]` | op | preview one of an NPC's 3 finishers (it kills!) or run it on a dummy |
 | `/friends boss status\|stop\|hit\|move\|loot` | op | boss fight controls (`loot` drops all the unique items) |
 | `/friends sethome\|spawn\|despawn\|intro\|give\|reset\|reload` | op | admin (`/friends help`) |
 | `/webconsole` | op | the web console's address |

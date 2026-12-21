@@ -3,25 +3,21 @@ package dev.friendnpcs;
 import dev.friendnpcs.friends.Friend;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.entity.BlockDisplay;
-import org.bukkit.entity.Chicken;
-import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Vex;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -33,23 +29,30 @@ import org.joml.Vector3f;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.IntConsumer;
 
 /**
- * How each friend kills you when you push them too far. Every one is a short scripted scene: they
- * teleport around you, fly around you, send ghosts, and then you die. Nothing here breaks blocks.
- * Everything spawned belongs to the victim ("summon:fx:<uuid>"), so /friends calm ends a scene.
+ * Orchestrates multi-variant cinematic finishers (3 per NPC = 21 scenes) featuring aerial juggles,
+ * cross-dimension rift throws (Nether/End/Sky), temporary self-cleaning stages, anti-repeat variant
+ * selection, and live-conducted 1-tick spatial music from {@link ExecutionMusic}.
+ *
+ * Nothing permanently breaks blocks. Everything spawned belongs to the victim ("summon:fx:<uuid>"),
+ * and any cross-dimension teleport persists a return coordinate for disconnect/crash recovery.
  */
 final class Finishers {
 
     private final FriendNPCsPlugin plugin;
-    private final Map<UUID, Integer> running = new HashMap<>();
+    private final Map<UUID, Scene> active = new HashMap<>();
+    private final Map<String, String> lastVariant = new HashMap<>();
     private int nextToken;
+    private static int nextRiftSlot;
 
     /** Called with the victim's death message right before the kill, so the death event can use it. */
     interface Killer {
@@ -71,531 +74,175 @@ final class Finishers {
     }
 
     boolean busy(UUID victim) {
-        return running.containsKey(victim);
+        return active.containsKey(victim);
     }
 
-    /** Stops a scene in progress (its pieces are removed by the next step or by /friends calm). */
+    /** Returns the 3 variant IDs available for an NPC. */
+    static List<String> variantsFor(String friendId) {
+        return FinisherCatalog.variantIds(friendId);
+    }
+
+    /** Stops a scene in progress immediately and restores its world/player state. */
     void cancel(UUID victim) {
-        running.remove(victim);
+        Scene s = active.remove(victim);
+        if (s != null) s.end();
     }
 
-    void run(Friend f, LivingEntity victim, String line) {
-        if (running.containsKey(victim.getUniqueId())) return;
+    /** Stops all active finishers immediately (called on plugin disable / vote-off). */
+    void stopAll() {
+        for (Scene s : new ArrayList<>(active.values())) s.end();
+        active.clear();
+    }
+
+    /** Restores a player who disconnected or crashed mid-dimension-throw. */
+    void restoreOnJoin(Player p) {
+        if (p == null) return;
+        UUID id = p.getUniqueId();
+        if (active.containsKey(id)) return;
+        Location ret = loadReturn(plugin, id);
+        if (ret == null) return;
+        ret.getChunk().load();
+        p.teleport(ret);
+        p.setFallDistance(0);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 20 * 6, 0, false, false));
+        clearReturn(plugin, id);
+    }
+
+    String run(Friend f, LivingEntity victim, String line) {
+        return run(f, victim, line, null);
+    }
+
+    String run(Friend f, LivingEntity victim, String line, String forcedVariant) {
+        if (active.containsKey(victim.getUniqueId())) return null;
+        FinisherCatalog.Variant variant = chooseVariant(f.id, victim.getUniqueId(), forcedVariant);
+        if (variant == null) return null;
+
         Scene s = new Scene(f, victim, ++nextToken);
-        running.put(victim.getUniqueId(), s.token);
+        active.put(victim.getUniqueId(), s);
         if (f.isSpawned()) f.say(line);
+
         if (plugin.getConfig().getBoolean("retaliation.finisher-music", true)) {
-            ExecutionMusic.Theme theme = switch (f.id) {
-                case "luke" -> ExecutionMusic.Theme.LUKE;
-                case "alex" -> ExecutionMusic.Theme.ALEX;
-                case "derek" -> ExecutionMusic.Theme.DEREK;
-                case "cooper" -> ExecutionMusic.Theme.COOPER;
-                case HoneyKeeper.ID -> ExecutionMusic.Theme.HONEY;
-                case JackedPig.ID -> ExecutionMusic.Theme.PIG;
-                default -> ExecutionMusic.Theme.LANDON;
-            };
-            s.music = ExecutionMusic.start(plugin, () -> s.anchor, s::musicListeners, theme, 0.9f);
+            s.music = ExecutionMusic.start(plugin, s::musicAnchor, s::musicListeners,
+                    variant.style(), variant.dropStyle(), 0.92f);
         }
-        switch (f.id) {
-            case "luke" -> luke(s);
-            case "alex" -> alex(s);
-            case "derek" -> derek(s);
-            case "cooper" -> cooper(s);
-            case HoneyKeeper.ID -> honeykeeper(s);
-            case JackedPig.ID -> jackedpig(s);
-            default -> landon(s);
-        }
-        // whatever happens, everything's gone after 14 seconds
-        Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 14);
+
+        variant.play().accept(s);
+        // Hard safety timeout so no scene or temp build can ever linger
+        s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 18);
+        return variant.id();
     }
 
-    // ================================================================ Jacked Pig: the one-rep max
-
-    private void jackedpig(Scene s) {
-        s.title("THE ONE-REP MAX", "crushed under the bar", NamedTextColor.LIGHT_PURPLE);
-        s.hold();
-        Location over = s.anchor.clone().add(0, 4.8, 0);
-        Mannequin titan = s.w.spawn(over, Mannequin.class, m -> {
-            m.customName(s.f.nameComponent());
-            m.setCustomNameVisible(true);
-            m.setDescription(null);
-            m.setImmovable(true);
-            m.setGravity(false);
-            m.setSilent(true);
-            m.setInvulnerable(true);
-            var prof = s.f.look().profile();
-            if (prof != null) m.setProfile(prof);
-            var sc = m.getAttribute(org.bukkit.attribute.Attribute.SCALE);
-            if (sc != null) sc.setBaseValue(3.0);
-        });
-        s.own(titan);
-
-        // Giant barbell built from BlockDisplays
-        List<BlockDisplay> bar = new ArrayList<>();
-        BlockDisplay shaft = s.w.spawn(over, BlockDisplay.class, d -> {
-            d.setBlock(Material.IRON_BLOCK.createBlockData());
-            d.setTeleportDuration(2);
-            d.setTransformation(new Transformation(new Vector3f(-2.6f, 0f, -0.18f), new AxisAngle4f(),
-                    new Vector3f(5.2f, 0.36f, 0.36f), new AxisAngle4f()));
-        });
-        s.own(shaft);
-        bar.add(shaft);
-        for (float px : new float[]{-2.7f, -2.25f, 1.85f, 2.3f}) {
-            BlockDisplay plate = s.w.spawn(over, BlockDisplay.class, d -> {
-                d.setBlock(Material.POLISHED_BLACKSTONE.createBlockData());
-                d.setTeleportDuration(2);
-                d.setTransformation(new Transformation(new Vector3f(px, -0.75f, -0.95f), new AxisAngle4f(),
-                        new Vector3f(0.4f, 1.9f, 1.9f), new AxisAngle4f()));
-            });
-            s.own(plate);
-            bar.add(plate);
-        }
-
-        // Tension rise, then heavy barbell drop
-        s.every(0, 2, 34, i -> {
-            double yOff = i < 16 ? 4.8 + i * 0.14 : Math.max(0.6, 7.04 - (i - 16) * 0.39);
-            Location at = s.anchor.clone().add(0, yOff, 0);
-            for (BlockDisplay part : bar) part.teleport(at);
-            titan.teleport(s.facing(s.anchor.clone().add(0, Math.max(1.2, 4.2 - i * 0.08), -3.2)));
-            if (i % 5 == 0) {
-                s.sound(at, Sound.BLOCK_ANVIL_PLACE, 0.75f, 0.6f + i * 0.02f);
-                s.w.spawnParticle(Particle.FLAME, at, 8, 1.8, 0.2, 0.5, 0.02);
-            }
-        });
-
-        s.after(70L, () -> {
-            s.w.spawnParticle(Particle.EXPLOSION_EMITTER, s.anchor.clone().add(0, 0.5, 0), 2, 0.6, 0.3, 0.6, 0);
-            s.w.spawnParticle(Particle.CRIT, s.anchor.clone().add(0, 0.8, 0), 40, 1.2, 0.5, 1.2, 0.25);
-            s.sound(s.anchor, Sound.BLOCK_ANVIL_LAND, 1.8f, 0.5f);
-            s.kill(" failed to rack the weight against " + s.f.name());
-        });
-    }
-
-    // ================================================================ Honey Keeper: the royal harvest
-
-    private void honeykeeper(Scene s) {
-        s.title("THE ROYAL HARVEST", "sealed in amber", NamedTextColor.GOLD);
-        s.hold();
-        Location over = s.anchor.clone().add(0, 3.6, 0);
-        org.bukkit.entity.Villager sovereign = s.w.spawn(over, org.bukkit.entity.Villager.class, v -> {
-            v.customName(s.f.nameComponent());
-            v.setCustomNameVisible(true);
-            v.setProfession(org.bukkit.entity.Villager.Profession.FARMER);
-            v.setVillagerType(org.bukkit.entity.Villager.Type.PLAINS);
-            v.setVillagerLevel(5);
-            v.setAI(false);
-            v.setGravity(false);
-            v.setSilent(true);
-            v.setInvulnerable(true);
-            v.setCollidable(false);
-            var sc = v.getAttribute(org.bukkit.attribute.Attribute.SCALE);
-            if (sc != null) sc.setBaseValue(2.0);
-        });
-        s.own(sovereign);
-
-        List<org.bukkit.entity.Bee> bees = new ArrayList<>();
-        for (int k = 0; k < 6; k++) {
-            Location at = s.ring(4.2, k * Math.PI / 3.0, 2.0);
-            org.bukkit.entity.Bee bee = s.w.spawn(at, org.bukkit.entity.Bee.class, b -> {
-                b.setAI(false);
-                b.setGravity(false);
-                b.setInvulnerable(true);
-                b.setSilent(true);
-                b.setHasStung(false);
-            });
-            s.own(bee);
-            bees.add(bee);
-        }
-
-        // Orbiting bees and amber rings tighten around the victim
-        s.every(0, 2, 34, i -> {
-            double rad = Math.max(0.8, 4.2 - i * 0.10);
-            double angBase = i * 0.28;
-            for (int k = 0; k < bees.size(); k++) {
-                Location to = s.facing(s.ring(rad, angBase + k * Math.PI / 3.0, 1.4 + Math.sin(i * 0.3 + k) * 0.5));
-                bees.get(k).teleport(to);
-                s.w.spawnParticle(Particle.FALLING_HONEY, to, 2, 0.15, 0.15, 0.15, 0);
-            }
-            for (int k = 0; k < 12; k++) {
-                double a = angBase + k * Math.PI / 6.0;
-                Location ringAt = s.anchor.clone().add(Math.cos(a) * rad, 0.6 + (i % 4) * 0.35, Math.sin(a) * rad);
-                s.w.spawnParticle(Particle.WAX_ON, ringAt, 1, 0, 0, 0, 0);
-            }
-            if (i % 4 == 0) s.sound(s.anchor, Sound.BLOCK_HONEY_BLOCK_SLIDE, 0.9f, 0.8f + i * 0.02f);
-            if (i % 6 == 0) s.sound(s.anchor, Sound.BLOCK_BEEHIVE_DRIP, 1.0f, 0.9f + i * 0.02f);
-            sovereign.teleport(s.facing(s.anchor.clone().add(0, Math.max(1.8, 3.6 - i * 0.05), 0)));
-        });
-
-        s.after(70L, () -> {
-            for (org.bukkit.entity.Bee bee : bees) {
-                if (bee.isValid()) s.beam(bee.getLocation(), s.chest(), Particle.FALLING_HONEY);
-            }
-            s.w.spawnParticle(Particle.FALLING_HONEY, s.chest(), 65, 0.8, 1.0, 0.8, 0);
-            s.w.spawnParticle(Particle.WAX_ON, s.chest(), 45, 0.8, 0.9, 0.8, 0);
-            s.sound(s.anchor, Sound.BLOCK_HONEY_BLOCK_FALL, 1.5f, 0.65f);
-            s.sound(s.anchor, Sound.ENTITY_BEE_LOOP_AGGRESSIVE, 1.4f, 1.2f);
-            s.kill(" was sealed in amber by " + s.f.name());
-        });
-    }
-
-    // ================================================================ Luke: lag switch
-
-    private void luke(Scene s) {
-        s.title("LAG SWITCH: ON", "ping: 999ms", NamedTextColor.RED);
-        s.hold();
-        Mannequin luke = s.phantom(s.ring(4, 0, 1), s.f.nameComponent(), s.f.look());
-        // he blinks around you, leaving afterimages, faster and faster
-        s.every(0, 5, 14, i -> {
-            Location from = luke.getLocation();
-            Location to = s.ring(ThreadLocalRandom.current().nextDouble(2.5, 4.5),
-                    ThreadLocalRandom.current().nextDouble(0, Math.PI * 2), ThreadLocalRandom.current().nextDouble(0, 2.2));
-            if (i % 2 == 0) {
-                Mannequin ghost = s.phantom(from, Component.text(""), s.f.look());
-                ghost.setCustomNameVisible(false);
-                ghost.setGlowing(true);
-                s.after(6L, ghost::remove);
-            }
-            s.w.spawnParticle(Particle.PORTAL, from.clone().add(0, 1, 0), 30, 0.3, 0.8, 0.3, 0.5);
-            luke.teleport(s.facing(to));
-            s.w.spawnParticle(Particle.REVERSE_PORTAL, to.clone().add(0, 1, 0), 30, 0.3, 0.8, 0.3, 0.05);
-            s.sound(to, Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 1.2f + i * 0.05f);
-            if (s.player != null) {
-                s.player.sendActionBar(Component.text("ping: " + (400 + i * 60) + "ms  ▂▁▁▁", NamedTextColor.RED));
-                if (i % 3 == 2) { // rubber-banding: your camera snaps around
-                    Location l = s.anchor.clone();
-                    l.setYaw(s.player.getYaw() + ThreadLocalRandom.current().nextFloat(-40f, 40f));
-                    l.setPitch(s.player.getPitch());
-                    s.player.teleport(l);
+    private FinisherCatalog.Variant chooseVariant(String friendId, UUID victimId, String forced) {
+        List<FinisherCatalog.Variant> list = FinisherCatalog.forFriend(friendId);
+        if (list.isEmpty()) return null;
+        if (forced != null && !forced.isBlank()) {
+            String key = forced.toLowerCase(Locale.ROOT);
+            for (FinisherCatalog.Variant v : list) {
+                if (v.id().equalsIgnoreCase(key)) {
+                    rememberVariant(friendId, victimId, v.id());
+                    return v;
                 }
             }
-        });
-        // four of him, all around you, spinning
-        List<Mannequin> four = new ArrayList<>();
-        s.after(72L, () -> {
-            luke.remove();
-            for (int k = 0; k < 4; k++) {
-                Location at = s.facing(s.ring(5, k * Math.PI / 2, 1.2));
-                four.add(s.phantom(at, s.f.nameComponent(), s.f.look()));
-                s.w.spawnParticle(Particle.REVERSE_PORTAL, at.clone().add(0, 1, 0), 40, 0.3, 0.8, 0.3, 0.05);
+        }
+        String lastVictim = lastVariant.get(victimId + ":" + friendId);
+        String lastGlobal = lastVariant.get(friendId);
+        List<FinisherCatalog.Variant> pool = new ArrayList<>();
+        for (FinisherCatalog.Variant v : list) {
+            if (!v.id().equals(lastVictim) && !v.id().equals(lastGlobal)) pool.add(v);
+        }
+        if (pool.isEmpty()) {
+            for (FinisherCatalog.Variant v : list) {
+                if (!v.id().equals(lastVictim)) pool.add(v);
             }
-            s.sound(s.anchor, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1.2f, 1f);
-            if (s.f.isSpawned()) s.f.say("360.");
-        });
-        s.every(74, 1, 10, i -> {
-            for (Mannequin m : four) {
-                Location l = m.getLocation();
-                l.setYaw(l.getYaw() + 36f);
-                m.teleport(l);
-            }
-        });
-        s.after(86L, () -> {
-            if (s.f.isSpawned()) s.f.say("no scope.");
-            for (Mannequin m : four) s.beam(m.getLocation().add(0, 1.5, 0), s.chest(), Particle.CRIT);
-            s.sound(s.anchor, Sound.ENTITY_ARROW_HIT_PLAYER, 1.5f, 0.6f);
-            s.kill(" got 360 no-scoped by Luke");
-        });
+        }
+        if (pool.isEmpty()) pool = list;
+        FinisherCatalog.Variant pick = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+        rememberVariant(friendId, victimId, pick.id());
+        return pick;
     }
 
-    // ================================================================ Alex: jackpot
-
-    private void alex(Scene s) {
-        s.title("🎰  ALL IN  🎰", "the house always wins", NamedTextColor.GREEN);
-        s.hold();
-        // his 9 blink in around you, one by one
-        List<String> names = plugin.friends().get("alex") instanceof dev.friendnpcs.friends.Alex a ? a.crewNames() : List.of();
-        int n = 9;
-        s.every(0, 4, n, i -> {
-            Location at = s.facing(s.ring(6, i * Math.PI * 2 / n, 0));
-            String name = names.isEmpty() ? "" : names.get(i % names.size());
-            Mannequin girl = s.phantom(at, Component.text(name, NamedTextColor.LIGHT_PURPLE), NpcBody.Skin.of(null, "girl" + (1 + i % 3)));
-            girl.setCustomNameVisible(!name.isEmpty());
-            s.w.spawnParticle(Particle.REVERSE_PORTAL, at.clone().add(0, 1, 0), 25, 0.3, 0.8, 0.3, 0.05);
-            s.sound(at, Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1.6f);
-        });
-        // a roulette wheel of Zyn tins, spinning in and speeding up
-        List<ItemDisplay> tins = new ArrayList<>();
-        ItemStack tin = new ItemStack(Material.SNOWBALL);
-        ItemMeta meta = tin.getItemMeta();
-        meta.setItemModel(new NamespacedKey("friendnpcs", "nic_tin"));
-        tin.setItemMeta(meta);
-        for (int k = 0; k < 8; k++) {
-            ItemDisplay d = s.w.spawn(s.anchor.clone().add(0, 1, 0), ItemDisplay.class, x -> {
-                x.setItemStack(tin);
-                x.setBillboard(Display.Billboard.CENTER);
-                x.setTeleportDuration(2);
-                x.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.3f, 1.3f, 1.3f), new AxisAngle4f()));
-            });
-            s.own(d);
-            tins.add(d);
-        }
-        String[] reel = {"7", "🍒", "Zyn", "BAR", "💎", "🔔"};
-        double[] angle = {0};
-        s.every(0, 1, 80, i -> {
-            double speed = 0.05 + i * 0.004;
-            angle[0] += speed;
-            double r = 4.0 - i * 0.035;
-            for (int k = 0; k < tins.size(); k++) {
-                double a = angle[0] + k * Math.PI / 4;
-                tins.get(k).teleport(s.anchor.clone().add(Math.cos(a) * r, 1.1 + Math.sin(a * 2) * 0.3, Math.sin(a) * r));
-            }
-            int clickEvery = Math.max(1, 6 - i / 15);
-            if (i % clickEvery == 0) s.sound(s.anchor, Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 0.8f + i * 0.012f);
-            if (s.player != null && i % 3 == 0) {
-                ThreadLocalRandom r2 = ThreadLocalRandom.current();
-                s.player.sendActionBar(Component.text("[ " + reel[r2.nextInt(reel.length)] + " | " + reel[r2.nextInt(reel.length)]
-                        + " | " + reel[r2.nextInt(reel.length)] + " ]", NamedTextColor.GOLD));
-            }
-        });
-        s.after(82L, () -> {
-            if (s.player != null) {
-                s.player.sendActionBar(Component.text("[ 7 | 7 | 7 ]", NamedTextColor.GREEN));
-                s.title("JACKPOT", "(for Alex)", NamedTextColor.GREEN);
-            }
-            Location front = s.facing(s.inFront(1.6));
-            s.phantom(front, s.f.nameComponent(), s.f.look());
-            s.w.spawnParticle(Particle.REVERSE_PORTAL, front.clone().add(0, 1, 0), 40, 0.3, 0.8, 0.3, 0.05);
-            s.sound(s.anchor, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.4f);
-            if (s.f.isSpawned()) s.f.say("cash out.");
-        });
-        s.every(86, 1, 6, i -> {
-            for (ItemDisplay d : tins) d.teleport(d.getLocation().add(s.chest().toVector().subtract(d.getLocation().toVector()).multiply(0.45)));
-        });
-        s.after(93L, () -> {
-            s.w.spawnParticle(Particle.HAPPY_VILLAGER, s.chest(), 80, 0.8, 0.8, 0.8);
-            s.w.spawnParticle(Particle.EXPLOSION_EMITTER, s.chest(), 1);
-            s.sound(s.anchor, Sound.ENTITY_GENERIC_EXPLODE, 1.5f, 1.2f);
-            s.kill(" hit Alex's jackpot");
-        });
+    private void rememberVariant(String friendId, UUID victimId, String variantId) {
+        lastVariant.put(victimId + ":" + friendId, variantId);
+        lastVariant.put(friendId, variantId);
     }
 
-    // ================================================================ Derek: every ex at once
+    // ================================================================ persisted rift return
 
-    private void derek(Scene s) {
-        s.title("THEY ALL FOUND OUT", "and they blame you", NamedTextColor.LIGHT_PURPLE);
-        s.hold();
-        List<String> names = plugin.getConfig().getStringList("friends.derek.girlfriend-names");
-        String[] lines = {"you said you'd text back", "who's Brianna??", "I SAW the Mustang at her house",
-                "you're not even that tall", "my mom never liked you", "return my hoodie", "we were on a BREAK?",
-                "I know about the others", "you're blocked. everywhere."};
-        int n = 9;
-        List<Vex> exes = new ArrayList<>();
-        for (int k = 0; k < n; k++) {
-            String name = names.isEmpty() ? "Derek's ex" : names.get(k % names.size());
-            Location at = s.ring(8, k * Math.PI * 2 / n, 2);
-            Vex v = s.w.spawn(at, Vex.class, x -> {
-                x.setAI(false);
-                x.setGravity(false);
-                x.setInvulnerable(true);
-                x.setSilent(false);
-                x.setCharging(true);
-                x.setLimitedLifetimeTicks(20 * 13);
-                x.customName(Component.text(name, NamedTextColor.LIGHT_PURPLE));
-                x.setCustomNameVisible(true);
-                x.getEquipment().setItemInMainHand(new ItemStack(Material.PINK_TULIP));
-                x.getEquipment().setItemInMainHandDropChance(0);
-            });
-            s.own(v);
-            exes.add(v);
-            s.w.spawnParticle(Particle.SOUL, at, 10, 0.3, 0.3, 0.3, 0.02);
-        }
-        s.sound(s.anchor, Sound.ENTITY_VEX_CHARGE, 1.5f, 1.4f);
-        // a spiral that tightens around you
-        double[] spin = {0};
-        boolean[] dove = new boolean[n];
-        s.every(0, 1, 120, i -> {
-            spin[0] += 0.09;
-            double r = Math.max(2.2, 8 - i * 0.08);
-            for (int k = 0; k < n; k++) {
-                Vex v = exes.get(k);
-                if (dove[k] || !v.isValid()) continue;
-                double a = spin[0] + k * Math.PI * 2 / n;
-                Location at = s.anchor.clone().add(Math.cos(a) * r, 1.2 + Math.sin(spin[0] * 3 + k) * 0.8, Math.sin(a) * r);
-                v.teleport(s.facing(at));
-            }
-            if (i % 9 == 0 && i / 9 < n) {
-                int k = i / 9;
-                s.whisper(exes.get(k).customName(), lines[k % lines.length]);
-            }
-        });
-        // one by one they dive at you
-        for (int k = 0; k < n; k++) {
-            int idx = k;
-            long t = 70 + k * 6L;
-            s.after(t, () -> dove[idx] = true);
-            s.every(t, 1, 4, i -> {
-                Vex v = exes.get(idx);
-                if (!v.isValid()) return;
-                Location at = v.getLocation();
-                Vector to = s.chest().toVector().subtract(at.toVector());
-                v.teleport(s.facing(at.add(to.multiply(i == 3 ? 1.0 : 0.4))));
-                if (i == 3) {
-                    s.w.spawnParticle(Particle.HEART, s.chest(), 4, 0.4, 0.4, 0.4);
-                    s.sound(s.anchor, Sound.ENTITY_VEX_HURT, 1f, 1.2f + idx * 0.05f);
-                    if (idx < n - 1) {
-                        s.victim.damage(1.5);
-                        s.victim.setNoDamageTicks(0);
-                    }
-                    s.w.spawnParticle(Particle.SOUL, v.getLocation(), 12, 0.2, 0.2, 0.2, 0.05);
-                    v.remove();
-                }
-            });
-        }
-        s.after(70 + (n - 1) * 6L + 4, () -> s.kill(" got ghosted by all of Derek's exes at once"));
+    private static void saveReturn(FriendNPCsPlugin plugin, UUID id, Location l) {
+        if (l == null || l.getWorld() == null) return;
+        DataStore d = plugin.data();
+        String b = "finisher.return." + id + ".";
+        d.set(b + "world", l.getWorld().getName());
+        d.set(b + "x", String.valueOf(l.getX()));
+        d.set(b + "y", String.valueOf(l.getY()));
+        d.set(b + "z", String.valueOf(l.getZ()));
+        d.set(b + "yaw", String.valueOf(l.getYaw()));
+        d.set(b + "pitch", String.valueOf(l.getPitch()));
+        d.save();
     }
 
-    // ================================================================ Cooper: tornado
-
-    private void cooper(Scene s) {
-        s.title("TORNADO WARNING", "dad said this would happen", NamedTextColor.GOLD);
-        s.sound(s.anchor, Sound.ITEM_ELYTRA_FLYING, 1.5f, 0.6f);
-        // a twister of chickens and hay around you, carrying you up
-        List<Entity> debris = new ArrayList<>();
-        for (int k = 0; k < 6; k++) {
-            Chicken c = s.w.spawn(s.anchor, Chicken.class, x -> {
-                x.setAI(false);
-                x.setInvulnerable(true);
-                x.setGravity(false);
-                x.setAdult();
-            });
-            s.own(c);
-            debris.add(c);
+    private static Location loadReturn(FriendNPCsPlugin plugin, UUID id) {
+        DataStore d = plugin.data();
+        String b = "finisher.return." + id + ".";
+        String wn = d.getString(b + "world", null);
+        if (wn == null) return null;
+        World w = Bukkit.getWorld(wn);
+        if (w == null) return null;
+        try {
+            return new Location(w,
+                    Double.parseDouble(d.getString(b + "x", "0")),
+                    Double.parseDouble(d.getString(b + "y", "64")),
+                    Double.parseDouble(d.getString(b + "z", "0")),
+                    Float.parseFloat(d.getString(b + "yaw", "0")),
+                    Float.parseFloat(d.getString(b + "pitch", "0")));
+        } catch (NumberFormatException e) {
+            return null;
         }
-        for (int k = 0; k < 4; k++) {
-            BlockDisplay b = s.w.spawn(s.anchor, BlockDisplay.class, x -> {
-                x.setBlock((ThreadLocalRandom.current().nextBoolean() ? Material.HAY_BLOCK : Material.PUMPKIN).createBlockData());
-                x.setTeleportDuration(2);
-                x.setTransformation(new Transformation(new Vector3f(-0.35f, -0.35f, -0.35f), new AxisAngle4f(),
-                        new Vector3f(0.7f, 0.7f, 0.7f), new AxisAngle4f()));
-            });
-            s.own(b);
-            debris.add(b);
-        }
-        Location base = s.anchor.clone();
-        double[] spin = {0};
-        s.every(0, 1, 60, i -> {
-            Location here = s.victim.getLocation();
-            double lift = i < 50 ? 0.42 : 0.0;
-            Vector pull = base.toVector().subtract(here.toVector()).setY(0).multiply(0.3);
-            s.victim.setVelocity(pull.setY(lift));
-            s.victim.setFallDistance(0);
-            spin[0] += 0.35;
-            for (int k = 0; k < debris.size(); k++) {
-                double a = spin[0] + k * Math.PI * 2 / debris.size();
-                double r = 2.0 + (k % 3) * 0.6;
-                double y = (k % 4) * 0.7 - 0.5;
-                Entity e = debris.get(k);
-                Location at = here.clone().add(Math.cos(a) * r, y, Math.sin(a) * r);
-                at.setYaw((float) Math.toDegrees(a));
-                e.teleport(at);
-            }
-            if (i % 3 == 0) {
-                for (double y = 0; y < 6; y += 1.5) {
-                    s.w.spawnParticle(Particle.CLOUD, base.clone().add(Math.cos(spin[0] + y) * 1.5, (here.getY() - base.getY()) * y / 6, Math.sin(spin[0] + y) * 1.5), 2, 0.2, 0.2, 0.2, 0.01);
-                }
-            }
-            if (i % 10 == 0) s.sound(here, Sound.ENTITY_CHICKEN_HURT, 1f, 0.8f + i * 0.01f);
-        });
-        // at the top: Cooper's dad drops an anvil on you
-        BlockDisplay[] anvil = new BlockDisplay[1];
-        s.after(52L, () -> {
-            if (s.f.isSpawned()) s.f.say("dad taught me this one.");
-            Location top = s.victim.getLocation().add(0, 14, 0);
-            anvil[0] = s.w.spawn(top, BlockDisplay.class, x -> {
-                x.setBlock(Material.ANVIL.createBlockData());
-                x.setTeleportDuration(1);
-                x.setTransformation(new Transformation(new Vector3f(-1.5f, 0, -1.5f), new AxisAngle4f(),
-                        new Vector3f(3f, 3f, 3f), new AxisAngle4f()));
-            });
-            s.own(anvil[0]);
-            s.whisper(Component.text(plugin.getConfig().getString("friends.cooper.dad-name", "Cooper's Dad"), NamedTextColor.DARK_GREEN), "HEADS UP");
-        });
-        s.every(60, 1, 30, i -> {
-            s.victim.setVelocity(new Vector(0, 0, 0));
-            s.victim.setFallDistance(0);
-            if (anvil[0] == null) return;
-            Location head = s.victim.getLocation().add(0, 1.9, 0);
-            Location a = anvil[0].getLocation();
-            double gap = a.getY() - head.getY();
-            if (gap <= 0.1) return;
-            anvil[0].teleport(a.subtract(0, Math.min(gap, 0.3 + i * 0.09), 0));
-        });
-        s.after(74L, () -> {
-            s.sound(s.victim.getLocation(), Sound.BLOCK_ANVIL_LAND, 2f, 0.5f);
-            for (Entity e : debris) {
-                s.w.spawnParticle(Particle.POOF, e.getLocation(), 8, 0.2, 0.2, 0.2, 0.03);
-                s.w.spawnParticle(Particle.ITEM, e.getLocation(), 10, 0.2, 0.2, 0.2, 0.1, new ItemStack(Material.FEATHER));
-                e.remove();
-            }
-            s.kill(" got hit by Cooper's tornado and then his dad's anvil");
-            if (!s.victim.isDead()) s.victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 20 * 15, 0));
-        });
     }
 
-    // ================================================================ Landon: ???
+    private static void clearReturn(FriendNPCsPlugin plugin, UUID id) {
+        plugin.data().set("finisher.return." + id, null);
+        plugin.data().save();
+    }
 
-    private void landon(Scene s) {
-        s.title("???", "don't turn around", NamedTextColor.DARK_GREEN);
-        s.hold();
-        s.victim.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 20 * 7, 0));
-        Mannequin bf = s.phantom(s.behind(9), Component.text("???", NamedTextColor.DARK_PURPLE), NpcBody.Skin.of(
-                plugin.getConfig().getString("friends.landon.boyfriend-skin", ""), "landon_bf"));
-        Mannequin landon = s.phantom(s.ring(5, 0, 2.5), s.f.nameComponent(), s.f.look());
-        landon.setGlowing(true);
-        // a ring of smoke closing in, and ??? always right behind you, closer every time
-        s.every(0, 2, 50, i -> {
-            double r = Math.max(1.2, 5 - i * 0.08);
-            for (int k = 0; k < 16; k++) {
-                double a = k * Math.PI / 8 + i * 0.1;
-                s.w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, s.anchor.clone().add(Math.cos(a) * r, 0.3, Math.sin(a) * r), 1, 0, 0.05, 0, 0.005);
+    private static World findWorld(World.Environment env, World fallback) {
+        for (World w : Bukkit.getWorlds()) {
+            if (w.getEnvironment() == env) return w;
+        }
+        return fallback;
+    }
+
+    private static void loadArea(World w, int cx, int cz) {
+        int chX = cx >> 4, chZ = cz >> 4;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                w.getChunkAt(chX + dx, chZ + dz).load();
             }
-            Location l = s.ring(5, i * 0.12, 2.5 + Math.sin(i * 0.3) * 0.4);
-            landon.teleport(s.facing(l));
-        });
-        double[] dist = {9};
-        s.every(0, 14, 7, i -> {
-            dist[0] = Math.max(0.9, dist[0] - 1.3);
-            Location from = bf.getLocation();
-            Location to = s.facing(s.behind(dist[0]));
-            s.w.spawnParticle(Particle.LARGE_SMOKE, from.clone().add(0, 1, 0), 20, 0.3, 0.8, 0.3, 0.02);
-            bf.teleport(to);
-            s.sound(s.anchor, Sound.ENTITY_WARDEN_HEARTBEAT, 1.5f, 1f + i * 0.1f);
-            if (s.player != null) {
-                s.player.sendActionBar(Component.text("? ".repeat(i + 1).trim(), NamedTextColor.DARK_PURPLE));
-            }
-        });
-        s.after(100L, () -> {
-            if (s.f.isSpawned()) s.f.say("babe. finish it.");
-            Location face = s.facing(s.inFront(0.8));
-            bf.teleport(face);
-            s.w.spawnParticle(Particle.LARGE_SMOKE, face.clone().add(0, 1.5, 0), 60, 0.4, 0.4, 0.4, 0.05);
-            s.sound(s.anchor, Sound.ENTITY_ENDERMAN_SCREAM, 1.5f, 0.6f);
-            s.victim.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 30, 0));
-        });
-        s.after(108L, () -> s.kill(" turned around. ??? was right there"));
+        }
     }
 
     // ================================================================ the scene toolkit
 
-    private final class Scene {
+    final class Scene {
+        final FriendNPCsPlugin pluginRef = Finishers.this.plugin;
         final Friend f;
         final LivingEntity victim;
         final Player player;
         final int token;
-        final World w;
-        final Location anchor;
+        final Location origin;
+
+        World w;
+        Location anchor;
+        boolean inRift;
+        boolean holding;
+        BukkitTask holdTask;
+        BukkitTask timeoutTask;
+
         final List<Entity> owned = new ArrayList<>();
         final List<BukkitTask> tasks = new ArrayList<>();
+        final List<TempBuild> tempBuilds = new ArrayList<>();
         ExecutionMusic.Track music;
         boolean ended;
-
-        java.util.Collection<Player> musicListeners() {
-            List<Player> out = new ArrayList<>();
-            for (Player pl : w.getPlayers()) {
-                if (pl.getLocation().distanceSquared(anchor) <= 24 * 24) out.add(pl);
-            }
-            if (player != null && player.isOnline() && !out.contains(player)) out.add(player);
-            return out;
-        }
 
         Scene(Friend f, LivingEntity victim, int token) {
             this.f = f;
@@ -603,13 +250,29 @@ final class Finishers {
             this.player = victim instanceof Player p ? p : null;
             this.token = token;
             this.w = victim.getWorld();
-            this.anchor = victim.getLocation();
+            this.origin = victim.getLocation().clone();
+            this.anchor = victim.getLocation().clone();
+        }
+
+        Location musicAnchor() {
+            return victim.isValid() ? victim.getLocation() : anchor;
+        }
+
+        Collection<Player> musicListeners() {
+            List<Player> out = new ArrayList<>();
+            World curW = victim.isValid() ? victim.getWorld() : w;
+            Location ref = victim.isValid() ? victim.getLocation() : anchor;
+            for (Player pl : curW.getPlayers()) {
+                if (pl.getLocation().distanceSquared(ref) <= 28 * 28) out.add(pl);
+            }
+            if (player != null && player.isOnline() && !out.contains(player)) out.add(player);
+            return out;
         }
 
         boolean alive() {
-            Integer t = running.get(victim.getUniqueId());
-            boolean ok = t != null && t == token && victim.isValid() && !victim.isDead() && victim.getWorld() == w
-                    && (player == null || player.isOnline());
+            Scene cur = active.get(victim.getUniqueId());
+            boolean ok = !ended && cur == this && victim.isValid() && !victim.isDead()
+                    && victim.getWorld() == w && (player == null || player.isOnline());
             if (!ok && !ended) end();
             return ok;
         }
@@ -617,7 +280,7 @@ final class Finishers {
         void after(long ticks, Runnable r) {
             tasks.add(Bukkit.getScheduler().runTaskLater(plugin, Friend.carry(() -> {
                 if (alive()) r.run();
-            }), ticks));
+            }), Math.max(0L, ticks)));
         }
 
         void every(long start, long period, int times, IntConsumer step) {
@@ -633,21 +296,198 @@ final class Finishers {
                     step.accept(i++);
                 }
             };
-            tasks.add(br.runTaskTimer(plugin, Math.max(0, start), Math.max(1, period)));
+            tasks.add(br.runTaskTimer(plugin, Math.max(0L, start), Math.max(1L, period)));
         }
 
-        /** Keeps them from running off: anything past 1.5 blocks snaps back (they can still look around). */
+        /** Keeps victim pinned near current {@code anchor} (yaw/pitch still free). */
         void hold() {
-            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 10, 4, false, false));
-            every(0, 1, 20 * 12, i -> {
-                Location l = victim.getLocation();
-                if (l.distanceSquared(anchor) > 1.5 * 1.5) {
-                    Location back = anchor.clone();
-                    back.setYaw(l.getYaw());
-                    back.setPitch(l.getPitch());
-                    victim.teleport(back);
+            releaseHold();
+            holding = true;
+            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 14, 5, false, false));
+            BukkitRunnable br = new BukkitRunnable() {
+                @Override
+                public void run() {
+                    if (!holding || !alive()) {
+                        cancel();
+                        return;
+                    }
+                    Location l = victim.getLocation();
+                    if (l.distanceSquared(anchor) > 1.5 * 1.5) {
+                        Location back = anchor.clone();
+                        back.setYaw(l.getYaw());
+                        back.setPitch(l.getPitch());
+                        victim.teleport(back);
+                    }
                 }
-            });
+            };
+            holdTask = br.runTaskTimer(plugin, 0L, 1L);
+            tasks.add(holdTask);
+        }
+
+        /** Releases the soft tether so the victim can be launched into the sky or through rifts. */
+        void releaseHold() {
+            holding = false;
+            if (holdTask != null) {
+                holdTask.cancel();
+                holdTask = null;
+            }
+            victim.removePotionEffect(PotionEffectType.SLOWNESS);
+        }
+
+        /** Checks how many clear air/passable blocks sit directly above {@code at}. */
+        int clearHeadroom(Location at, int maxCheck) {
+            World world = at.getWorld();
+            if (world == null) return 0;
+            int bx = at.getBlockX(), by = at.getBlockY(), bz = at.getBlockZ();
+            int clear = 0;
+            for (int dy = 2; dy < 2 + maxCheck; dy++) {
+                if (by + dy >= world.getMaxHeight()) break;
+                Block b = world.getBlockAt(bx, by + dy, bz);
+                if (!b.isPassable()) break;
+                clear++;
+            }
+            return clear;
+        }
+
+        /**
+         * Teleports the victim into an isolated temporary chamber in the requested dimension.
+         * Falls back to a high sky stage in the origin world if that environment is disabled.
+         */
+        Location enterRift(World.Environment env, Material floorMat, Material pillarMat, Particle aura) {
+            releaseHold();
+            World target = findWorld(env, origin.getWorld());
+            boolean fallbackSky = (env != World.Environment.NORMAL && target.getEnvironment() != env);
+            int slot = (nextRiftSlot++) & 7;
+            int cx, by, cz;
+            if (env == World.Environment.NETHER && !fallbackSky) {
+                cx = 1600 + slot * 48;
+                by = 98;
+                cz = 1600;
+            } else if (env == World.Environment.THE_END && !fallbackSky) {
+                cx = 1800 + slot * 48;
+                by = 110;
+                cz = 1800;
+            } else {
+                cx = origin.getBlockX();
+                by = Math.min(target.getMaxHeight() - 32, Math.max(origin.getBlockY() + 45, 220));
+                cz = origin.getBlockZ();
+            }
+
+            loadArea(target, cx, cz);
+            TempBuild tb = new TempBuild(target);
+            tempBuilds.add(tb);
+
+            if (env == World.Environment.NETHER && !fallbackSky) {
+                // Sealed 11x9x11 cavern shell so lava/netherrack can never leak in
+                for (int dx = -5; dx <= 5; dx++) {
+                    for (int dz = -5; dz <= 5; dz++) {
+                        for (int dy = -1; dy <= 8; dy++) {
+                            boolean shell = Math.abs(dx) == 5 || Math.abs(dz) == 5 || dy == -1 || dy == 8;
+                            boolean corner = Math.abs(dx) == 5 && Math.abs(dz) == 5;
+                            if (shell) {
+                                Material m = dy == -1
+                                        ? ((dx + dz) % 2 == 0 ? floorMat : Material.POLISHED_BLACKSTONE)
+                                        : corner ? pillarMat : Material.BLACKSTONE;
+                                tb.set(cx + dx, by + dy, cz + dz, m);
+                            } else {
+                                tb.set(cx + dx, by + dy, cz + dz, Material.AIR);
+                            }
+                        }
+                    }
+                }
+                for (int dx : new int[]{-4, 4}) {
+                    for (int dz : new int[]{-4, 4}) {
+                        tb.set(cx + dx, by, cz + dz, Material.MAGMA_BLOCK);
+                        tb.set(cx + dx, by + 1, cz + dz, pillarMat);
+                        tb.set(cx + dx, by + 2, cz + dz, pillarMat);
+                        tb.set(cx + dx, by + 3, cz + dz, Material.SOUL_LANTERN);
+                    }
+                }
+            } else if (env == World.Environment.THE_END && !fallbackSky) {
+                // Open dramatic void platform (9x9) with 4 obsidian pillars
+                for (int dx = -4; dx <= 4; dx++) {
+                    for (int dz = -4; dz <= 4; dz++) {
+                        boolean rim = Math.abs(dx) == 4 || Math.abs(dz) == 4;
+                        tb.set(cx + dx, by, cz + dz, rim ? pillarMat : floorMat);
+                        for (int dy = 1; dy <= 7; dy++) tb.set(cx + dx, by + dy, cz + dz, Material.AIR);
+                    }
+                }
+                for (int dx : new int[]{-4, 4}) {
+                    for (int dz : new int[]{-4, 4}) {
+                        for (int dy = 1; dy <= 4; dy++) tb.set(cx + dx, by + dy, cz + dz, pillarMat);
+                        tb.set(cx + dx, by + 5, cz + dz, Material.END_ROD);
+                    }
+                }
+            } else {
+                // Transparent sky-stage (open air all around, invisible barrier floor)
+                for (int dx = -4; dx <= 4; dx++) {
+                    for (int dz = -4; dz <= 4; dz++) {
+                        boolean rim = Math.abs(dx) == 4 || Math.abs(dz) == 4;
+                        tb.set(cx + dx, by, cz + dz, rim ? floorMat : Material.BARRIER);
+                        for (int dy = 1; dy <= 6; dy++) tb.set(cx + dx, by + dy, cz + dz, Material.AIR);
+                    }
+                }
+                for (int dx : new int[]{-4, 4}) {
+                    for (int dz : new int[]{-4, 4}) {
+                        tb.set(cx + dx, by + 1, cz + dz, pillarMat);
+                    }
+                }
+            }
+
+            if (player != null && !inRift) saveReturn(plugin, player.getUniqueId(), origin);
+            clearOwned();
+
+            Location dest = new Location(target, cx + 0.5, by + 1.0, cz + 0.5, victim.getLocation().getYaw(), 0f);
+            this.w = target;
+            this.anchor = dest.clone();
+            this.inRift = true;
+            victim.setFallDistance(0);
+            victim.setVelocity(new Vector(0, 0, 0));
+            victim.teleport(dest);
+            victim.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 8, 0, false, false));
+
+            portalRing(dest.clone().add(0, 1.2, 0), new Vector(0, 1, 0), 2.8, aura, Color.fromRGB(0xB84DFF));
+            impact("rift");
+            return dest;
+        }
+
+        /**
+         * Ensures there is open sky headroom for aerial juggles. If indoors, opens a floating sky
+         * stage in the origin world so the victim never slams into a ceiling.
+         */
+        Location enterSkyStage(int minLift) {
+            if (clearHeadroom(anchor, minLift + 4) >= minLift) {
+                return anchor.clone();
+            }
+            return enterRift(World.Environment.NORMAL, Material.TINTED_GLASS, Material.END_ROD, Particle.GUST);
+        }
+
+        /** Teleports victim back to {@code origin} + {@code yOffset} and schedules stage cleanup. */
+        void returnToOrigin(double yOffset) {
+            releaseHold();
+            clearOwned();
+            World ow = origin.getWorld();
+            if (ow == null) return;
+            ow.getChunkAt(origin).load();
+            Location dest = origin.clone().add(0, yOffset, 0);
+            dest.setYaw(victim.getLocation().getYaw());
+            dest.setPitch(victim.getLocation().getPitch());
+            this.w = ow;
+            this.anchor = origin.clone();
+            this.inRift = false;
+            victim.setFallDistance(0);
+            victim.setVelocity(new Vector(0, 0, 0));
+            victim.teleport(dest);
+            if (player != null) clearReturn(plugin, player.getUniqueId());
+            if (!tempBuilds.isEmpty()) {
+                List<TempBuild> old = new ArrayList<>(tempBuilds);
+                tempBuilds.clear();
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    for (TempBuild tb : old) tb.undo();
+                }, 2L);
+            }
+            portalRing(dest.clone().add(0, 1.0, 0), new Vector(0, 1, 0), 2.4, Particle.REVERSE_PORTAL, Color.fromRGB(0x55EEFF));
+            impact("rift");
         }
 
         void own(Entity e) {
@@ -655,11 +495,27 @@ final class Finishers {
             owned.add(e);
         }
 
+        /** Safely removes every owned entity across whichever dimension it currently sits in. */
+        void clearOwned() {
+            for (Entity e : owned) {
+                if (e != null && e.isValid()) {
+                    e.getWorld().spawnParticle(Particle.POOF, e.getLocation().add(0, 0.8, 0), 5, 0.2, 0.35, 0.2, 0.02);
+                    e.remove();
+                }
+            }
+            owned.clear();
+        }
+
         Mannequin phantom(Location at, Component name, NpcBody.Skin look) {
-            Mannequin m = w.spawn(facing(at), Mannequin.class, x -> {
+            return phantomScaled(at, name, look, 1.0);
+        }
+
+        Mannequin phantomScaled(Location at, Component name, NpcBody.Skin look, double scale) {
+            Location loc = facing(at);
+            Mannequin m = loc.getWorld().spawn(loc, Mannequin.class, x -> {
                 NpcBody.markOwned(x, "summon:fx:" + victim.getUniqueId());
                 x.customName(name);
-                x.setCustomNameVisible(true);
+                x.setCustomNameVisible(name != null && !Component.empty().equals(name));
                 x.setDescription(null);
                 x.setImmovable(true);
                 x.setGravity(false);
@@ -668,12 +524,141 @@ final class Finishers {
                 x.setCollidable(false);
                 var profile = look.profile();
                 if (profile != null) x.setProfile(profile);
+                if (scale != 1.0) {
+                    var sc = x.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+                    if (sc != null) sc.setBaseValue(scale);
+                }
             });
             owned.add(m);
             return m;
         }
 
-        /** A point on a circle around where they stood. */
+        /** Spawns a compact multi-part BlockDisplay car rig (body, windshield, 4 wheels, accent strip). */
+        List<BlockDisplay> spawnCar(Location at, Material bodyMat, Material accentMat, float yaw) {
+            List<BlockDisplay> parts = new ArrayList<>();
+            parts.add(carPart(at, bodyMat, -0.9f, 0.25f, -1.6f, 1.8f, 0.55f, 3.2f, yaw));
+            parts.add(carPart(at, Material.BLACK_STAINED_GLASS, -0.8f, 0.8f, -0.7f, 1.6f, 0.48f, 1.5f, yaw));
+            parts.add(carPart(at, accentMat, -0.92f, 0.35f, -1.65f, 1.84f, 0.16f, 3.3f, yaw));
+            for (float wx : new float[]{-0.98f, 0.68f}) {
+                for (float wz : new float[]{-1.2f, 0.7f}) {
+                    parts.add(carPart(at, Material.BLACK_CONCRETE, wx, 0.0f, wz, 0.3f, 0.5f, 0.5f, yaw));
+                }
+            }
+            return parts;
+        }
+
+        private BlockDisplay carPart(Location at, Material mat, float tx, float ty, float tz,
+                                     float sx, float sy, float sz, float yaw) {
+            Location loc = at.clone();
+            loc.setYaw(yaw);
+            loc.setPitch(0f);
+            BlockDisplay d = loc.getWorld().spawn(loc, BlockDisplay.class, x -> {
+                x.setBlock(mat.createBlockData());
+                x.setTeleportDuration(2);
+                x.setTransformation(new Transformation(new Vector3f(tx, ty, tz), new AxisAngle4f(),
+                        new Vector3f(sx, sy, sz), new AxisAngle4f()));
+            });
+            own(d);
+            return d;
+        }
+
+        void moveCar(List<BlockDisplay> car, Location to, float yaw) {
+            Location loc = to.clone();
+            loc.setYaw(yaw);
+            loc.setPitch(0f);
+            for (BlockDisplay part : car) {
+                if (part != null && part.isValid()) part.teleport(loc);
+            }
+        }
+
+        /** Launches the victim upward cleanly with gust SFX and particles. */
+        void launchUp(double yVel) {
+            releaseHold();
+            victim.setFallDistance(0);
+            Vector v = victim.getVelocity();
+            victim.setVelocity(new Vector(v.getX() * 0.25, yVel, v.getZ() * 0.25));
+            w.spawnParticle(Particle.GUST_EMITTER_LARGE, victim.getLocation(), 1, 0, 0, 0, 0);
+            sound(victim.getLocation(), Sound.ENTITY_BREEZE_WIND_BURST, 1.3f, 0.95f);
+            impact("air_hit");
+        }
+
+        /** Freezes the victim at an aerial coordinate for crisp anime/Marvel hang-time. */
+        void suspendAt(Location spot) {
+            Location to = spot.clone();
+            to.setYaw(victim.getLocation().getYaw());
+            to.setPitch(victim.getLocation().getPitch());
+            victim.setFallDistance(0);
+            victim.setVelocity(new Vector(0, 0, 0));
+            victim.teleport(to);
+        }
+
+        void faceTowards(Location target) {
+            if (target == null || target.getWorld() != victim.getWorld()) return;
+            Location l = victim.getLocation();
+            Vector d = target.toVector().subtract(l.clone().add(0, 1.4, 0).toVector());
+            if (d.lengthSquared() < 1e-4) return;
+            l.setDirection(d);
+            victim.teleport(l);
+        }
+
+        void impact(String kind) {
+            Collection<Player> ls = musicListeners();
+            if (music != null) music.impact(kind, chest(), ls);
+            else ExecutionMusic.playImpact(kind, chest(), ls, 0.9f, true);
+        }
+
+        void silence(int ticks) {
+            if (music != null) music.silence(ticks);
+        }
+
+        void intensify() {
+            if (music != null) music.intensify();
+        }
+
+        void riser(int ticks) {
+            if (music != null) music.riser(ticks);
+        }
+
+        /** Draws an oriented 3D portal ring perpendicular to {@code normal}. */
+        void portalRing(Location center, Vector normal, double radius, Particle p, Color dust) {
+            World cw = center.getWorld();
+            if (cw == null) return;
+            Vector n = normal.lengthSquared() < 1e-4 ? new Vector(0, 1, 0) : normal.clone().normalize();
+            Vector ref = Math.abs(n.getY()) > 0.9 ? new Vector(1, 0, 0) : new Vector(0, 1, 0);
+            Vector u = n.clone().crossProduct(ref).normalize();
+            Vector v = n.clone().crossProduct(u).normalize();
+            int steps = 28;
+            Particle.DustOptions opt = dust != null ? new Particle.DustOptions(dust, 1.35f) : null;
+            for (int k = 0; k < steps; k++) {
+                double a = (Math.PI * 2.0 * k) / steps;
+                Vector off = u.clone().multiply(Math.cos(a) * radius).add(v.clone().multiply(Math.sin(a) * radius));
+                Location pt = center.clone().add(off);
+                cw.spawnParticle(p, pt, 1, 0, 0, 0, 0);
+                if (opt != null && k % 2 == 0) cw.spawnParticle(Particle.DUST, pt, 1, 0, 0, 0, 0, opt);
+            }
+        }
+
+        /** Draws a horizontal shockwave ring around {@code center}. */
+        void shockRing(Location center, double radius, Particle p, Color dust) {
+            portalRing(center, new Vector(0, 1, 0), radius, p, dust);
+        }
+
+        /** Draws a tilted energy slash crescent through {@code center}. */
+        void slashArc(Location center, double radius, double tiltRad, Particle p) {
+            World cw = center.getWorld();
+            if (cw == null) return;
+            double cosT = Math.cos(tiltRad), sinT = Math.sin(tiltRad);
+            for (int k = -8; k <= 8; k++) {
+                double a = k * 0.17;
+                double lx = Math.cos(a) * radius;
+                double ly = Math.sin(a) * radius * 0.65;
+                Location pt = center.clone().add(lx * cosT, ly, lx * sinT);
+                cw.spawnParticle(p, pt, 1, 0, 0, 0, 0);
+            }
+            cw.spawnParticle(Particle.SWEEP_ATTACK, center, 2, 0.3, 0.3, 0.3, 0);
+        }
+
+        /** A point on a circle around where the current stage anchor sits. */
         Location ring(double r, double angle, double up) {
             return anchor.clone().add(Math.cos(angle) * r, up, Math.sin(angle) * r);
         }
@@ -682,17 +667,17 @@ final class Finishers {
             return victim.getLocation().add(0, 1.1, 0);
         }
 
-        private Vector look() {
+        private Vector lookDir() {
             Vector d = victim.getLocation().getDirection().setY(0);
             return d.lengthSquared() < 1e-4 ? new Vector(0, 0, 1) : d.normalize();
         }
 
         Location behind(double d) {
-            return victim.getLocation().subtract(look().multiply(d));
+            return victim.getLocation().subtract(lookDir().multiply(d));
         }
 
         Location inFront(double d) {
-            return victim.getLocation().add(look().multiply(d));
+            return victim.getLocation().add(lookDir().multiply(d));
         }
 
         /** The same spot, turned to look at the victim. */
@@ -704,31 +689,37 @@ final class Finishers {
         }
 
         void beam(Location from, Location to, Particle p) {
+            if (from.getWorld() != to.getWorld()) return;
             Vector d = to.toVector().subtract(from.toVector());
             double len = d.length();
+            if (len < 0.05) return;
             d.normalize().multiply(0.4);
             Location at = from.clone();
             for (double t = 0; t < len; t += 0.4) {
-                w.spawnParticle(p, at, 1, 0, 0, 0, 0);
+                from.getWorld().spawnParticle(p, at, 1, 0, 0, 0, 0);
                 at.add(d);
             }
         }
 
         void sound(Location at, Sound s, float vol, float pitch) {
-            w.playSound(at, s, vol, pitch);
+            at.getWorld().playSound(at, s, vol, pitch);
         }
 
-        void title(String big, String small, NamedTextColor c) {
+        void title(String big, String small, TextColor c) {
             if (player == null) return;
             player.showTitle(Title.title(Component.text(big, c), Component.text(small, NamedTextColor.GRAY),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2200), Duration.ofMillis(400))));
         }
 
-        /** A line only the victim sees, from someone in the scene. */
         void whisper(Component who, String line) {
             if (player == null || who == null) return;
             player.sendMessage(Component.text("<", NamedTextColor.GRAY).append(who)
                     .append(Component.text("> ", NamedTextColor.GRAY)).append(Component.text(line, NamedTextColor.WHITE)));
+        }
+
+        void sayFriend(String line) {
+            if (f.isSpawned()) f.say(line);
+            else whisper(f.nameComponent(), line);
         }
 
         void kill(String how) {
@@ -736,6 +727,8 @@ final class Finishers {
                 music.drop(victim.getLocation(), musicListeners());
                 music = null;
             }
+            // If still in a rift on death, return player to origin right after kill OR ensure cleanup
+            boolean restoreAfter = inRift;
             String name = player != null ? player.getName() : victim.getName();
             killer.killing(victim.getUniqueId(), name + how);
             victim.setNoDamageTicks(0);
@@ -746,26 +739,66 @@ final class Finishers {
                 killing = false;
             }
             if (!victim.isDead() && f.isSpawned()) f.say("...a totem? fine. you live. this time.");
+            if (restoreAfter && !victim.isDead() && victim.isValid()) returnToOrigin(0.1);
             end();
         }
 
         void end() {
             if (ended) return;
             ended = true;
+            holding = false;
+            if (timeoutTask != null) {
+                timeoutTask.cancel();
+                timeoutTask = null;
+            }
             if (music != null) {
                 music.stop();
                 music = null;
             }
-            Integer t = running.get(victim.getUniqueId());
-            if (t != null && t == token) running.remove(victim.getUniqueId());
+            Scene cur = active.get(victim.getUniqueId());
+            if (cur == this) active.remove(victim.getUniqueId());
             for (BukkitTask t2 : tasks) t2.cancel();
-            for (Entity e : owned) {
-                if (e.isValid()) {
-                    w.spawnParticle(Particle.POOF, e.getLocation().add(0, 0.8, 0), 6, 0.2, 0.4, 0.2, 0.02);
-                    e.remove();
+            tasks.clear();
+            clearOwned();
+            victim.removePotionEffect(PotionEffectType.SLOWNESS);
+            victim.removePotionEffect(PotionEffectType.DARKNESS);
+            victim.removePotionEffect(PotionEffectType.BLINDNESS);
+
+            if (victim.isValid() && !victim.isDead()) {
+                if (inRift) {
+                    inRift = false;
+                    World ow = origin.getWorld();
+                    if (ow != null) {
+                        ow.getChunkAt(origin).load();
+                        victim.teleport(origin);
+                    }
+                }
+                Location vl = victim.getLocation();
+                boolean airborne = true;
+                for (int dy = 1; dy <= 2; dy++) {
+                    if (!vl.clone().subtract(0, dy, 0).getBlock().isPassable()) {
+                        airborne = false;
+                        break;
+                    }
+                }
+                if (airborne) {
+                    victim.setFallDistance(0);
+                    victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 20 * 6, 0, false, false));
                 }
             }
-            victim.removePotionEffect(PotionEffectType.SLOWNESS);
+            if (player != null) clearReturn(plugin, player.getUniqueId());
+
+            if (!tempBuilds.isEmpty()) {
+                List<TempBuild> toUndo = new ArrayList<>(tempBuilds);
+                tempBuilds.clear();
+                if (plugin.isEnabled()) {
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        for (TempBuild tb : toUndo) tb.undo();
+                    }, 2L);
+                } else {
+                    for (TempBuild tb : toUndo) tb.undo();
+                }
+            }
         }
     }
 }

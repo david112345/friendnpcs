@@ -225,8 +225,15 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   applies `GhostCurse.java` for `poker.life.ghost-minutes` (20 min = 1 Minecraft day): scoreboard
   team `friendnpcs_ghost` (`canSeeFriendlyInvisibles`), invisibility + aqua glow + soul/dust wisps,
   persisted `ghost.<uuid>.until`; every NPC flees/turns away and refuses interaction.
-- `ExecutionMusic.java` also drives all 5 friends' + Honey Keeper's finishers in `Finishers.java`
-  (`retaliation.finisher-music`, default true), cutting dead to a hollow echoing bell at kill.
+- `ExecutionMusic.java` is a 1-tick spatial multi-genre sound engine (`PSYCHO_POP`, `SCARY_PIANO`,
+  `HYPERPOP`, `MARVEL_CINEMA`, `PHONK_METAL`, `VOID_RIFT`) with stereo panning (`emitPan`), silence
+  holds, risers, intensity mode, 8 cinema impact layers, and 5 drop styles (`HOLLOW_BELL`,
+  `PIANO_SLAM`, `MACE_THUNDER`, `GLITCH_CRASH`, `PORTAL_IMPLOSION`). Legacy `Theme` API stays intact
+  for `LifeGame` (`retaliation.finisher-music`, default true).
+- `Finishers.java` + `FinisherCatalog.java` run 21 distinct non-repeating scenes (3 per NPC for all
+  7 residents) including cross-dimension `TempBuild` rifts (Nether/End/Sky) with persisted
+  `finisher.return.<uuid>` join recovery, `enterSkyStage` indoor safety, `stopAll()`, and non-finisher
+  damage protection (`Retaliation.onFinisherProtect`). `/friends smitetest <id> [variant]` tests any.
 - System/death narrator copy across `Friend`, `Retaliation`, `GhostCurse`, `Bosses`, `BossFight`,
   `Poker`, `Casino`, `CashTable`, `LifeGame`, `Houses`, and `HousePreview` uses concise storytale
   phrasing (friend dialogue and admin diagnostics unchanged).
