@@ -63,7 +63,7 @@ public final class Guide implements Listener {
             page("V. Of Hearth", "To learn his wants, craft a Lease: paper, a bed, and a block of emerald. Touch it to the door.\n\nA roof, a floor of twenty-four, a light, and his heart's desires."),
             page("VI. Of Steeds", "Each keeps a carriage that needs no horse. To ride it, hold its key: earn ninety favour, then give him six of his tokens at once.\n\nAlex's key is won only at cards."),
             page("VII. Of Cards", "In Alex's casino lies a table. Win sixty of his favour and play him for his carriage: three Civic Keys and 32 emeralds.\n\nWatch his face. It tells the truth. Mostly."),
-            page("VII. Of Cards", "Play once, and the Cash Game opens: thee against Alex and his nine, for emeralds.\n\nNone of them cheat. All of them are good."),
+            page("VII. Of Cards", "Play once, and the Cash Game opens: thee against Alex and six of his nine, for emeralds.\n\nNone of them cheat. All of them are good."),
             page("VIII. The Trials", "When one respects thee (75 favour), thou mayst face him in battle.\n\nRaise a round arena about a Lodestone and dress it his way. The Fight Contract, touched to it, tells what is lacking."),
             page("VIII. The Trials", "Craft the Contract: paper, netherite ingot, nether star. Then pay five of his tokens to begin.\n\nArmour availeth little. Dodge, or perish."),
             page("IX. The Honey Keeper", "Open a hive brimming with honey and a strange man cometh. He loveth honey. Too well.\n\nTrade with him. Sell him honey, and as his love grows, so do his treasures."),

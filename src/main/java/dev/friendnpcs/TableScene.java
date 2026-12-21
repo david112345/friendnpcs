@@ -64,11 +64,11 @@ final class TableScene implements Listener {
     static final String RANKS = "23456789TJQKA", SUITS = "shdc";
     private static final String[] SUIT_SYMBOLS = {"♠", "♥", "♦", "♣"};
     private static final TextColor[] SUIT_COLORS = {NamedTextColor.WHITE, NamedTextColor.RED, NamedTextColor.AQUA, NamedTextColor.GREEN};
-    private static final double R = 2.3, TOP = 0.82;
+    private static final double TOP = 0.82;
     private static final Map<UUID, TableScene> BY_PLAYER = new HashMap<>();
     private static int open;
 
-    /** What a seat looks like: who sits there and in which of the 12 places round the table. */
+    /** What a seat looks like: who sits there and in which place round the table. */
     record SeatLook(String name, NpcBody.Skin skin, TextColor color, int slot, boolean human) {
     }
 
@@ -79,13 +79,22 @@ final class TableScene implements Listener {
     private final Location center;
     private final double theta0;
     private final List<SeatLook> looks;
+    private final int places, dealerPlace; // chairs + the dealer's spot, evenly round the table
+    private final double R = 2.0;          // place(slot, R + d, up): d is how far out from the seat ring
+    private final double A, B;             // felt half-length and half-width (a stadium shape, like a real table)
+    private static final double SEAT_OUT = 0.45; // chairs sit this far out from the felt's edge
+    private final double[] phi;            // each place's angle round the seat ring, spaced evenly along it
+    private final Vector u, n0;            // the table's long axis (your right) and the way to you
     private final List<Entity> props = new ArrayList<>();
     private final List<NpcBody> bodies = new ArrayList<>(); // index = seat (null for you)
     private final List<TextDisplay> tags = new ArrayList<>();
     private final List<ItemDisplay> boardCards = new ArrayList<>();
     private Mannequin dealer;
     private TextDisplay potTag;
-    private ItemDisplay seat; // what you sit on
+    private final Map<UUID, ItemDisplay> chairs = new HashMap<>(); // what each player sits on
+    private final Map<UUID, Integer> seatOf = new HashMap<>();
+    private final java.util.Set<UUID> standingUp = new java.util.HashSet<>();
+    private final List<ItemDisplay> shownCards = new ArrayList<>(); // hands turned over at a showdown
     private boolean removed, counted;
 
     private TableScene(FriendNPCsPlugin plugin, Friend alex, UUID pid, Location at, List<SeatLook> looks) {
@@ -94,12 +103,44 @@ final class TableScene implements Listener {
         this.pid = pid;
         this.w = at.getWorld();
         this.looks = looks;
+        this.places = looks.size() + 1;
+        this.dealerPlace = places / 2;
+        // A real table is about twice as long as it's wide; it gets longer with more seats.
+        this.A = Math.max(1.3, 0.75 + 0.11 * places);
+        this.B = 0.95;
         Vector fwd = at.getDirection().setY(0);
         if (fwd.lengthSquared() < 1e-4) fwd = new Vector(0, 0, 1);
         fwd.normalize();
-        this.center = at.clone().add(fwd.clone().multiply(R));
-        this.center.setY(at.getBlockY());
         this.theta0 = Math.atan2(-fwd.getZ(), -fwd.getX()); // where you are, seen from the middle
+        this.n0 = fwd.clone().multiply(-1);
+        this.u = new Vector(-fwd.getZ(), 0, fwd.getX()).multiply(-1).normalize();
+        this.phi = spacing(A + SEAT_OUT, B + SEAT_OUT, places, dealerPlace);
+        // you're on the near long side; the table's middle is that far in front of you
+        double toMid = (B + SEAT_OUT) * Math.abs(Math.cos(phi[0]));
+        this.center = at.clone().add(fwd.clone().multiply(toMid));
+        this.center.setY(at.getBlockY());
+    }
+
+    /** Angles round an ellipse that put the places evenly apart along it, the dealer dead opposite you. */
+    private static double[] spacing(double a, double b, int places, int dealerPlace) {
+        if (places <= 0) return new double[0];
+        int n = 1440;
+        double[] len = new double[n + 1];
+        for (int i = 1; i <= n; i++) {
+            double t0 = (i - 1) * Math.PI * 2 / n, t1 = i * Math.PI * 2 / n;
+            double dx = a * (Math.sin(t1) - Math.sin(t0)), dy = b * (Math.cos(t1) - Math.cos(t0));
+            len[i] = len[i - 1] + Math.hypot(dx, dy);
+        }
+        double[] out = new double[places];
+        for (int k = 0; k < places; k++) {
+            double frac = ((k - dealerPlace) / (double) places + 0.5 + 1) % 1.0;
+            double target = frac * len[n];
+            int i = 1;
+            while (i < n && len[i] < target) i++;
+            double f = (target - len[i - 1]) / Math.max(1e-9, len[i] - len[i - 1]);
+            out[k] = ((i - 1) + f) * Math.PI * 2 / n;
+        }
+        return out;
     }
 
     static TableScene build(FriendNPCsPlugin plugin, Friend alex, Player p, List<SeatLook> looks) {
@@ -135,12 +176,20 @@ final class TableScene implements Listener {
                 t.tag(i, looks.get(i).name(), looks.get(i).color(), 1000, i % 3 == 0 ? "call 20" : "", i == 1, false);
             }
             t.pot(220);
+            int[] stacks = new int[looks.size()], bets = new int[looks.size()];
+            for (int i = 0; i < stacks.length; i++) {
+                stacks[i] = 400 + i * 230;
+                bets[i] = i % 3 == 0 ? 20 : 0;
+            }
+            t.chips(stacks, bets);
+            t.buttons(0, 1, 2);
         }, 30L);
         sch.runTaskLater(plugin, () -> t.board(board.subList(0, 3)), 60L);
         sch.runTaskLater(plugin, () -> t.board(board.subList(0, 4)), 80L);
         sch.runTaskLater(plugin, () -> {
             t.board(board);
             for (int i = 0; i < looks.size(); i++) t.theirCards(i, holes[i], i % 2 == 0, true);
+            for (int i = 0; i < looks.size(); i += 2) t.showHand(i, holes[i]);
         }, 100L);
         sch.runTaskLater(plugin, () -> {
             t.collect(0, 900, true);
@@ -159,17 +208,35 @@ final class TableScene implements Listener {
 
     // ================================================================ geometry
 
-    private double angle(int slot) {
-        return theta0 + slot * Math.PI * 2 / 12;
+    /** The outward direction at a place (square to the table's edge there). */
+    private Vector normal(int slot) {
+        double t = phi[Math.floorMod(slot, places)];
+        double a = A + SEAT_OUT, b = B + SEAT_OUT;
+        return u.clone().multiply(Math.sin(t) / a).add(n0.clone().multiply(Math.cos(t) / b)).normalize();
     }
 
+    /** That outward direction as an angle in the world (x, z), like the old round table's. */
+    private double angle(int slot) {
+        Vector n = normal(slot);
+        return Math.atan2(n.getZ(), n.getX());
+    }
+
+    /** A spot at a place: r = R is the seat ring, less is in towards the felt, more is out. */
     private Location place(int slot, double r, double up) {
-        double a = angle(slot);
-        Location l = center.clone().add(Math.cos(a) * r, up, Math.sin(a) * r);
-        Vector toMid = center.toVector().subtract(l.toVector()).setY(0);
-        if (toMid.lengthSquared() > 1e-4) l.setDirection(toMid);
+        double t = phi[Math.floorMod(slot, places)];
+        double a = A + SEAT_OUT, b = B + SEAT_OUT;
+        Vector at = u.clone().multiply(a * Math.sin(t)).add(n0.clone().multiply(b * Math.cos(t)))
+                .add(normal(slot).multiply(r - R));
+        Location l = center.clone().add(at).add(0, up, 0);
+        l.setDirection(normal(slot).multiply(-1));
         l.setPitch(0);
         return l;
+    }
+
+    /** Along the table's edge at a place, to the right of whoever sits there. */
+    private Vector tangent(int slot) {
+        Vector n = normal(slot);
+        return new Vector(n.getZ(), 0, -n.getX());
     }
 
     /** The direction "to your right" while you look at the middle of the table. */
@@ -181,18 +248,37 @@ final class TableScene implements Listener {
     // ================================================================ building it
 
     private void buildTable() {
-        float yaw0 = (float) Math.toDegrees(theta0);
-        // legs and a pedestal
-        block(center.clone(), Material.DARK_OAK_LOG.createBlockData(), 0.45f, (float) (TOP - 0.06), 0.45f, 0);
-        block(center.clone(), Material.DARK_OAK_PLANKS.createBlockData(), 1.1f, 0.08f, 1.1f, 45);
-        // an octagon top: two squares, one turned 45 degrees. Wood rim, green felt.
-        for (int a : new int[]{0, 45}) {
-            block(center.clone().add(0, TOP - 0.1, 0), Material.DARK_OAK_PLANKS.createBlockData(), 3.25f, 0.1f, 3.25f, a + yaw0);
-            block(center.clone().add(0, TOP, 0), Material.GREEN_WOOL.createBlockData(), 2.95f, 0.02f, 2.95f, a + yaw0);
+        float yawU = (float) Math.toDegrees(Math.atan2(u.getZ(), u.getX()));
+        double half = A - B; // the straight middle part, each way from the centre
+        // two pedestals under the ends
+        for (int side : new int[]{-1, 1}) {
+            Location foot = center.clone().add(u.clone().multiply(side * half * 0.7));
+            block(foot, Material.DARK_OAK_LOG.createBlockData(), 0.35f, (float) (TOP - 0.06), 0.35f, yawU);
+            block(foot, Material.DARK_OAK_PLANKS.createBlockData(), 0.8f, 0.08f, 0.5f, yawU);
+        }
+        // a stadium top (a long middle and round ends): a wooden rail round green felt
+        float rim = 0.14f;
+        for (int layer = 0; layer < 2; layer++) {
+            boolean felt = layer == 1;
+            BlockData data = (felt ? Material.GREEN_WOOL : Material.DARK_OAK_PLANKS).createBlockData();
+            float grow = felt ? 0 : rim;
+            Location y = center.clone().add(0, felt ? TOP : TOP - 0.1, 0);
+            float sy = felt ? 0.02f : 0.1f;
+            float w2 = (float) (2 * B) + 2 * grow;
+            block(y.clone(), data, (float) (2 * half), sy, w2, yawU);
+            for (int side : new int[]{-1, 1}) {
+                Location end = y.clone().add(u.clone().multiply(side * half));
+                for (int deg : new int[]{0, 30, 60}) block(end, data, w2 * 0.966f, sy, w2 * 0.966f, yawU + deg);
+            }
+        }
+        // the rail is a little higher than the felt, like a padded edge
+        for (int side : new int[]{-1, 1}) {
+            Location edge = center.clone().add(n0.clone().multiply(side * (B + rim / 2))).add(0, TOP, 0);
+            block(edge, Material.BLACK_WOOL.createBlockData(), (float) (2 * half), 0.05f, rim, yawU);
         }
         // chairs (not at the dealer's spot)
-        for (int slot = 0; slot < 12; slot++) {
-            if (slot == 6) continue;
+        for (int slot = 0; slot < places; slot++) {
+            if (slot == dealerPlace) continue;
             Location c = place(slot, R, 0);
             block(c, Material.DARK_OAK_PLANKS.createBlockData(), 0.55f, 0.42f, 0.55f, (float) Math.toDegrees(angle(slot)));
             Location back = place(slot, R + 0.28, 0.42);
@@ -237,12 +323,7 @@ final class TableScene implements Listener {
             Location c = place(look.slot(), R, 0.5);
             if (look.human() && p != null) {
                 bodies.add(null);
-                seat = w.spawn(c, ItemDisplay.class, d -> d.setRotation(c.getYaw(), 0));
-                own(seat);
-                Location eye = c.clone();
-                eye.setY(center.getY());
-                p.teleport(eye);
-                seat.addPassenger(p);
+                sitIn(bodies.size() - 1, p);
             } else {
                 NpcBody b = NpcBody.sitter(c, 0.0, "cash:" + pid, Component.text(look.name(), look.color()), look.skin());
                 b.skin().setCustomNameVisible(false);
@@ -251,7 +332,7 @@ final class TableScene implements Listener {
             tags.add(text(place(look.slot(), R, 2.15), Component.text(look.name(), look.color())));
         }
         // the dealer stands at the head of the table
-        Location d = place(6, R - 0.15, 0);
+        Location d = place(dealerPlace, R - 0.15, 0);
         String name = plugin.getConfig().getString("poker.cash.dealer.name", "Jynxzi");
         dealer = w.spawn(d, Mannequin.class, m -> {
             m.customName(Component.text(name, NamedTextColor.GOLD).append(Component.text(" (dealer)", NamedTextColor.GRAY)));
@@ -269,6 +350,97 @@ final class TableScene implements Listener {
         own(dealer);
         w.playSound(center, Sound.BLOCK_WOOD_PLACE, 1f, 0.8f);
         w.spawnParticle(Particle.HAPPY_VILLAGER, center.clone().add(0, TOP + 0.3, 0), 30, 1.2, 0.2, 1.2);
+    }
+
+    // ================================================================ players coming and going
+
+    /** Puts a player in a seat's chair (the seat's bot body is already gone or never was). */
+    private void sitIn(int seatIndex, Player p) {
+        Location c = place(looks.get(seatIndex).slot(), R, 0.5);
+        ItemDisplay chair = w.spawn(c, ItemDisplay.class, d -> d.setRotation(c.getYaw(), 0));
+        own(chair);
+        chairs.put(p.getUniqueId(), chair);
+        seatOf.put(p.getUniqueId(), seatIndex);
+        BY_PLAYER.put(p.getUniqueId(), this);
+        Location eye = c.clone();
+        eye.setY(center.getY());
+        p.teleport(eye);
+        chair.addPassenger(p);
+    }
+
+    /** Another player takes over a bot's seat: the bot gets up, they sit down with their hands emptied. */
+    void seatPlayer(int seatIndex, Player p, SeatLook look) {
+        if (removed) return;
+        NpcBody b = bodies.get(seatIndex);
+        Location at = place(looks.get(seatIndex).slot(), R, 1);
+        if (b != null) b.remove();
+        bodies.set(seatIndex, null);
+        looks.set(seatIndex, look);
+        w.spawnParticle(Particle.POOF, at, 20, 0.3, 0.5, 0.3, 0.02);
+        stashHands(p);
+        sitIn(seatIndex, p);
+        if (seatIndex < tags.size()) tags.get(seatIndex).text(Component.text(look.name(), look.color()));
+        w.playSound(at, Sound.BLOCK_WOOD_PLACE, 1f, 1.1f);
+    }
+
+    /** A player leaves the table but the game goes on: their hands back, a bot back in the chair. */
+    void unseatPlayer(UUID id, SeatLook bot) {
+        Integer i = seatOf.remove(id);
+        BY_PLAYER.remove(id, this);
+        ItemDisplay chair = chairs.remove(id);
+        Player p = Bukkit.getPlayer(id);
+        if (p != null) {
+            standingUp.add(id);
+            if (chair != null) chair.removePassenger(p);
+            standingUp.remove(id);
+            restoreHands(plugin, p);
+        }
+        if (chair != null) {
+            chair.remove();
+            props.remove(chair);
+        }
+        if (removed || i == null) return;
+        looks.set(i, bot);
+        Location c = place(bot.slot(), R, 0.5);
+        NpcBody b = NpcBody.sitter(c, 0.0, "cash:" + pid, Component.text(bot.name(), bot.color()), bot.skin());
+        b.skin().setCustomNameVisible(false);
+        bodies.set(i, b);
+        if (i < tags.size()) tags.get(i).text(Component.text(bot.name(), bot.color()));
+        w.spawnParticle(Particle.POOF, c.clone().add(0, 0.5, 0), 20, 0.3, 0.5, 0.3, 0.02);
+    }
+
+    UUID tableId() {
+        return pid;
+    }
+
+    Location center() {
+        return center;
+    }
+
+    /** The table a piece of scenery belongs to ("cash:<id>" on every entity it spawned). */
+    static TableScene ofEntity(Entity e) {
+        String owner = NpcBody.ownerOf(e);
+        if (owner == null || !owner.startsWith("cash:")) return null;
+        for (TableScene t : new java.util.HashSet<>(BY_PLAYER.values())) {
+            if (!t.removed && owner.equals("cash:" + t.pid)) return t;
+        }
+        return null;
+    }
+
+    private List<Player> seatedPlayers() {
+        List<Player> l = new ArrayList<>();
+        for (UUID id : seatOf.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) l.add(p);
+        }
+        return l;
+    }
+
+    private Player playerAt(int seatIndex) {
+        for (Map.Entry<UUID, Integer> e : seatOf.entrySet()) {
+            if (e.getValue() == seatIndex) return Bukkit.getPlayer(e.getKey());
+        }
+        return null;
     }
 
     // ================================================================ cards
@@ -311,9 +483,9 @@ final class TableScene implements Listener {
     }
 
     /** Your cards, in your hands: first card right hand, second card left hand (null = empty hands). */
-    void yourCards(int[] hole) {
-        Player p = Bukkit.getPlayer(pid);
-        if (p == null) return;
+    void yourCards(UUID who, int[] hole) {
+        Player p = Bukkit.getPlayer(who);
+        if (p == null || !seatOf.containsKey(who)) return;
         PlayerInventory inv = p.getInventory();
         inv.setItem(inv.getHeldItemSlot(), hole == null ? null : card(hole[0]));
         inv.setItemInOffHand(hole == null ? null : card(hole[1]));
@@ -345,8 +517,8 @@ final class TableScene implements Listener {
             }
             boardCards.clear();
         }
-        float phi = (float) Math.atan2(Math.cos(theta0), Math.sin(theta0));
-        Quaternionf flat = new Quaternionf().rotateY(phi).rotateX((float) (-Math.PI / 2));
+        float ph = (float) Math.atan2(Math.cos(theta0), Math.sin(theta0));
+        Quaternionf flat = new Quaternionf().rotateY(ph).rotateX((float) (-Math.PI / 2));
         Vector rt = right();
         for (int k = boardCards.size(); k < cards.size(); k++) {
             Location at = center.clone().add(rt.clone().multiply((k - 2) * 0.34)).add(0, TOP + 0.03, 0);
@@ -360,6 +532,147 @@ final class TableScene implements Listener {
             w.spawnParticle(Particle.CRIT, at.clone().add(0, 0.1, 0), 4, 0.08, 0.02, 0.08, 0.02);
             if (k == cards.size() - 1) w.playSound(at, Sound.ITEM_BOOK_PAGE_TURN, 1f, 1.3f);
         }
+    }
+
+    /** A hand turned face up on the felt in front of its seat (a showdown). Cleared at the next deal. */
+    void showHand(int seatIndex, int[] hole) {
+        if (removed || seatIndex >= looks.size()) return;
+        double a = angle(looks.get(seatIndex).slot());
+        float ph = (float) Math.atan2(Math.cos(a), Math.sin(a));
+        Quaternionf flat = new Quaternionf().rotateY(ph).rotateX((float) (-Math.PI / 2));
+        Location mid = place(looks.get(seatIndex).slot(), R - 0.9, TOP + 0.035);
+        Vector side = tangent(looks.get(seatIndex).slot());
+        for (int k = 0; k < 2; k++) {
+            Location at = mid.clone().add(side.clone().multiply(k == 0 ? -0.15 : 0.15));
+            int c = hole[k];
+            ItemDisplay d = w.spawn(at, ItemDisplay.class, x -> {
+                x.setItemStack(card(c));
+                x.setTransformation(new Transformation(new Vector3f(), flat, new Vector3f(0.36f, 0.36f, 0.36f), new Quaternionf()));
+            });
+            own(d);
+            shownCards.add(d);
+        }
+        w.playSound(mid, Sound.ITEM_BOOK_PAGE_TURN, 0.8f, 1.1f);
+    }
+
+    private void clearShown() {
+        for (ItemDisplay d : shownCards) {
+            d.remove();
+            props.remove(d);
+        }
+        shownCards.clear();
+    }
+
+    // ---------------------------------------------------------------- chips on the felt
+
+    private static final Material[] CHIP_COLORS = {Material.BLACK_CONCRETE, Material.LIME_CONCRETE,
+            Material.RED_CONCRETE, Material.WHITE_CONCRETE};
+    private static final int[] CHIP_VALUES = {100, 25, 5, 1};
+    private static final float CHIP_H = 0.016f, CHIP_W = 0.1f;
+    private final Map<Integer, BlockDisplay[]> stackChips = new HashMap<>();
+    private final Map<Integer, BlockDisplay[]> betChips = new HashMap<>();
+    private final Map<Integer, String> chipsShown = new HashMap<>();
+    private BlockDisplay dealerButton, sbButton, bbButton;
+    private TextDisplay dealerLabel, sbLabel, bbLabel;
+
+    /** Each seat's stack as columns of chips in front of them, and what they've bet pushed out in front of that. */
+    void chips(int[] stacks, int[] bets) {
+        if (removed) return;
+        for (int i = 0; i < looks.size() && i < stacks.length; i++) {
+            String key = stacks[i] + "/" + bets[i];
+            if (key.equals(chipsShown.get(i))) continue;
+            chipsShown.put(i, key);
+            int slot = looks.get(i).slot();
+            Vector t = tangent(slot);
+            // the stack: up to four columns (black 100s, green 25s, red 5s, white 1s), right of their cards
+            BlockDisplay[] cols = stackChips.computeIfAbsent(i, k -> new BlockDisplay[4]);
+            int left = stacks[i];
+            for (int c = 0; c < 4; c++) {
+                int n = Math.min(30, left / CHIP_VALUES[c]);
+                left -= n * CHIP_VALUES[c];
+                if (c == 0 && left >= 100) n = 30; // a monster stack still fits
+                Location at = place(slot, R - 0.6 - (c / 2) * 0.12, TOP + 0.02).add(t.clone().multiply(0.16 + (c % 2) * 0.12));
+                cols[c] = column(cols[c], at, CHIP_COLORS[c], n);
+            }
+            // the bet: two columns, pushed in towards the middle
+            BlockDisplay[] bc = betChips.computeIfAbsent(i, k -> new BlockDisplay[2]);
+            int b = bets[i];
+            int big = Math.min(20, b / 25), small = Math.min(20, (b - big * 25 + 4) / 5);
+            if (b > 0 && big == 0 && small == 0) small = 1;
+            Location bAt = place(slot, R - 1.12, TOP + 0.02).add(t.clone().multiply(-0.06));
+            bc[0] = column(bc[0], bAt, Material.LIME_CONCRETE, big);
+            bc[1] = column(bc[1], bAt.clone().add(t.clone().multiply(0.12)), Material.RED_CONCRETE, small);
+        }
+    }
+
+    /** A column of n chips (n = 0 hides it). */
+    private BlockDisplay column(BlockDisplay d, Location at, Material m, int n) {
+        float h = n * CHIP_H;
+        Transformation tf = new Transformation(new Vector3f(-CHIP_W / 2, 0, -CHIP_W / 2), new Quaternionf(),
+                new Vector3f(n == 0 ? 0 : CHIP_W, n == 0 ? 0 : h, n == 0 ? 0 : CHIP_W), new Quaternionf());
+        if (d == null || !d.isValid()) {
+            Location l = at.clone();
+            l.setYaw(0);
+            l.setPitch(0);
+            d = w.spawn(l, BlockDisplay.class, x -> {
+                x.setBlock(m.createBlockData());
+                x.setInterpolationDuration(4);
+                x.setTransformation(tf);
+            });
+            own(d);
+        } else {
+            d.setInterpolationDelay(0);
+            d.setTransformation(tf);
+        }
+        return d;
+    }
+
+    /** The dealer button and the blinds' markers, in front of whoever has them this hand. */
+    void buttons(int dealerSeat, int sbSeat, int bbSeat) {
+        if (removed) return;
+        dealerButton = marker(dealerButton, dealerSeat, -0.24, Material.WHITE_CONCRETE);
+        sbButton = marker(sbButton, sbSeat, -0.46, Material.LIGHT_BLUE_CONCRETE);
+        bbButton = marker(bbButton, bbSeat, -0.46, Material.YELLOW_CONCRETE);
+        dealerLabel = label(dealerLabel, dealerSeat, -0.24, Component.text("D", NamedTextColor.WHITE));
+        sbLabel = label(sbLabel, sbSeat, -0.46, Component.text("SB", NamedTextColor.AQUA));
+        bbLabel = label(bbLabel, bbSeat, -0.46, Component.text("BB", NamedTextColor.YELLOW));
+    }
+
+    private Location markerAt(int seatIndex, double side) {
+        int slot = looks.get(seatIndex).slot();
+        return place(slot, R - 0.62, TOP + 0.02).add(tangent(slot).multiply(side));
+    }
+
+    private BlockDisplay marker(BlockDisplay d, int seatIndex, double side, Material m) {
+        if (seatIndex < 0 || seatIndex >= looks.size()) return d;
+        Location at = markerAt(seatIndex, side);
+        at.setYaw(0);
+        at.setPitch(0);
+        if (d == null || !d.isValid()) {
+            d = w.spawn(at, BlockDisplay.class, x -> {
+                x.setBlock(m.createBlockData());
+                x.setTeleportDuration(6);
+                x.setTransformation(new Transformation(new Vector3f(-0.09f, 0, -0.09f), new Quaternionf(),
+                        new Vector3f(0.18f, 0.025f, 0.18f), new Quaternionf()));
+            });
+            own(d);
+        } else {
+            d.teleport(at);
+        }
+        return d;
+    }
+
+    private TextDisplay label(TextDisplay d, int seatIndex, double side, Component c) {
+        if (seatIndex < 0 || seatIndex >= looks.size()) return d;
+        Location at = markerAt(seatIndex, side).add(0, 0.12, 0);
+        if (d == null || !d.isValid()) {
+            d = text(at, c);
+            d.setTeleportDuration(6);
+            d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.4f, 0.4f, 0.4f), new Quaternionf()));
+        } else {
+            d.teleport(at);
+        }
+        return d;
     }
 
     void pot(int chips) {
@@ -382,6 +695,7 @@ final class TableScene implements Listener {
 
     /** The dealer flicks two cards to everyone still in. */
     void deal(List<Integer> seatsIn) {
+        clearShown();
         if (dealer == null || !dealer.isValid()) return;
         dealer.swingMainHand();
         Location from = dealer.getLocation().add(0, 1.1, 0);
@@ -420,12 +734,11 @@ final class TableScene implements Listener {
             ItemStack chip = new ItemStack(i % 3 == 0 ? Material.EMERALD : Material.GOLD_NUGGET);
             Bukkit.getScheduler().runTaskLater(plugin, () -> fling(f, to, chip, 8, 0.35f), i);
         }
-        if (!look.human()) {
+        Player p = look.human() ? playerAt(seatIndex) : null;
+        if (p == null) {
             w.playSound(to, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.2f);
             return;
         }
-        Player p = Bukkit.getPlayer(pid);
-        if (p == null) return;
         Location me = p.getLocation().add(0, 1.2, 0);
         w.spawnParticle(Particle.TOTEM_OF_UNDYING, me, big ? 160 : 70, 0.6, 0.8, 0.6, 0.5);
         w.spawnParticle(Particle.HAPPY_VILLAGER, me, 30, 0.8, 0.8, 0.8);
@@ -462,9 +775,8 @@ final class TableScene implements Listener {
 
     /** A line from the dealer (only you see it). */
     void dealerSays(String line) {
-        Player p = Bukkit.getPlayer(pid);
-        if (p == null || dealer == null) return;
-        p.sendMessage(Component.text("<", NamedTextColor.GRAY).append(Component.text(
+        if (dealer == null) return;
+        for (Player p : seatedPlayers()) p.sendMessage(Component.text("<", NamedTextColor.GRAY).append(Component.text(
                 plugin.getConfig().getString("poker.cash.dealer.name", "Jynxzi"), NamedTextColor.GOLD))
                 .append(Component.text("> ", NamedTextColor.GRAY)).append(Component.text(line, NamedTextColor.WHITE)));
         dealer.swingMainHand();
@@ -477,7 +789,7 @@ final class TableScene implements Listener {
         int slot = inv.getHeldItemSlot();
         ItemStack main = inv.getItem(slot), off = inv.getItemInOffHand();
         DataStore d = plugin.data();
-        String base = "poker.stash." + pid + ".";
+        String base = "poker.stash." + p.getUniqueId() + ".";
         d.set(base + "slot", slot);
         d.set(base + "main", encode(main));
         d.set(base + "off", encode(off));
@@ -526,12 +838,19 @@ final class TableScene implements Listener {
     void remove() {
         if (removed) return;
         removed = true;
-        BY_PLAYER.remove(pid, this);
-        Player p = Bukkit.getPlayer(pid);
-        if (p != null) {
-            if (seat != null) seat.removePassenger(p);
-            restoreHands(plugin, p);
+        for (UUID id : new ArrayList<>(seatOf.keySet())) {
+            BY_PLAYER.remove(id, this);
+            Player p = Bukkit.getPlayer(id);
+            ItemDisplay chair = chairs.get(id);
+            if (p != null) {
+                standingUp.add(id);
+                if (chair != null) chair.removePassenger(p);
+                standingUp.remove(id);
+                restoreHands(plugin, p);
+            }
         }
+        seatOf.clear();
+        chairs.clear();
         for (NpcBody b : bodies) if (b != null) b.remove();
         for (Entity e : props) {
             if (e.isValid()) e.remove();
@@ -557,6 +876,10 @@ final class TableScene implements Listener {
         center = null;
         theta0 = 0;
         looks = null;
+        places = dealerPlace = 0;
+        A = B = 0;
+        phi = new double[0];
+        u = n0 = new Vector();
     }
 
     private static boolean at(Entity e) {
@@ -567,7 +890,8 @@ final class TableScene implements Listener {
     public void onDismount(EntityDismountEvent e) {
         if (!at(e.getEntity())) return;
         TableScene t = BY_PLAYER.get(e.getEntity().getUniqueId());
-        if (t != null && !t.removed && e.getDismounted() == t.seat) {
+        if (t != null && !t.removed && !t.standingUp.contains(e.getEntity().getUniqueId())
+                && t.chairs.get(e.getEntity().getUniqueId()) == e.getDismounted()) {
             e.setCancelled(true);
             ((Player) e.getEntity()).sendActionBar(Component.text("Cash out between hands to leave the table.", NamedTextColor.YELLOW));
             CashTable.reopen((Player) e.getEntity());
@@ -608,7 +932,14 @@ final class TableScene implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onInteractEntity(PlayerInteractEntityEvent e) {
-        if (!seated(e.getPlayer())) return;
+        if (!seated(e.getPlayer())) {
+            // right-click someone at a table you're not at: ask to sit in
+            TableScene t = ofEntity(e.getRightClicked());
+            if (t == null) return;
+            e.setCancelled(true);
+            if (e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) CashTable.requestJoin(e.getPlayer(), t.pid);
+            return;
+        }
         e.setCancelled(true);
         CashTable.reopen(e.getPlayer());
     }

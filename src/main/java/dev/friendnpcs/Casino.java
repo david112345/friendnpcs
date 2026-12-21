@@ -27,7 +27,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class Casino implements InventoryHolder {
 
     private static final int[] REELS = {12, 13, 14};
-    private static final int BET_1 = 18, BET_5 = 19, BET_16 = 20, SPIN = 22, POKER = 24, CASH = 25, POD = 26, INFO = 4;
+    private static final int BET_1 = 18, BET_5 = 19, BET_16 = 20, SPIN = 22, POKER = 24, CASH = 25, POD = 26, INFO = 4, LIFE = 16;
 
     enum Symbol {
         CHERRIES(Material.SWEET_BERRIES, null, "Cherries", 40, 3),
@@ -127,9 +127,16 @@ public final class Casino implements InventoryHolder {
                         + cfg.getInt("poker.buy-in-emeralds", 32) + " emeralds",
                 "Needs " + cfg.getInt("poker.friendship-needed", 60) + " friendship",
                 "Alex: \"I don't lose.\"")));
+        if (cfg.getBoolean("poker.life.enabled", true)) {
+            boolean broke = viewer != null && Poker.broke(FriendNPCsPlugin.get(), viewer);
+            inv.setItem(LIFE, button(broke ? Material.WITHER_SKELETON_SKULL : Material.SKELETON_SKULL, "Bet Your Life", broke
+                    ? List.of("No emeralds? Bet your life against his.", "Heads-up Hold'em vs Alex.",
+                        "Lose: Alex kills you.", "Win: Alex dies and drops " + cfg.getInt("poker.life.reward-emeralds", 40) + " emeralds.")
+                    : List.of("Only for people who can't afford a buy-in.", "Alex: \"you've got emeralds. play for those.\"")));
+        }
         boolean open = viewer != null && CashTable.unlocked(FriendNPCsPlugin.get(), viewer);
-        inv.setItem(CASH, button(open ? Material.EMERALD_BLOCK : Material.GRAY_DYE, "Cash Game: Alex + his 9", open
-                ? List.of("Full-table Hold'em for emeralds.", "You vs Alex and all 9 girls.",
+        inv.setItem(CASH, button(open ? Material.EMERALD_BLOCK : Material.GRAY_DYE, "Cash Game: Alex + the girls", open
+                ? List.of("Full-table Hold'em for emeralds.", "You vs Alex and six of his girls.", "Friends can sit in for a girl.",
                         "Buy-in: " + cfg.getInt("poker.cash.buy-in-emeralds", 32) + " emeralds. Cash out any time between hands.",
                         "They don't cheat. They're just good.")
                 : List.of("Locked.", "Play Alex at the High Stakes table once first.")));
@@ -167,6 +174,10 @@ public final class Casino implements InventoryHolder {
             case POKER -> {
                 p.closeInventory();
                 Poker.sitDown(FriendNPCsPlugin.get(), p, alex);
+            }
+            case LIFE -> {
+                p.closeInventory();
+                Poker.offerLife(FriendNPCsPlugin.get(), p, alex);
             }
             case CASH -> {
                 p.closeInventory();

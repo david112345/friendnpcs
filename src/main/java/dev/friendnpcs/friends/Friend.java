@@ -572,6 +572,24 @@ public abstract class Friend {
         respawnAtMs = System.currentTimeMillis() + plugin.getConfig().getInt("knockout.respawn-seconds", 300) * 1000L;
     }
 
+    /** Killed for real (Alex losing his life at poker): last words, a body hitting the floor, back in a while. */
+    public void slain(Player by, String lastWords, List<ItemStack> drops) {
+        if (body == null) return;
+        Location l = body.location();
+        if (lastWords != null) say(lastWords);
+        l.getWorld().strikeLightningEffect(l);
+        l.getWorld().spawnParticle(Particle.SOUL, l.clone().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.03);
+        l.getWorld().spawnParticle(Particle.POOF, l.clone().add(0, 1, 0), 30, 0.4, 0.6, 0.4, 0.02);
+        l.getWorld().playSound(l, Sound.ENTITY_PLAYER_DEATH, 1.2f, 0.9f);
+        l.getWorld().playSound(l, Sound.BLOCK_BELL_USE, 1f, 0.5f);
+        for (ItemStack drop : drops) {
+            if (drop != null && !drop.getType().isAir()) l.getWorld().dropItemNaturally(l, drop);
+        }
+        despawn();
+        hurt = 0;
+        respawnAtMs = System.currentTimeMillis() + plugin.getConfig().getInt("knockout.respawn-seconds", 300) * 1000L;
+    }
+
     protected void onKnockedOut(Player p) {}
 
     protected abstract List<ItemStack> knockoutLoot();
@@ -587,6 +605,7 @@ public abstract class Friend {
     }
 
     public static int countItems(PlayerInventory inv, Items.Kind kind) {
+        if (kind == null) return 0; // never count (or take) plain vanilla items by mistake
         int n = 0;
         for (ItemStack s : inv.getStorageContents()) if (Items.is(s, kind)) n += s.getAmount();
         ItemStack off = inv.getItemInOffHand();
@@ -595,6 +614,7 @@ public abstract class Friend {
     }
 
     public static void removeItems(PlayerInventory inv, Items.Kind kind, int amount) {
+        if (kind == null) return;
         ItemStack[] contents = inv.getStorageContents();
         for (int i = 0; i < contents.length && amount > 0; i++) {
             ItemStack s = contents[i];

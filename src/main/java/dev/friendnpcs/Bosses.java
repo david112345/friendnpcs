@@ -675,12 +675,40 @@ public final class Bosses implements Listener {
         if (owner != null && owner.startsWith("boss:")) e.setCancelled(true);
     }
 
+    /** Boss hits are huge; vanilla would grind your armor to nothing in one fight. In a fight, armor doesn't wear. */
+    @EventHandler(ignoreCancelled = true)
+    public void onArmorWear(org.bukkit.event.player.PlayerItemDamageEvent e) {
+        if (plugin.getConfig().getBoolean("bosses.armor-wears", false)) return;
+        Player p = e.getPlayer();
+        boolean fighting = false;
+        for (BossFight f : fights.values()) fighting |= f.isFighter(p);
+        if (!fighting) return;
+        ItemStack it = e.getItem();
+        for (ItemStack worn : p.getInventory().getArmorContents()) {
+            if (worn != null && worn.equals(it)) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getPlayer();
         String by = lastHitBy.remove(p.getUniqueId());
         for (BossFight f : fights.values()) {
             if (f.isFighter(p)) {
+                if (plugin.getConfig().getBoolean("bosses.keep-inventory", true)) {
+                    // dying to a boss doesn't cost you your stuff: you keep everything, XP included
+                    e.setKeepInventory(true);
+                    e.getDrops().clear();
+                    e.setKeepLevel(true);
+                    e.setDroppedExp(0);
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        if (p.isOnline()) p.sendMessage(Component.text("You kept your inventory. Boss fights never take your stuff.",
+                                NamedTextColor.GRAY));
+                    }, 30L);
+                }
                 f.leave(p, null);
                 if (by != null) e.deathMessage(Component.text(p.getName() + " was destroyed by " + by, NamedTextColor.RED));
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {

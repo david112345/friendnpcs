@@ -101,15 +101,37 @@ get the keys plus your buy-in back. Lose and the buy-in's gone. Alex is very goo
 the odds, bets hard and bluffs. He can't see your cards, but you can watch his face: it reacts to
 his cards, the board and your bets. It's honest most of the time, not always. A grin almost always
 means a monster; sweating usually means he's weak or bluffing. The deck is four-colour: spades
-white, hearts red, diamonds blue, clubs green.
+white, hearts red, diamonds blue, clubs green. Bets are made with a slider (any amount from the
+minimum raise to all in), plus Pot and All in buttons. Alex takes longer over close decisions
+(up to 10 seconds) and snaps off easy ones, with the odd random snap or tank so the clock doesn't
+give him away.
+
+**Bet Your Life.** Can't afford any buy-in? The casino's skull button (or the [Bet your life] link
+Alex sends when you come up short) puts your life against his: heads-up Hold'em, same rules as
+High Stakes, no buy-in. Lose all your chips and Alex's finisher kills you. Take all of his and
+Alex dies: lightning, his last words, and he drops his life savings (40 emeralds), then comes
+back after the knockout timer. Walking away halfway counts as losing. Survival mode only.
 
 **Cash Game.** After your first High Stakes game, the casino's Cash Game button opens (once you've
 won his car, the High Stakes button takes you there too, since he won't put the car up again): full-table
-no-limit Hold'em for emeralds, you against Alex and all 9 of his girls, at a real table that appears
-in front of you. Everyone sits in a circle round it, Jynxzi deals in a suit (name and skin are under
+no-limit Hold'em for emeralds, you against Alex and six of his girls (`poker.cash.table-girls`), at
+a real oval poker table that appears in front of you. Everyone sits in a circle round it, Jynxzi deals in a suit (name and skin are under
 `poker.cash.dealer`), and you hold your two cards in your hands, right and left. The board is laid on
 the felt, name tags over each seat show stacks and what everyone just did, and chips slide to whoever
-wins the pot (sparkles, chimes and fireworks when it's you). The menu only pops up on your turn. Your
+wins the pot (sparkles, chimes and fireworks when it's you). Every seat has its chips stacked in
+front of it (black 100s, green 25s, red 5s, white 1s) and its bet pushed out towards the middle,
+and the dealer button and the SB/BB markers move round each hand. The menu only pops up on your
+turn; bet with the slider. The bots think for longer on close decisions (up to 10 seconds). After
+every hand you get a summary of what happened (who won, with what, who they beat, why a pot was
+split, or who everyone folded to), every hand that went to showdown is turned face up on the felt
+and listed, and Jynxzi has something to say about it.
+
+**Friends can sit in.** When you sit down, players nearby get a [Sit in] link, and anyone can
+right-click a girl at the table. They pay the same buy-in and take one of the girls' seats from the
+next hand (up to seven players at a full table). Everyone gets their own menu on their turn; with more than one
+player a turn times out after 45 seconds (check or fold) and the next hand starts once everyone
+clicks Ready, or after 20 seconds. Cash out and the girl sits back down; the table packs up when
+the last player leaves. Your
 own hand items are put aside while you play and handed back when you leave. Buy in for 32 emeralds
 (1000 chips), cash out between hands at the same rate. This Alex is a lot harder: he reads what your betting says you're holding, and he keeps
 notes on how you play (how often you raise, bluff, or fold to a bet) from game to game and plays
@@ -169,7 +191,8 @@ friend's unique item:
 | Landon, the Algorithm | Landon's Stash: Regeneration, Absorption and Resistance, never runs out |
 
 Every win also gives 4 tokens, diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
-tokens are gone. `/friends` shows hints as your friendship grows.
+tokens are gone. Your armor doesn't wear down during a fight (boss hits are huge and would shred
+it), and dying in one keeps your inventory and XP (`bosses.armor-wears`, `bosses.keep-inventory`). `/friends` shows hints as your friendship grows.
 
 **The Honey Keeper.** Not one of the boys: a villager in love with honey, slow-jam R&B style. He
 shows up the first time anyone bottles (or shears) a full beehive, with a swarm of bees, and lives

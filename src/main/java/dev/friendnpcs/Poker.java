@@ -50,6 +50,7 @@ public final class Poker implements Listener {
     private final Friend alex;
     private final UUID pid;
     private final int stakeTokens, stakeEmeralds;
+    private final boolean life; // your life against his: no buy-in, the loser dies
 
     // match
     private int you, him;              // chips behind
@@ -91,9 +92,15 @@ public final class Poker implements Listener {
         alex = null;
         pid = null;
         stakeTokens = stakeEmeralds = 0;
+        life = false;
     }
 
     private Poker(FriendNPCsPlugin plugin, Friend alex, Player p, int tokens, int emeralds) {
+        this(plugin, alex, p, tokens, emeralds, false);
+    }
+
+    private Poker(FriendNPCsPlugin plugin, Friend alex, Player p, int tokens, int emeralds, boolean life) {
+        this.life = life;
         this.plugin = plugin;
         this.alex = alex;
         this.pid = p.getUniqueId();
@@ -125,7 +132,8 @@ public final class Poker implements Listener {
             if (p != null) {
                 t.refund(p);
                 p.closeDialog();
-                p.sendMessage(Component.text("The poker game got called off. Your buy-in was returned.", NamedTextColor.GRAY));
+                p.sendMessage(Component.text(t.life ? "The game got called off. You both get to live. For now."
+                        : "The poker game got called off. Your buy-in was returned.", NamedTextColor.GRAY));
             }
         }
         TABLES.clear();
@@ -152,7 +160,7 @@ public final class Poker implements Listener {
         if (carKey != null && Friend.countItems(p.getInventory(), carKey) > 0) {
             // you already won his car: no rematch for it, but the cash game is always open
             plugin.data().set("poker.played." + p.getUniqueId(), 1);
-            p.sendMessage(Component.text("<Alex> you already took my car. let me heal. ...fine. cash game. me and the 9. emeralds only.",
+            p.sendMessage(Component.text("<Alex> you already took my car. let me heal. ...fine. cash game. me and the girls. emeralds only.",
                     NamedTextColor.GREEN));
             CashTable.sitDown(plugin, p, alex);
             return;
@@ -166,6 +174,7 @@ public final class Poker implements Listener {
                     + String.join(", ", missing), NamedTextColor.GREEN));
             p.sendMessage(Component.text("(Buy-in is lost if you lose. Win and you get it back, plus his car keys.)",
                     NamedTextColor.GRAY));
+            lifeHint(plugin, p, alex);
             return;
         }
         Friend.removeItems(p.getInventory(), Items.Kind.CIVIC_KEY, tokens);
@@ -179,7 +188,85 @@ public final class Poker implements Listener {
     }
 
     private void refund(Player p) {
-        Friend.give(p, Items.create(Items.Kind.CIVIC_KEY, stakeTokens), new ItemStack(Material.EMERALD, stakeEmeralds));
+        if (stakeTokens > 0) Friend.give(p, Items.create(Items.Kind.CIVIC_KEY, stakeTokens));
+        if (stakeEmeralds > 0) Friend.give(p, new ItemStack(Material.EMERALD, stakeEmeralds));
+    }
+
+    // ================================================================ your life against his
+
+    /** Fewer emeralds than any buy-in: the only thing left to bet is yourself. */
+    public static boolean broke(FriendNPCsPlugin plugin, Player p) {
+        var cfg = plugin.getConfig();
+        int cheapest = Math.min(cfg.getInt("poker.cash.buy-in-emeralds", 32), cfg.getInt("poker.buy-in-emeralds", 32));
+        return Friend.countPlain(p.getInventory(), Material.EMERALD) < cheapest;
+    }
+
+    /** A clickable "or bet your life" line, for players who can't afford anything. */
+    static void lifeHint(FriendNPCsPlugin plugin, Player p, Friend alex) {
+        if (!plugin.getConfig().getBoolean("poker.life.enabled", true) || !broke(plugin, p)) return;
+        UUID id = p.getUniqueId();
+        p.sendMessage(Component.text("<Alex> or... no emeralds? bet your life. ", NamedTextColor.GREEN)
+                .append(Component.text("[Bet your life]", NamedTextColor.DARK_RED).decorate(TextDecoration.BOLD)
+                        .clickEvent(net.kyori.adventure.text.event.ClickEvent.callback(a -> {
+                            Player pl = Bukkit.getPlayer(id);
+                            if (pl != null) offerLife(plugin, pl, alex);
+                        }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build()))));
+    }
+
+    /** Asks first. It's your life. */
+    public static void offerLife(FriendNPCsPlugin plugin, Player p, Friend alex) {
+        if (seated(p)) {
+            reopen(p);
+            return;
+        }
+        if (CashTable.seated(p)) {
+            CashTable.reopen(p);
+            return;
+        }
+        if (!plugin.getConfig().getBoolean("poker.life.enabled", true)) return;
+        if (!broke(plugin, p)) {
+            p.sendMessage(Component.text("<Alex> you've got emeralds. play for those. lives are for broke people",
+                    NamedTextColor.GREEN));
+            return;
+        }
+        if (p.getGameMode() != org.bukkit.GameMode.SURVIVAL && p.getGameMode() != org.bukkit.GameMode.ADVENTURE) {
+            p.sendMessage(Component.text("<Alex> you can't bet a life you can't lose. survival mode or nothing",
+                    NamedTextColor.GREEN));
+            return;
+        }
+        if (alex == null || !alex.isSpawned()) {
+            p.sendMessage(Component.text("Alex isn't here to take the bet.", NamedTextColor.GRAY));
+            return;
+        }
+        int reward = plugin.getConfig().getInt("poker.life.reward-emeralds", 40);
+        var nl = Component.newline();
+        Component body = Component.text().append(Component.text("Your life against Alex's.", NamedTextColor.RED)
+                        .decorate(TextDecoration.BOLD)).append(nl).append(nl)
+                .append(Component.text("Heads-up Hold'em, same rules as High Stakes. No buy-in. No cheating.", NamedTextColor.GRAY)).append(nl)
+                .append(Component.text("Lose all your chips and Alex kills you. Your stuff drops where you die.", NamedTextColor.GRAY)).append(nl)
+                .append(Component.text("Take all of his and Alex dies. He drops his life savings (" + reward
+                        + " emeralds) and comes back in a few minutes.", NamedTextColor.GRAY)).append(nl)
+                .append(Component.text("Walking away halfway counts as losing.", NamedTextColor.GRAY)).append(nl).append(nl)
+                .append(Component.text("Alex: \"you sure? I've never lost a life game. mostly because nobody's played one\"",
+                        NamedTextColor.GREEN)).build();
+        List<Button> b = new ArrayList<>();
+        b.add(new Button("Bet my life", pl -> startLife(plugin, pl, alex)));
+        b.add(new Button("Nevermind", pl -> pl.closeDialog()));
+        render(p, Component.text("Bet Your Life", NamedTextColor.DARK_RED), List.of(body), b, null);
+    }
+
+    private static void startLife(FriendNPCsPlugin plugin, Player p, Friend alex) {
+        if (seated(p) || CashTable.seated(p) || !broke(plugin, p) || alex == null || !alex.isSpawned()) {
+            p.closeDialog();
+            return;
+        }
+        Poker t = new Poker(plugin, alex, p, 0, 0, true);
+        TABLES.put(p.getUniqueId(), t);
+        p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.5f, 1.4f);
+        alex.say(pick("bet. your life, my life. let's see who's got more to lose",
+                "okay. if I lose, tell the 9 I loved them. I won't lose though",
+                "life for a life. this is the most fun I've had all week"));
+        t.newHand();
     }
 
     private Player player() {
@@ -311,7 +398,12 @@ public final class Poker implements Listener {
         show();
         if (!yourTurn) {
             int v = version;
-            long delay = 15 + ThreadLocalRandom.current().nextInt(25);
+            // he takes longer over the close ones
+            int call = toCall(false), potNow = pot + yourBet + hisBet;
+            double eq = equity(his, null, 150), odds = call == 0 ? 0 : call / (double) (potNow + call);
+            double close = call > 0 ? 1 - Math.abs(eq - odds) / 0.18 : 1 - Math.abs(eq - 0.55) / 0.25;
+            long delay = CashTable.thinkTicks(close, call / (double) Math.max(1, him), true,
+                    street == 0 && call > 0 && eq < odds - 0.15);
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 Runnable move = () -> {
                     if (TABLES.get(pid) == this && version == v && !yourTurn && !handOver) alexMoves();
@@ -412,6 +504,10 @@ public final class Poker implements Listener {
         TABLES.remove(pid);
         Player p = player();
         if (p == null) return;
+        if (life) {
+            endLife(p, youWon);
+            return;
+        }
         if (youWon) {
             refund(p);
             Items.Kind key = plugin.cars() == null ? null : plugin.cars().keyOf("alex");
@@ -430,8 +526,50 @@ public final class Poker implements Listener {
         }
     }
 
+    private void endLife(Player p, boolean youWon) {
+        if (youWon) {
+            p.sendMessage(Component.text("You took all of Alex's chips. And his life.", NamedTextColor.GOLD));
+            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 0.7f);
+            int reward = plugin.getConfig().getInt("poker.life.reward-emeralds", 40);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                p.closeDialog();
+                alex.slain(p, pick("no. no no no. I had outs. tell the 9 to split the Zyn evenly",
+                                "gg. ...that was my life. that was my actual life",
+                                "rigged. I'm coming back. I always come back"),
+                        List.of(new ItemStack(Material.EMERALD, Math.max(1, reward))));
+            }, 30L);
+        } else {
+            p.sendMessage(Component.text("Alex took all your chips. Now he takes the rest.", NamedTextColor.DARK_RED));
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                p.closeDialog();
+                collect(p);
+            }, 30L);
+        }
+    }
+
+    /** Alex collects on the bet: his finisher (or a plain death if that can't run). */
+    private void collect(Player p) {
+        if (p == null || !p.isOnline() || p.isDead()) return;
+        if (plugin.retaliation() != null && alex.isSpawned()) plugin.retaliation().execute(alex, p);
+        else p.setHealth(0);
+    }
+
     private void forfeit(Player p) {
         if (TABLES.get(pid) != this) return;
+        if (life) {
+            TABLES.remove(pid);
+            Player pl = p != null ? p : player();
+            if (pl == null) return;
+            pl.closeDialog();
+            alex.say(pick("walking out of a life game? that's not how this works", "nah. you bet it. I'm collecting"));
+            if (p == null) {
+                pl.setHealth(0); // left the server mid-game
+            } else {
+                pl.sendMessage(Component.text("You walked away from a life game. Alex collects.", NamedTextColor.DARK_RED));
+                collect(pl);
+            }
+            return;
+        }
         TABLES.remove(pid);
         if (p != null) {
             p.closeDialog();
@@ -536,6 +674,36 @@ public final class Poker implements Listener {
 
     static String handName(int score) {
         return CATEGORY[score >>> 20];
+    }
+
+    private static final String[] RANK_ONE = {"Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+            "Jack", "Queen", "King", "Ace"};
+    private static final String[] RANK_MANY = {"Twos", "Threes", "Fours", "Fives", "Sixes", "Sevens", "Eights", "Nines",
+            "Tens", "Jacks", "Queens", "Kings", "Aces"};
+
+    /** The full name of a hand: "two pair, Kings and 7s", "a flush, Ace high". */
+    static String describe(int score) {
+        int cat = score >>> 20, k = score & 0xFFFFF;
+        int r1 = (k >> 16) & 15, r2 = (k >> 12) & 15;
+        return switch (cat) {
+            case 8 -> k == 12 ? "a royal flush" : "a straight flush, " + RANK_ONE[k] + " high";
+            case 7 -> "four " + RANK_MANY[r1];
+            case 6 -> "a full house, " + RANK_MANY[r1] + " full of " + RANK_MANY[r2];
+            case 5 -> "a flush, " + RANK_ONE[r1] + " high";
+            case 4 -> "a straight, " + RANK_ONE[k] + " high";
+            case 3 -> "three " + RANK_MANY[r1];
+            case 2 -> "two pair, " + RANK_MANY[r1] + " and " + RANK_MANY[r2];
+            case 1 -> "a pair of " + RANK_MANY[r1];
+            default -> RANK_ONE[r1] + " high";
+        };
+    }
+
+    /** The best five-card hand on the board alone (for "the board plays"). */
+    static int boardOnly(List<Integer> board) {
+        if (board.size() < 5) return -1;
+        int[] five = new int[5];
+        for (int i = 0; i < 5; i++) five[i] = board.get(i);
+        return rank5(five);
     }
 
     /** Best five of the two hole cards plus the board. Higher is better. */
@@ -691,9 +859,11 @@ public final class Poker implements Listener {
         List<Component> body = List.of(t.build());
 
         List<Button> buttons = new ArrayList<>();
+        CashTable.Slider slider = null;
         int v = version;
         if (matchOver) {
-            buttons.add(new Button(you > 0 ? "Take the keys" : "Walk away", pl -> pl.closeDialog()));
+            if (life) buttons.add(new Button(you > 0 ? "Watch him go" : "Accept it", null));
+            else buttons.add(new Button(you > 0 ? "Take the keys" : "Walk away", pl -> pl.closeDialog()));
         } else if (handOver) {
             buttons.add(new Button("Next hand", pl -> {
                 if (version == v) newHand();
@@ -712,19 +882,28 @@ public final class Poker implements Listener {
                 buttons.add(new Button("Check", pl -> mine(v, Act.CHECK, 0)));
             }
             if (you > call && him > 0) {
-                String word = maxBet == 0 ? "Bet " : "Raise ";
+                String word = maxBet == 0 ? "Bet" : "Raise to";
                 int halfTo = Math.min(allInTo, Math.max(minTo, maxBet + call + potNow / 2));
                 int potTo = Math.min(allInTo, Math.max(minTo, maxBet + call + potNow));
-                if (minTo < allInTo) buttons.add(new Button(word + minTo, pl -> mine(v, Act.RAISE, minTo)));
-                if (halfTo > minTo && halfTo < allInTo) buttons.add(new Button(word + halfTo + " (½ pot)", pl -> mine(v, Act.RAISE, halfTo)));
-                if (potTo > halfTo && potTo < allInTo) buttons.add(new Button(word + potTo + " (pot)", pl -> mine(v, Act.RAISE, potTo)));
+                if (minTo < allInTo) {
+                    slider = new CashTable.Slider(minTo, allInTo, halfTo, Math.max(1, sb / 2));
+                    buttons.add(new Button(word + " (slider)", null, (pl, amt) -> mine(v, Act.RAISE, amt)));
+                    if (potTo > minTo && potTo < allInTo) buttons.add(new Button("Pot (" + potTo + ")", pl -> mine(v, Act.RAISE, potTo)));
+                }
                 buttons.add(new Button("All in (" + allInTo + ")", pl -> mine(v, Act.RAISE, allInTo)));
             }
             buttons.add(new Button("Forfeit", pl -> forfeit(pl)));
         } else {
             buttons.add(new Button("Alex is thinking...", null));
         }
-        render(p, Component.text("High Stakes Poker vs Alex", NamedTextColor.GREEN), body, buttons);
+        render(p, life ? Component.text("Your Life vs Alex's Life", NamedTextColor.DARK_RED)
+                : Component.text("High Stakes Poker vs Alex", NamedTextColor.GREEN), body, life ? lifeLabels(buttons) : buttons, slider);
+    }
+
+    private static List<Button> lifeLabels(List<Button> in) {
+        List<Button> out = new ArrayList<>();
+        for (Button b : in) out.add(b.label().equals("Forfeit") ? new Button("Give up (you die)", b.onClick()) : b);
+        return out;
     }
 
     private void mine(int v, Act a, int raiseTo) {
@@ -732,28 +911,30 @@ public final class Poker implements Listener {
         act(true, a, raiseTo);
     }
 
-    private record Button(String label, Consumer<Player> onClick) {
+    private static final class Button {
+        final CashTable.Button b;
+
+        Button(String label, Consumer<Player> onClick) {
+            b = new CashTable.Button(label, onClick);
+        }
+
+        Button(String label, Consumer<Player> onClick, java.util.function.BiConsumer<Player, Integer> withAmount) {
+            b = new CashTable.Button(label, onClick, withAmount);
+        }
+
+        String label() {
+            return b.label();
+        }
+
+        Consumer<Player> onClick() {
+            return b.onClick();
+        }
     }
 
-    private static void render(Player p, Component title, List<Component> body, List<Button> buttons) {
-        UUID id = p.getUniqueId();
-        List<ActionButton> actions = new ArrayList<>();
-        for (Button b : buttons) {
-            DialogAction action = b.onClick() == null ? null : DialogAction.customClick(
-                    (view, audience) -> Bukkit.getScheduler().runTask(FriendNPCsPlugin.get(), () -> {
-                        Player pl = Bukkit.getPlayer(id);
-                        if (pl != null && FriendNPCsPlugin.get().running()) Friend.privately(pl, () -> b.onClick().accept(pl));
-                    }),
-                    ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(30)).build());
-            Component tip = b.label().equals("Forfeit") ? Component.text("Leave the table. Alex keeps your buy-in.") : null;
-            actions.add(ActionButton.create(Component.text(b.label()), tip, 128, action));
-        }
-        List<DialogBody> bodies = new ArrayList<>();
-        for (Component c : body) bodies.add(DialogBody.plainMessage(c, 400));
-        Dialog dialog = Dialog.create(d -> d.empty()
-                .base(DialogBase.builder(title).canCloseWithEscape(false).body(bodies).build())
-                .type(DialogType.multiAction(actions).columns(3).build()));
-        p.showDialog(dialog);
+    private static void render(Player p, Component title, List<Component> body, List<Button> buttons, CashTable.Slider slider) {
+        List<CashTable.Button> l = new ArrayList<>();
+        for (Button b : buttons) l.add(b.b);
+        CashTable.render(p, title, body, l, slider);
     }
 
     private static String pick(String... lines) {
