@@ -4,9 +4,11 @@ import dev.friendnpcs.DataStore;
 import dev.friendnpcs.FriendNPCsPlugin;
 import dev.friendnpcs.Items;
 import dev.friendnpcs.NpcBody;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -19,6 +21,8 @@ import org.bukkit.inventory.PlayerInventory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,6 +39,8 @@ public abstract class Friend {
     private double hurt; // damage taken since the last reset
     private long lastHitMs;
     private long lastHitLineMs;
+    private BossBar healthBar;                       // top-of-screen bar while someone is beating on us
+    private final Set<UUID> barViewers = new HashSet<>();
     private long respawnAtMs;
     private long nextIdleLineMs;
     private final Map<String, Long> giftCooldowns = new HashMap<>();
@@ -121,6 +127,7 @@ public abstract class Friend {
     protected void onSpawned() {}
 
     public void despawn() {
+        hideHealthBar();
         onDespawning();
         if (body != null) body.remove();
         body = null;
@@ -145,6 +152,11 @@ public abstract class Friend {
     public void tick(long tick) {
         body.sync();
         if (tick % 20 == 0) {
+            if (!barViewers.isEmpty() && System.currentTimeMillis() - lastHitMs
+                    > plugin.getConfig().getInt("knockout.hit-reset-seconds", 15) * 1000L) {
+                hurt = 0;
+                hideHealthBar();
+            }
             secondTick();
             maybeIdleLine();
         }
@@ -499,13 +511,47 @@ public abstract class Friend {
 
     private void healthBar(Player p, double max, boolean geared) {
         double left = Math.max(0, max - hurt);
-        int filled = (int) Math.ceil(left / max * 20);
-        Component bar = Component.text(name() + " ", color)
-                .append(Component.text("|".repeat(filled), NamedTextColor.RED))
-                .append(Component.text("|".repeat(20 - filled), NamedTextColor.DARK_GRAY))
-                .append(Component.text(" " + (int) Math.ceil(left) + "/" + (int) max, NamedTextColor.GRAY));
-        if (!geared) bar = bar.append(Component.text("  barely felt that. Only full netherite + a netherite blade hurts the boys.", NamedTextColor.DARK_GRAY));
-        p.sendActionBar(bar);
+        Component title = Component.text(name(), color)
+                .append(Component.text("  " + (int) Math.ceil(left) + " / " + (int) max, NamedTextColor.WHITE));
+        float progress = (float) Math.max(0, Math.min(1, left / max));
+        if (healthBar == null) {
+            healthBar = BossBar.bossBar(title, progress, barColor(), BossBar.Overlay.NOTCHED_10);
+        } else {
+            healthBar.name(title);
+            healthBar.progress(progress);
+        }
+        if (barViewers.add(p.getUniqueId())) p.showBossBar(healthBar);
+        if (!geared) {
+            p.sendActionBar(Component.text("Barely felt that. Only full netherite + a netherite blade hurts the boys.",
+                    NamedTextColor.GRAY));
+        }
+    }
+
+    private void hideHealthBar() {
+        if (healthBar != null) {
+            for (UUID id : barViewers) {
+                Player v = Bukkit.getPlayer(id);
+                if (v != null) v.hideBossBar(healthBar);
+            }
+        }
+        barViewers.clear();
+    }
+
+    /** Closest boss-bar colour to the friend's chat colour. */
+    private BossBar.Color barColor() {
+        int r = color.red(), g = color.green(), b = color.blue();
+        Object[][] opts = {
+                {BossBar.Color.PINK, 255, 105, 180}, {BossBar.Color.BLUE, 60, 110, 255}, {BossBar.Color.RED, 230, 40, 40},
+                {BossBar.Color.GREEN, 60, 220, 60}, {BossBar.Color.YELLOW, 255, 220, 40}, {BossBar.Color.PURPLE, 160, 60, 220},
+                {BossBar.Color.WHITE, 235, 235, 235}};
+        BossBar.Color best = BossBar.Color.RED;
+        long bestD = Long.MAX_VALUE;
+        for (Object[] o : opts) {
+            long dr = r - (int) o[1], dg = g - (int) o[2], db = b - (int) o[3];
+            long d = dr * dr + dg * dg + db * db;
+            if (d < bestD) { bestD = d; best = (BossBar.Color) o[0]; }
+        }
+        return best;
     }
 
     private void knockout(Player p) {

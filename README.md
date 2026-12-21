@@ -124,7 +124,8 @@ smoke columns and sends ??? after you. Their hits never kill you outright: the b
 where their finisher takes over. Push it (10 hits), or come back after knocking one out, and they
 kill you, each with their own finisher.
 
-**Knocking them out takes max netherite.** Friends have 96 health, shown as a bar when you hit them.
+**Knocking them out takes max netherite.** Friends have 96 health, shown in a boss bar at the top of
+your screen when you hit them (it goes away 15 seconds after the last hit).
 Only full netherite armour plus a netherite sword or axe in hand does real damage; anything less
 does 3%. A Sharpness V netherite sword knocks one out in 9 hits, just before they'd finish you on
 the 10th. They're back to full health after 15 seconds without a hit. Luke lag-switches, blinking

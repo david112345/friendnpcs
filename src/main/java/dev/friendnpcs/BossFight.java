@@ -86,6 +86,7 @@ abstract class BossFight {
     private final BossBar bar;
     private final Set<UUID> fighters = new LinkedHashSet<>();
     private final Set<UUID> everFought = new LinkedHashSet<>();
+    private final Set<UUID> watchers = new LinkedHashSet<>(); // everyone in the arena sees the bar, creative too
     final Map<UUID, Double> dealt = new HashMap<>();
     private final Map<UUID, Long> contactCd = new HashMap<>();
     private final Map<UUID, Long> hitCd = new HashMap<>();
@@ -217,10 +218,13 @@ abstract class BossFight {
         adds.clear();
         for (Entity e : extraBodies) if (e.isValid()) e.remove();
         extraBodies.clear();
-        for (UUID id : everFought) {
+        Set<UUID> seen = new LinkedHashSet<>(everFought);
+        seen.addAll(watchers);
+        for (UUID id : seen) {
             Player p = Bukkit.getPlayer(id);
             if (p != null) p.hideBossBar(bar);
         }
+        watchers.clear();
         if (dummy != null && dummy.isValid()) dummy.remove();
         if (body != null && body.isValid()) {
             Location l = body.getLocation();
@@ -419,6 +423,7 @@ abstract class BossFight {
     void leave(Player p, String why) {
         if (fighters.remove(p.getUniqueId())) {
             p.hideBossBar(bar);
+            watchers.remove(p.getUniqueId());
             if (why != null) p.sendMessage(Component.text(why, NamedTextColor.GRAY));
         }
     }
@@ -436,6 +441,17 @@ abstract class BossFight {
         }
         for (Player p : w.getPlayers()) {
             if (!p.isDead() && fightable(p) && inArena(p.getLocation())) join(p);
+        }
+        // anyone standing in the arena sees the bar, even in creative/spectator where the boss ignores them
+        for (Iterator<UUID> it = watchers.iterator(); it.hasNext(); ) {
+            Player p = Bukkit.getPlayer(it.next());
+            if (p == null || !inArena(p.getLocation())) {
+                it.remove();
+                if (p != null && !fighters.contains(p.getUniqueId())) p.hideBossBar(bar);
+            }
+        }
+        for (Player p : w.getPlayers()) {
+            if (inArena(p.getLocation()) && watchers.add(p.getUniqueId())) p.showBossBar(bar);
         }
     }
 
