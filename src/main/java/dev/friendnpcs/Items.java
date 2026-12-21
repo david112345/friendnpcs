@@ -37,7 +37,9 @@ public final class Items {
         // Endgame: sign a friend to an arena, and what each boss drops.
         FIGHT_CONTRACT, AIMBOT, LUCKY_POD, BLACK_BOOK, DADS_PITCHFORK, LANDONS_STASH,
         // Sold by the Honey Keeper once he likes you.
-        GOLDEN_NECTAR, ROYAL_JELLY, HONEY_DIPPER, HONEY_BOOTS
+        GOLDEN_NECTAR, ROYAL_JELLY, HONEY_DIPPER, HONEY_BOOTS,
+        // The guide everyone spawns with.
+        GUIDE
     }
 
     private static NamespacedKey ITEM_KEY;
@@ -89,6 +91,7 @@ public final class Items {
                     "Slightly bent. Cooper sat on it.", "One of five. Collect them all.");
             case RING_LIGHT -> token("Landon's Ring Light", NamedTextColor.LIGHT_PURPLE, "minecraft:sea_lantern",
                     "Perfect lighting. Every time.", "One of five. Collect them all.");
+            case GUIDE -> Guide.create();
             case GOLDEN_NECTAR -> nectar();
             case ROYAL_JELLY -> royalJelly();
             case HONEY_DIPPER -> dipper();
@@ -505,6 +508,10 @@ public final class Items {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    static void tagGuide(ItemMeta meta) {
+        tag(meta, Kind.GUIDE);
+    }
 
     private static void tag(ItemMeta meta, Kind kind) {
         meta.getPersistentDataContainer().set(ITEM_KEY, PersistentDataType.STRING, kind.name());

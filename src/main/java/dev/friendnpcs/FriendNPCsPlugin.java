@@ -158,6 +158,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(cars, this);
         bosses = new Bosses(this);
         getServer().getPluginManager().registerEvents(bosses, this);
+        getServer().getPluginManager().registerEvents(new Guide(this), this);
         honey = new HoneyKeeper(this);
         getServer().getPluginManager().registerEvents(honey, this);
 

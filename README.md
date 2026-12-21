@@ -76,6 +76,11 @@ storage he just drops it on the ground. He never tramples farmland.
 Right-click to talk (dialogue menus with choices), build friendship for rewards, collect each
 friend's token to craft The Group Chat.
 
+**The Book of the Boys.** Everyone gets a guide on their first join, written like an old book of
+folk tales: how to find each friend (as riddles), talking and favour, tokens, houses, cars, cards,
+boss fights and the Honey Keeper. It comes back every time you respawn and never drops on death.
+`guide-book: false` turns it off; `/friends give <player> guide` hands out another.
+
 **Private chat.** When you talk to a friend, give them something, do their quests, play poker, use
 their car or hit them, what they say back goes only to you. Their own random chatter still reaches
 anyone close by. Set `private-chat: false` to make everything public again.
