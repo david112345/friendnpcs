@@ -76,6 +76,13 @@ storage he just drops it on the ground. He never tramples farmland.
 Right-click to talk (dialogue menus with choices), build friendship for rewards, collect each
 friend's token to craft The Group Chat.
 
+Friendship is slow to earn and never wears off. Every gain counts for half what it says
+(`friendship.gain-multiplier`), and each friend only warms up to you 12 points a day
+(`friendship.daily-cap`); the action bar says "that's all for today" once you've hit it. Hitting them,
+even knocking them out, doesn't cost any; it only goes down if you crash their car or say the
+wrong thing. Friendship (and
+everything else) is saved every minute, so a crash or a hard restart doesn't lose any.
+
 **The Book of the Boys.** Everyone gets a guide on their first join, written like an old book of
 folk tales: how to find each friend (as riddles), talking and favour, tokens, houses, cars, cards,
 boss fights and the Honey Keeper. It's locked into the top-right slot of your inventory for good:
@@ -177,7 +184,7 @@ they check it over (the Lease isn't used up unless you hand it over): it has to 
 off with a roof, have 24+ blocks of floor, a light, and the things they want. Luke wants his setup
 and absolutely no windows, Alex wants a slot machine and windows to watch his car, Derek wants
 three beds (don't ask), Cooper wants a farm outside, Landon wants a couch and two beds. You get a
-checklist of what's missing. Once they move in you get +15 friendship, then a bit more every few
+checklist of what's missing. Once they move in you get friendship, then a bit more every few
 minutes while the house still has everything.
 
 **Boss fights (endgame, optional).** Each friend can be fought as a three-phase boss. Build an

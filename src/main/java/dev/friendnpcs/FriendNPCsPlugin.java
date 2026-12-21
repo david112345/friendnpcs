@@ -135,6 +135,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     private void startFeatures() {
         running = true;
+        // save friendship and everything else every minute, so a crash or a killed VM loses nothing much
+        getServer().getScheduler().runTaskTimer(this, () -> { if (data != null) data.save(); }, 1200L, 1200L);
         skinPack = new SkinPack(this);
         skinPack.start();
         dialogue = new Dialogue(this);

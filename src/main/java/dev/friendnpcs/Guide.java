@@ -56,7 +56,7 @@ public final class Guide implements Listener {
             page("I. Of the Five", "Five souls wander these lands: Luke, Alex, Derek, Cooper and Landon.\n\nNone walk the world until some strange deed calls them forth. Speak /friends and the wind shall whisper hints."),
             page("II. The Riddles", "LUKE dwells beneath the earth. Heed the voice that speaks numbers in the chat, and dig where it points.\n\nALEX keeps company in the halls of trial, deep below, where copper keys turn."),
             page("II. The Riddles", "DEREK cannot resist a steed. Tame a wild one.\n\nCOOPER rides the storm. Raise the three-headed terror.\n\nLANDON follows music. Set a disc spinning."),
-            page("III. Of Speech", "Lay thy hand upon one (right-click) to speak with him. Gifts he loves raise his favour, to a hundred.\n\nWhat he says to thee is for thine ears alone."),
+            page("III. Of Speech", "Lay thy hand upon one (right-click) to speak with him. Gifts he loves raise his favour, to a hundred. Slow it comes, a little each day, but it never fades, though thou strike him.\n\nWhat he says to thee is for thine ears alone."),
             page("III. Of Tokens", "Each friend bears a token. Gather all five, add a block of gold, and craft The Group Chat.\n\nIt saves the bearer from death itself. The boys always come. Eventually."),
             page("IV. A Warning", "Strike not the five. Twice they warn thee. Then they strike back.\n\nPersist, and each ends thee in his own terrible way. Grudges cool with time. A totem may yet save thee."),
             page("V. Of Hearth", "Build one a house to his liking and he moves in of his own will. Stand near the door as the last stone is laid."),

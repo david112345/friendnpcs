@@ -345,8 +345,11 @@ public abstract class Friend {
     protected void showFriendship(Player p) {
         int f = data().friendship(p.getUniqueId(), id);
         hintOnce(p, f);
-        p.sendActionBar(Component.text("Friendship with " + name() + ": ", NamedTextColor.GRAY)
-                .append(Component.text(f + "/100", f >= 60 ? NamedTextColor.GREEN : NamedTextColor.YELLOW)));
+        Component bar = Component.text("Friendship with " + name() + ": ", NamedTextColor.GRAY)
+                .append(Component.text(f + "/100", f >= 60 ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+        if (f < 100 && data().friendshipCappedToday(p.getUniqueId(), id))
+            bar = bar.append(Component.text("  (that's all for today)", NamedTextColor.DARK_GRAY));
+        p.sendActionBar(bar);
     }
 
     /** Once you're close enough, each friend drops a hint about the next big thing. */
@@ -562,9 +565,7 @@ public abstract class Friend {
         for (ItemStack drop : knockoutLoot()) {
             if (drop != null && !drop.getType().isAir()) l.getWorld().dropItemNaturally(l, drop);
         }
-        int penalty = plugin.getConfig().getInt("knockout.friendship-penalty", 10);
-        data().addFriendship(p.getUniqueId(), id, -penalty);
-        showFriendship(p);
+        // hitting them (even knocking them out) never costs friendship
         onKnockedOut(p);
         if (plugin.retaliation() != null) plugin.retaliation().onKnockout(this, p);
         despawn();

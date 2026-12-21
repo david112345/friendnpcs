@@ -72,12 +72,49 @@ public final class DataStore {
         return yaml.getInt("friendship." + player + "." + friendId, 0);
     }
 
-    /** Adds (or subtracts) friendship, clamped to 0..100. Returns the new value. */
+    /**
+     * Adds (or subtracts) friendship, clamped to 0..100. Returns the new value. Gains are slowed down:
+     * scaled by friendship.gain-multiplier, and each friend only warms up to you so much per day
+     * (friendship.daily-cap). Nothing ever wears off on its own.
+     */
     public int addFriendship(UUID player, String friendId, int delta) {
+        if (delta > 0) delta = slowedGain(player, friendId, delta);
         int v = Math.max(0, Math.min(100, friendship(player, friendId) + delta));
         yaml.set("friendship." + player + "." + friendId, v);
         dirty = true;
         return v;
+    }
+
+    private int slowedGain(UUID player, String friendId, int delta) {
+        var cfg = plugin.getConfig();
+        double raw = delta * Math.max(0, cfg.getDouble("friendship.gain-multiplier", 0.5));
+        int g = (int) raw;
+        if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < raw - g) g++; // +1 x 0.5 still counts half the time
+        int cap = cfg.getInt("friendship.daily-cap", 12);
+        if (cap <= 0) return g;
+        String key = "friendship-today." + player + "." + friendId;
+        String today = java.time.LocalDate.now().toString();
+        String[] was = yaml.getString(key, "").split("\\|");
+        int used = was.length == 2 && was[0].equals(today) ? parse(was[1]) : 0;
+        g = Math.max(0, Math.min(g, cap - used));
+        yaml.set(key, today + "|" + (used + g));
+        return g;
+    }
+
+    private static int parse(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** Whether this friend has warmed up to the player all they will today. */
+    public boolean friendshipCappedToday(UUID player, String friendId) {
+        int cap = plugin.getConfig().getInt("friendship.daily-cap", 12);
+        if (cap <= 0) return false;
+        String[] was = yaml.getString("friendship-today." + player + "." + friendId, "").split("\\|");
+        return was.length == 2 && was[0].equals(java.time.LocalDate.now().toString()) && parse(was[1]) >= cap;
     }
 
     // ---------------------------------------------------------------- generic friend state

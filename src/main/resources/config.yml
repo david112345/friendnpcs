@@ -20,13 +20,18 @@ knockout:
   weak-damage: 0.03          # how much of a hit counts without full netherite armour AND a netherite sword/axe in hand
   hit-reset-seconds: 15      # they're back to full health if nobody hits them for this long
   respawn-seconds: 300       # how long a knocked-out friend stays gone
-  friendship-penalty: 10     # friendship lost with the friend you knock out
 
 big-reward:
   tokens-needed: 3
   friendship-needed: 60
 
 chat-radius: 20
+
+# Friendship is earned slowly and kept for good: it never wears off, and hitting or knocking a
+# friend out doesn't cost any (it only drops if you crash their car or say the wrong thing).
+friendship:
+  gain-multiplier: 0.5       # every gain is scaled by this (0.5 = half as much as the number says)
+  daily-cap: 12              # most friendship you can earn with each friend per day (0 = no cap)
 
 # Everyone has "The Book of the Boys" (a guide) locked into one inventory slot for good: it can't
 # be moved, dropped or lost, and comes back after death. Read it by clicking it, sneak + F, or /guide.
