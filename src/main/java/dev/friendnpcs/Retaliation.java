@@ -52,6 +52,8 @@ public final class Retaliation implements Listener {
     private final FriendNPCsPlugin plugin;
     private final Map<String, Grudge> grudges = new HashMap<>();
     private final Map<UUID, String> smitten = new HashMap<>(); // victim -> death message
+    private final Map<UUID, Long> fighting = new HashMap<>();  // player -> last time they traded hits with a friend
+    private final java.util.Set<UUID> staked = new java.util.HashSet<>(); // lost a Bet Your Life game: that death counts
     private final NamespacedKey damageKey;
     private final Finishers finishers;
 
@@ -93,6 +95,7 @@ public final class Retaliation implements Listener {
     /** Called on every hit a friend takes from a player. */
     public void onHit(Friend f, Player p) {
         if (!enabled() || !f.isSpawned()) return;
+        fought(p);
         Grudge g = grudge(f, p);
         g.rage += 1;
         int warnings = plugin.getConfig().getInt("retaliation.warnings", 2);
@@ -129,6 +132,7 @@ public final class Retaliation implements Listener {
         String uid = p.getUniqueId().toString();
         grudges.keySet().removeIf(k -> k.endsWith(":" + uid));
         smitten.remove(p.getUniqueId());
+        fighting.remove(p.getUniqueId());
         finishers.cancel(p.getUniqueId());
         int removed = 0;
         for (World w : Bukkit.getWorlds()) {
@@ -385,6 +389,7 @@ public final class Retaliation implements Listener {
      */
     private void hurt(Friend f, Player p, double amount) {
         if (!p.isOnline() || p.isDead()) return;
+        fought(p);
         if (finishers.busy(p.getUniqueId())) return;
         if (p.getHealth() - amount <= 0.5) {
             Friend.privately(p, () -> execute(f, p));
@@ -481,6 +486,7 @@ public final class Retaliation implements Listener {
         if (!(e.getEntity() instanceof Player p) || !enabled() || finishers.killing()) return;
         Friend f = responsible(e.getDamager());
         if (f == null) return;
+        fought(p);
         if (finishers.busy(p.getUniqueId())) {
             e.setCancelled(true); // the finisher does the killing
             return;
@@ -506,11 +512,38 @@ public final class Retaliation implements Listener {
         return id == null ? null : plugin.friends().get(id);
     }
 
+    private void fought(Player p) {
+        fighting.put(p.getUniqueId(), System.currentTimeMillis());
+    }
+
+    /** Alex is collecting on a Bet Your Life game: this death is the bet, so it costs the usual. */
+    public void stake(Player p) {
+        staked.add(p.getUniqueId());
+        later(20L * 30, () -> staked.remove(p.getUniqueId()));
+    }
+
     @EventHandler
     public void onDeath(PlayerDeathEvent e) {
-        String by = smitten.remove(e.getPlayer().getUniqueId());
+        Player p = e.getPlayer();
+        UUID id = p.getUniqueId();
+        String by = smitten.remove(id);
         if (by != null) {
             e.deathMessage(Component.text(by, NamedTextColor.RED));
+        }
+        Long last = fighting.remove(id);
+        boolean bet = staked.remove(id);
+        boolean inFight = by != null || finishers.busy(id)
+                || (last != null && System.currentTimeMillis() - last < 20_000);
+        if (inFight && !bet && plugin.getConfig().getBoolean("retaliation.keep-inventory", true)) {
+            // dying to a friend doesn't cost you your stuff or your levels
+            e.setKeepInventory(true);
+            e.getDrops().clear();
+            e.setKeepLevel(true);
+            e.setDroppedExp(0);
+            later(30L, () -> {
+                if (p.isOnline()) p.sendMessage(Component.text("You kept your inventory and levels. Fighting friends never takes your stuff.",
+                        NamedTextColor.GRAY));
+            });
         }
     }
 

@@ -522,6 +522,7 @@ houses:
 # for seconds is a bad idea. Grudges cool off by one point every cool-off-minutes-per-point.
 retaliation:
   enabled: true
+  keep-inventory: true       # dying while fighting a friend (or to their finisher) keeps your items and levels
   warnings: 2
   smite-at: 10
   knockout-rage: 4

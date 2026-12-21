@@ -555,6 +555,7 @@ public final class Poker implements Listener {
     /** Alex collects on the bet: his finisher (or a plain death if that can't run). */
     private void collect(Player p) {
         if (p == null || !p.isOnline() || p.isDead()) return;
+        if (plugin.retaliation() != null) plugin.retaliation().stake(p);
         if (plugin.retaliation() != null && alex.isSpawned()) plugin.retaliation().execute(alex, p);
         else p.setHealth(0);
     }

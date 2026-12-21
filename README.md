@@ -179,7 +179,9 @@ at your face and then makes it rain tins, Derek sprays a stream of cologne in yo
 his girlfriends on you, Cooper throws his pitchfork and yells for his dad, Landon boxes you in with
 smoke columns and sends ??? after you. Their hits never kill you outright: the blow that would is
 where their finisher takes over. Push it (10 hits), or come back after knocking one out, and they
-kill you, each with their own finisher.
+kill you, each with their own finisher. Dying while you're fighting a friend (to their finisher, their hits, something
+they sent after you, or anything else within 20 seconds of trading hits) keeps your whole inventory
+and your levels (`retaliation.keep-inventory`). Losing a Bet Your Life game still costs the usual.
 
 **Knocking them out takes max netherite.** Friends have 96 health, shown in a boss bar at the top of
 your screen when you hit them (it goes away 15 seconds after the last hit).
