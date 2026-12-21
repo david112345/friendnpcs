@@ -250,6 +250,7 @@ public final class HoneyKeeper implements Listener {
         Mood m;
         if (t.contains("fuck") || t.contains("omg") || t.contains("!") || text.matches(".*\\b[A-Z]{4,}\\b.*")) m = Mood.SWOON;
         else if (t.contains("*sings") || t.contains("falsetto") || t.contains("baby") || t.contains("all night") || t.contains("ooh")) m = Mood.CROON;
+        else if (t.contains("moan") || t.contains("yeah") || t.contains("slower")) m = Mood.SWOON;
         else if (t.contains("*hums")) m = Mood.HUM;
         else if (t.contains("mmm") || t.contains("sigh") || t.contains("sit down") || t.contains("moment") || t.contains("lie down")) m = Mood.SIGH;
         else if (t.contains("saddest") || t.contains("empty")) m = Mood.SAD;
