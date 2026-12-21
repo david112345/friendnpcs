@@ -82,10 +82,18 @@ aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; co
 
 #cmd-form { display: flex; gap: 8px; padding: 8px; border-top: 1px solid var(--line); background: var(--panel); }
 .cmd-wrap { flex: 1; position: relative; min-width: 0; }
-#cmd { width: 100%; font-family: var(--mono); }
-#suggest { position: absolute; left: 0; bottom: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; max-height: 240px; overflow: auto; min-width: 200px; font-family: var(--mono); font-size: 12.5px; box-shadow: 0 4px 16px #0009; z-index: 5; }
-#suggest li { padding: 3px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
-#suggest li.sel, #suggest li:hover { background: #2a3442; }
+#cmd { width: 100%; font-family: var(--mono); position: relative; background: transparent; z-index: 1; }
+/* the grey rest-of-the-suggestion text behind the input, like the game's chat box */
+#ghost { position: absolute; inset: 0; border: 1px solid transparent; border-radius: 6px; padding: 7px 12px;
+  background: var(--panel2); font-family: var(--mono); white-space: pre; overflow: hidden; color: transparent; pointer-events: none; }
+#ghost .rest { color: #6c7686; }
+#suggest { position: absolute; bottom: calc(100% + 4px); margin: 0; padding: 2px 0; list-style: none; background: #000c; border: 1px solid #000; max-height: 222px; overflow: auto; min-width: 140px; font-family: var(--mono); font-size: 12.5px; box-shadow: 0 4px 16px #0009; z-index: 5; }
+#suggest li { padding: 2px 8px; cursor: pointer; white-space: nowrap; color: #aaa; }
+#suggest li.sel { color: #ffff55; }
+#suggest li:hover { background: #ffffff14; }
+#suggest li .tip { color: #6c7686; margin-left: 10px; }
+#cmdhint { position: absolute; bottom: calc(100% + 4px); background: #000c; padding: 3px 8px; font-family: var(--mono); font-size: 12.5px; color: #aaa; white-space: pre; z-index: 5; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#cmdhint.err { color: #ff5555; }
 
 dialog { padding: 0; border: none; background: transparent; color: var(--text); }
 dialog::backdrop { background: #0009; }

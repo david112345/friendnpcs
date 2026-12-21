@@ -247,45 +247,126 @@ $("mode").addEventListener("change", () => {
   $("cmd").placeholder = $("mode").value === "say"
     ? "Say something in chat as [Server]"
     : "Type a command (Tab completes, ↑ ↓ history)";
+  hideSuggest();
   $("cmd").focus();
 });
 
-// tab completion
-let sugg = [], suggSel = -1, suggBase = "";
+// command suggestions, like the game's chat box: they pop up as you type, the picked one shows
+// as grey text after the cursor, Tab fills it in (Tab again cycles), ↑ ↓ pick, and when there's
+// nothing to suggest you get the usage of what comes next or the error in red.
+let sugg = [], suggSel = 0, suggStart = 0, suggLine = "", suggCaret = 0, suggTimer = null, suggSeq = 0, cycling = false;
+let usage = [], cmdError = null;
 
-function hideSuggest() { $("suggest").hidden = true; sugg = []; suggSel = -1; }
-
-function showSuggest() {
-  const ul = $("suggest");
-  ul.replaceChildren(...sugg.map((s, i) => {
-    const li = document.createElement("li");
-    li.textContent = s;
-    if (i === suggSel) li.className = "sel";
-    li.addEventListener("mousedown", (e) => { e.preventDefault(); applySuggest(i); hideSuggest(); });
-    return li;
-  }));
-  ul.hidden = sugg.length === 0;
-  const sel = ul.querySelector(".sel");
-  if (sel) sel.scrollIntoView({ block: "nearest" });
+function measure(text) {
+  const c = measure.c || (measure.c = document.createElement("canvas").getContext("2d"));
+  c.font = getComputedStyle($("cmd")).font;
+  return c.measureText(text).width;
 }
 
-function applySuggest(i) {
-  $("cmd").value = suggBase + sugg[i];
+function hideSuggest() {
+  sugg = []; usage = []; cmdError = null; cycling = false;
+  $("suggest").hidden = true; $("cmdhint").hidden = true; $("ghost").replaceChildren();
 }
 
-async function complete() {
+function token() { return suggLine.slice(suggStart, suggCaret); }
+
+function render() {
+  const input = $("cmd"), ul = $("suggest"), hint = $("cmdhint");
+  // line the popup up under where the word being completed starts
+  const pad = parseFloat(getComputedStyle(input).paddingLeft) || 0;
+  const x = Math.max(0, Math.min(input.clientWidth - 160, pad + measure(suggLine.slice(0, suggStart)) - input.scrollLeft - 8));
+  ul.style.left = x + "px";
+  hint.style.left = x + "px";
+  if (sugg.length) {
+    ul.replaceChildren(...sugg.map((s, i) => {
+      const li = document.createElement("li");
+      li.textContent = s.t;
+      if (s.tip) { const t = document.createElement("span"); t.className = "tip"; t.textContent = s.tip; li.append(t); }
+      if (i === suggSel) li.className = "sel";
+      li.addEventListener("mousedown", (e) => { e.preventDefault(); suggSel = i; accept(false); });
+      return li;
+    }));
+    ul.hidden = false;
+    hint.hidden = true;
+    const sel = ul.querySelector(".sel");
+    if (sel) sel.scrollIntoView({ block: "nearest" });
+  } else {
+    ul.hidden = true;
+    const text = cmdError || usage.join("\n");
+    hint.textContent = text;
+    hint.className = cmdError ? "err" : "";
+    hint.hidden = !text;
+  }
+  // grey ghost text: the rest of the picked suggestion, when the cursor's at the end
+  const g = $("ghost");
+  g.replaceChildren();
+  const s = sugg[suggSel];
+  if (s && !cycling && input.selectionStart === input.value.length && input.value === suggLine
+      && s.t.toLowerCase().startsWith(token().toLowerCase())) {
+    const typed = document.createElement("span");
+    typed.textContent = input.value;
+    const rest = document.createElement("span");
+    rest.className = "rest";
+    rest.textContent = s.t.slice(token().length);
+    g.append(typed, rest);
+    g.scrollLeft = input.scrollLeft;
+  }
+}
+
+async function fetchSuggest() {
   const input = $("cmd");
-  const line = input.value.replace(/^\//, "");
-  const cut = line.lastIndexOf(" ") + 1;
-  suggBase = line.slice(0, cut);
-  try {
-    const list = await api("/api/complete?line=" + encodeURIComponent(line));
-    // the server may return whole command names for the first word, or just the last word
-    sugg = (list || []).map((s) => (cut === 0 ? s.replace(/^\//, "") : s));
-  } catch { sugg = []; }
-  if (sugg.length === 1) { applySuggest(0); hideSuggest(); if (cut === 0) input.value += " "; return; }
-  suggSel = sugg.length ? 0 : -1;
-  showSuggest();
+  if ($("mode").value === "say" || !input.value.trim()) { hideSuggest(); return; }
+  const full = input.value, caret = input.selectionStart;
+  const slash = full.startsWith("/") ? 1 : 0;
+  const line = full.slice(slash, Math.max(slash, caret));
+  const seq = ++suggSeq;
+  let r;
+  try { r = await api("/api/complete?line=" + encodeURIComponent(line)); } catch { return; }
+  if (seq !== suggSeq || input.value !== full) return; // they kept typing
+  suggLine = full;
+  suggCaret = caret;
+  suggStart = Math.min(caret, (r.start || 0) + slash);
+  const tok = full.slice(suggStart, caret);
+  // tidy the list up the way the game shows it: no "plugin:command" duplicates for the command
+  // name, no "minecraft:" in front unless you typed a namespace, and what starts with what you
+  // typed comes first
+  const named = tok.includes(":");
+  const seen = new Set();
+  const lower = tok.toLowerCase();
+  let list = (r.list || []).filter((s) => named || suggStart !== slash || !s.t.includes(":"))
+    .map((s) => (!named && s.t.startsWith("minecraft:") ? { ...s, t: s.t.slice(10) } : s))
+    .filter((s) => (seen.has(s.t) ? false : seen.add(s.t)));
+  list = [...list.filter((s) => s.t.toLowerCase().startsWith(lower)), ...list.filter((s) => !s.t.toLowerCase().startsWith(lower))];
+  // the game hides a list that's only what you already typed
+  sugg = list.filter((s) => s.t !== tok);
+  suggSel = 0;
+  usage = r.usage || [];
+  cmdError = sugg.length ? null : (r.error || null);
+  cycling = false;
+  render();
+}
+
+function scheduleSuggest(ms = 90) {
+  clearTimeout(suggTimer);
+  suggTimer = setTimeout(fetchSuggest, ms);
+}
+
+/** Fills in the picked suggestion. With cycle, the list stays so Tab can go to the next one. */
+function accept(cycle) {
+  const input = $("cmd");
+  const s = sugg[suggSel];
+  if (!s) return;
+  input.value = suggLine.slice(0, suggStart) + s.t + suggLine.slice(suggCaret);
+  const at = suggStart + s.t.length;
+  input.setSelectionRange(at, at);
+  if (cycle && sugg.length > 1) {
+    cycling = true;
+    render();
+    suggSel = (suggSel + 1) % sugg.length; // next Tab moves on
+  } else {
+    hideSuggest();
+    scheduleSuggest(0); // what comes after it
+  }
 }
 
 $("cmd").addEventListener("keydown", (e) => {
@@ -293,33 +374,34 @@ $("cmd").addEventListener("keydown", (e) => {
   if (e.key === "Tab") {
     e.preventDefault();
     if ($("mode").value === "say") return;
-    if (sugg.length) {
-      suggSel = (suggSel + (e.shiftKey ? -1 : 1) + sugg.length) % sugg.length;
-      applySuggest(suggSel);
-      showSuggest();
-    } else complete();
+    if (!sugg.length) { scheduleSuggest(0); return; }
+    if (cycling && e.shiftKey) suggSel = (suggSel - 2 + sugg.length * 2) % sugg.length;
+    accept(true);
     return;
   }
-  if (!$("suggest").hidden && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+  if (sugg.length && !cycling && !$("suggest").hidden && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
     e.preventDefault();
     suggSel = (suggSel + (e.key === "ArrowUp" ? -1 : 1) + sugg.length) % sugg.length;
-    applySuggest(suggSel);
-    showSuggest();
+    render();
     return;
   }
   if (e.key === "Escape") { hideSuggest(); return; }
   if (e.key === "ArrowUp") {
     if (histPos === history.length) draft = input.value;
-    if (histPos > 0) { histPos--; input.value = history[histPos]; e.preventDefault(); }
+    if (histPos > 0) { histPos--; input.value = history[histPos]; e.preventDefault(); hideSuggest(); }
   } else if (e.key === "ArrowDown") {
     if (histPos < history.length) {
       histPos++;
       input.value = histPos === history.length ? draft : history[histPos];
       e.preventDefault();
+      hideSuggest();
     }
   }
 });
-$("cmd").addEventListener("input", hideSuggest);
+$("cmd").addEventListener("input", () => { cycling = false; scheduleSuggest(); });
+$("cmd").addEventListener("scroll", () => { $("ghost").scrollLeft = $("cmd").scrollLeft; });
+$("cmd").addEventListener("click", () => scheduleSuggest());
+$("cmd").addEventListener("focus", () => scheduleSuggest());
 $("cmd").addEventListener("blur", () => setTimeout(hideSuggest, 150));
 
 // ------------------------------------------------------------------ live stream

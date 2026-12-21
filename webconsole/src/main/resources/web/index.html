@@ -59,8 +59,10 @@
           <option value="say">Say</option>
         </select>
         <div class="cmd-wrap">
+          <div id="ghost" aria-hidden="true"></div>
           <input id="cmd" type="text" placeholder="Type a command (Tab completes, ↑ ↓ history)" spellcheck="false" autocapitalize="off">
           <ul id="suggest" hidden></ul>
+          <div id="cmdhint" hidden></div>
         </div>
         <button type="submit">Send</button>
       </form>

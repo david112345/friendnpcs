@@ -27,8 +27,11 @@ Manual install: copy `dist/FriendNPCs.jar` into `plugins/` and restart (not `/re
 ## Web console
 
 A website for the server: the live log, who's online (world, ping, health, game mode), and a box
-to type commands into, as the server console. Tab completes, the up and down arrows go through
-what you typed before, and "Say" mode talks in chat as `[Server]`. Click a player to message,
+to type commands into, as the server console. Command suggestions pop up as you type, like
+in-game chat: the top one shows as grey text, Tab fills it in (press again to cycle, Shift+Tab goes
+back), the up and down arrows pick from the list, and once a command is filled in the next argument
+shows underneath (`<item> [<count>]`), turning red if something's wrong. With no list open, up and
+down go through what you typed before. "Say" mode talks in chat as `[Server]`. Click a player to message,
 kick, ban, op/deop them or change their game mode. It works on a phone too.
 
 It's its own plugin, `WebConsole.jar`, and listens on port **8123**. Only Tailscale and home

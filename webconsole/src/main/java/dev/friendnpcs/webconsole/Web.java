@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   GET  /api/status          who's online, TPS, memory (JSON)
  *   GET  /api/events          live stream (server-sent events): log lines and status
  *   POST /api/command         run a console command (form field "command")
- *   GET  /api/complete?line=  tab completion for a command line
+ *   GET  /api/complete?line=  suggestions, usage and errors for a command line (like the game)
  *   POST /api/login, /api/logout
  *
  * Only addresses in the config's allow list get an answer. Everything but the page and the login
@@ -242,22 +242,127 @@ final class Web {
         send(ex, 200, "application/json", "{\"ok\":" + known + "}");
     }
 
+    /**
+     * Tab completion like the game's chat box: suggestions for the word at the cursor (from the
+     * server's console completer, which knows items, players, selectors...), plus, from the
+     * server's own command tree, the usage of what comes next ("<targets> <item> [<count>]") and
+     * the error if the command so far doesn't parse.
+     * Answers {"start":n,"list":[{"t":..}],"usage":[..],"error":..}; start is where in the line
+     * (without a leading slash) the suggestions replace from.
+     */
     private void complete(HttpExchange ex) throws Exception {
-        String line = query(ex).getOrDefault("line", "");
-        if (line.startsWith("/")) line = line.substring(1);
-        String l = line;
-        Future<List<String>> f = Bukkit.getScheduler().callSyncMethod(plugin,
-                () -> Bukkit.getCommandMap().tabComplete(Bukkit.getConsoleSender(), l));
-        List<String> out = f.get(5, TimeUnit.SECONDS);
-        StringBuilder sb = new StringBuilder("[");
-        if (out != null) {
+        String raw = query(ex).getOrDefault("line", "");
+        String line = raw.startsWith("/") ? raw.substring(1) : raw;
+        Future<Object[]> f = Bukkit.getScheduler().callSyncMethod(plugin, () -> {
+            List<String> list = Bukkit.getCommandMap().tabComplete(Bukkit.getConsoleSender(), line);
+            Object[] tree = null;
+            try {
+                tree = tree(line);
+            } catch (Throwable t) {
+                if (!treeWarned) {
+                    treeWarned = true;
+                    plugin.getLogger().info("Command hints unavailable (suggestions still work): " + t);
+                }
+            }
+            return new Object[]{list, tree};
+        });
+        Object[] r = f.get(5, TimeUnit.SECONDS);
+        @SuppressWarnings("unchecked") List<String> list = (List<String>) r[0];
+        Object[] tree = (Object[]) r[1];
+        int start = line.lastIndexOf(' ') + 1;
+        StringBuilder sb = new StringBuilder("{\"start\":").append(start).append(",\"list\":[");
+        if (list != null) {
             int n = 0;
-            for (String s : out) {
-                if (n++ >= 100) break;
-                sb.append(n > 1 ? "," : "").append(json(s));
+            for (String s : list) {
+                if (n >= 200) break;
+                if (start == 0) s = s.replaceFirst("^/", "");
+                sb.append(n++ > 0 ? "," : "").append("{\"t\":").append(json(s)).append('}');
             }
         }
-        send(ex, 200, "application/json", sb.append("]").toString());
+        sb.append("],\"usage\":[");
+        if (tree != null) {
+            @SuppressWarnings("unchecked") List<String> usage = (List<String>) tree[0];
+            for (int i = 0; i < usage.size(); i++) sb.append(i > 0 ? "," : "").append(json(usage.get(i)));
+        }
+        sb.append(']');
+        if (tree != null && tree[1] != null) sb.append(",\"error\":").append(json((String) tree[1]));
+        send(ex, 200, "application/json", sb.append('}').toString());
+    }
+
+    private volatile boolean treeWarned;
+
+    /** From the server's command tree: {usage of what comes next, the parse error or null}. Main thread. */
+    @SuppressWarnings("unchecked")
+    private static Object[] tree(String line) throws Exception {
+        Object craft = Bukkit.getServer();
+        Object mc = craft.getClass().getMethod("getServer").invoke(craft);
+        Object commands = mc.getClass().getMethod("getCommands").invoke(mc);
+        var d = (com.mojang.brigadier.CommandDispatcher<Object>) dispatcherOf(commands);
+        Object source = mc.getClass().getMethod("createCommandSourceStack").invoke(mc);
+        var parse = d.parse(line, source);
+        List<String> usage = new java.util.ArrayList<>();
+        var ctx = parse.getContext().findSuggestionContext(line.length());
+        if (ctx.parent != d.getRoot()) { // not while still typing the command's name
+            // the arguments already typed after the last part the tree understood
+            int from = Math.min(line.length(), ctx.startPos);
+            String after = line.substring(from);
+            int typed = 0;
+            for (String w : after.split(" ", -1)) if (!w.isEmpty()) typed++;
+            if (!after.endsWith(" ") && typed > 0) typed--; // the one being typed now still shows
+            for (String u : d.getSmartUsage(ctx.parent, source).values()) {
+                List<String> parts = usageParts(u);
+                if (typed >= parts.size()) continue;
+                usage.add(String.join(" ", parts.subList(typed, parts.size())));
+                if (usage.size() >= 6) break;
+            }
+        }
+        String error = null;
+        if (parse.getReader().canRead()) {
+            if (parse.getExceptions().size() == 1) error = parse.getExceptions().values().iterator().next().getMessage();
+            else if (parse.getContext().getRange().isEmpty() && parse.getContext().getNodes().isEmpty())
+                error = "Unknown or incomplete command";
+            // the console can't check every kind of argument, so only say what it's sure of
+            if (error != null && (error.contains("Invalid context") || error.contains("Incorrect argument"))) error = null;
+        }
+        return new Object[]{usage, error};
+    }
+
+    /** "<targets> (<a>|<b>) [<count>]" -> ["<targets>", "(<a>|<b>)", "[<count>]"]: brackets keep their spaces. */
+    private static List<String> usageParts(String u) {
+        List<String> out = new java.util.ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        int depth = 0;
+        for (char c : u.toCharArray()) {
+            if (c == '(' || c == '[' || c == '<') depth++;
+            if (c == ')' || c == ']' || c == '>') depth--;
+            if (c == ' ' && depth <= 0) {
+                if (cur.length() > 0) out.add(cur.toString());
+                cur.setLength(0);
+            } else cur.append(c);
+        }
+        if (cur.length() > 0) out.add(cur.toString());
+        return out;
+    }
+
+    /** The server's command tree. Its name has moved between versions, so look for it. */
+    private static Object dispatcherOf(Object commands) throws Exception {
+        try {
+            return commands.getClass().getMethod("getDispatcher").invoke(commands);
+        } catch (NoSuchMethodException ignored) {
+        }
+        for (String name : new String[]{"upstreamDispatcher", "dispatcher"}) {
+            try {
+                return commands.getClass().getField(name).get(commands);
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        for (java.lang.reflect.Field fl : commands.getClass().getDeclaredFields()) {
+            if (com.mojang.brigadier.CommandDispatcher.class.isAssignableFrom(fl.getType())) {
+                fl.setAccessible(true);
+                return fl.get(commands);
+            }
+        }
+        throw new NoSuchFieldException("no command dispatcher on " + commands.getClass().getName());
     }
 
     /** The live stream: log lines as they're written, and the status every 2 seconds. */
