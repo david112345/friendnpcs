@@ -1,0 +1,6 @@
+# Seconds, all of them.
+request-lasts: 60       # how long there is to answer
+wait: 5                 # stand still this long before you go; moving or getting hurt cancels it
+cooldown: 300           # between teleports, for whoever travelled (0 = none)
+after-combat: 15        # no teleporting, and nobody teleporting to you, this long after being in a fight
+truce: 5                # after arriving, neither of the two can hurt the other

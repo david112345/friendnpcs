@@ -486,3 +486,8 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 - User: "So the structures that people get teleported into arent invulnerable, tf". Guards used to be per feature and per player: hell had none, and arenas
   only stopped fighters breaking and placing (buckets, beds and explosions got through). Anything built with `TempBuild` is now guarded as a whole box.
   Build new teleport places with it. Lodestone arenas are the players' own builds and aren't covered.
+
+### FairTP (`fairtp/`, 2026-12-22)
+- User: "Add a fair tp plugin", after "I tp;ed to my friend when he was in bet your life, could break the fuck outta the place". Own project, jar and
+  installer like XrayWatch. Finds out about fights and games by calling `FriendNPCsPlugin.isBusy(Player)` by reflection, so neither needs the other.
+- The main install.sh updates XrayWatch and FairTP only where they're already installed.

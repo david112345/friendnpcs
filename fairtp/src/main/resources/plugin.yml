@@ -1,0 +1,25 @@
+name: FairTP
+version: ${project.version}
+main: dev.friendnpcs.fairtp.FairTpPlugin
+api-version: '26.4'
+description: Teleport to each other, if you both agree, and never as a way out of a fight.
+softdepend: [FriendNPCs]
+commands:
+  tpa:
+    description: Ask to teleport to somebody
+    usage: /tpa <player>
+  tpahere:
+    description: Ask somebody to teleport to you
+    usage: /tpahere <player>
+  tpaccept:
+    description: Say yes to a teleport request
+    usage: /tpaccept [player]
+  tpdeny:
+    description: Say no to a teleport request
+    usage: /tpdeny [player]
+  tpcancel:
+    description: Take back your request, or stay where you are
+    usage: /tpcancel
+  tptoggle:
+    description: Stop or start getting teleport requests
+    usage: /tptoggle

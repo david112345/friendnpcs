@@ -26,8 +26,13 @@ Manual install: copy `dist/FriendNPCs.jar` into `plugins/` and restart (not `/re
 
 ## XrayWatch
 
-A separate plugin that bans x-rayers, for any Paper 26.4 server, with or without FriendNPCs. The line above doesn't install it. See
-[xraywatch](xraywatch/README.md).
+A separate plugin that bans x-rayers, for any Paper 26.4 server, with or without FriendNPCs. See [xraywatch](xraywatch/README.md).
+
+## FairTP
+
+A separate plugin for teleporting to each other (`/tpa`), for any Paper 26.4 server. See [fairtp](fairtp/README.md).
+
+The line at the top doesn't install either of these, but keeps them up to date once they're in.
 
 ## Web console
 

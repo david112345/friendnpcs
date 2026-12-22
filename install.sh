@@ -86,6 +86,14 @@ if [ "$WEBCONSOLE" != "0" ]; then
     fetch "$WEB_URL"
     place WebConsole
 fi
+# these two have installers of their own; here they're only kept up to date if they're already in
+for extra in XrayWatch FairTP; do
+    if [ -f "$SERVER_DIR/plugins/$extra.jar" ]; then
+        say "Updating $extra..."
+        fetch "https://raw.githubusercontent.com/david112345/friendnpcs/main/dist/$extra.jar"
+        place "$extra"
+    fi
+done
 
 # ---------------------------------------------------------------- restart
 
