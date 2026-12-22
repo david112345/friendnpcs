@@ -413,3 +413,9 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 - `/friends finisher`: `Finishers.rehearsal` spares the player at `kill`.
 - `FinisherEncore.makeRoom`/`settle`: endings move anyone standing in the camera and put the player back on their mark (Derek's
   Mustang used to leave you in his shoes during the phone minigame).
+
+**Mixing music against the real samples (2026-12-22).** Metal.java was rendered offline with the game's own .ogg files
+(from resources.download.minecraft.net) before shipping. Findings that apply to every friend's music: at finisher volume the
+note-block bass and basedrum swamp everything, so keep bass around 0.3-0.45 and carry riffs with bit/guitar/brass an octave up;
+amethyst and bell_resonate are not tuned to the note-block scale, so use bell/chime/pling for melody; `loud()` pushes most
+sounds to the volume ceiling, so scale down first or the balance is lost.

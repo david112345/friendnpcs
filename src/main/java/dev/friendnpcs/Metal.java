@@ -66,7 +66,8 @@ final class Metal {
     private Metal(Collection<Player> ps, Location loc, float vol, boolean direct) {
         this.ps = ps;
         this.loc = loc;
-        this.vol = vol;
+        // finishers push everything up until it all hits the ceiling, which would flatten the mix; the boss fight (no place) doesn't
+        this.vol = loc == null ? vol : vol * 0.62f;
         this.direct = direct;
     }
 
@@ -99,8 +100,8 @@ final class Metal {
         // something small and wrong, high up on its own
         int[] box = {12, 15, 18, -1, 12, 15, 19, -1, 11, 14, 18, -1, 13, 12, 6, -1};
         if (box[bar] >= 0 && energy < 2) {
-            pan(Sound.BLOCK_AMETHYST_BLOCK_RESONATE, ExecutionMusic.pitch(box[bar]), 0.6f, step % 2 == 0 ? -2.6 : 2.6);
-            pan(Sound.BLOCK_BELL_RESONATE, ExecutionMusic.pitch(box[bar]), 0.25f, 0);
+            pan(Sound.BLOCK_NOTE_BLOCK_BELL, ExecutionMusic.pitch(box[bar] - 6), 0.7f, step % 2 == 0 ? -2.6 : 2.6);
+            pan(Sound.BLOCK_NOTE_BLOCK_CHIME, ExecutionMusic.pitch(box[bar] - 6) * 1.012f, 0.35f, step % 2 == 0 ? 2.6 : -2.6);
         }
         if (energy >= 1 && i % 32 == 16) say(Sound.ENTITY_RAVAGER_ROAR, 0.6f, 0.9f);
         if (energy >= 2) {
@@ -129,8 +130,8 @@ final class Metal {
         int[] far = {24, -1, -1, -1, -1, -1, 19, -1, -1, -1, 20, -1, -1, -1, -1, -1};
         if (far[bar] >= 0) {
             int up = far[bar] - (i / 16 % 2 == 1 ? 1 : 0);
-            pan(Sound.BLOCK_AMETHYST_BLOCK_CHIME, ExecutionMusic.pitch(up), 0.8f, -2.4);
-            pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED, ExecutionMusic.pitch(up), 0.4f, 2.4);
+            pan(Sound.BLOCK_NOTE_BLOCK_CHIME, ExecutionMusic.pitch(up), 0.6f, -2.4);
+            pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED, ExecutionMusic.pitch(up), 0.6f, 2.4);
         }
         // the clip keeps buffering
         if (i % 32 >= 28) pan(Sound.UI_BUTTON_CLICK, 1f + (i % 4) * 0.3f, 0.7f, i % 2 == 0 ? -2.8 : 2.8);
@@ -285,21 +286,22 @@ final class Metal {
         boolean open = n >= OPEN;
         if (open) n -= OPEN;
         float low = ExecutionMusic.pitch(n), fifth = ExecutionMusic.pitch(n + 7), up = ExecutionMusic.pitch(n + 12);
-        // left and right are two takes, slightly out with each other
-        pan(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, low, 1f * v, -2.2);
-        pan(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, Math.min(2, fifth * 1.012f), 0.9f * v, 2.2);
-        raw(Sound.BLOCK_NOTE_BLOCK_BASS, low, 1f * v);
-        pan(Sound.BLOCK_NOTE_BLOCK_GUITAR, low, 0.9f * v, -1.4);
-        pan(Sound.BLOCK_NOTE_BLOCK_GUITAR, fifth * 1.01f, 0.8f * v, 1.4);
-        if (!open) {
-            raw(Sound.ITEM_ARMOR_EQUIP_NETHERITE, 0.6f + n * 0.03f, 0.4f * v); // the pick
-            return;
-        }
-        pan(Sound.BLOCK_NOTE_BLOCK_BIT, low, 0.7f * v, -2.6);
-        pan(Sound.BLOCK_NOTE_BLOCK_BIT, fifth * 1.015f, 0.6f * v, 2.6);
-        pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED, low, 0.8f * v, -1);
-        pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED, up * 0.99f, 0.5f * v, 1);
-        raw(Sound.ENTITY_HOGLIN_ANGRY, 0.5f + n * 0.02f, 0.35f * v); // the dirt
+        // Left and right are two takes, slightly out with each other. The square waves are the distortion, so they're on the
+        // mutes too, an octave over the bass, where a guitar actually growls. The bass only thickens it.
+        pan(Sound.BLOCK_NOTE_BLOCK_BIT, low, 0.8f * v, -2.2);
+        pan(Sound.BLOCK_NOTE_BLOCK_BIT, Math.min(2, low * 1.018f), 0.8f * v, 2.2);
+        pan(Sound.BLOCK_NOTE_BLOCK_BIT, fifth * 1.008f, 0.55f * v, open ? 1 : -1);
+        pan(Sound.BLOCK_NOTE_BLOCK_GUITAR, low, 1f * v, -1.4);
+        pan(Sound.BLOCK_NOTE_BLOCK_GUITAR, fifth, 0.9f * v, 1.4);
+        raw(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, up, 1f * v);
+        raw(Sound.BLOCK_NOTE_BLOCK_BASS, up, 0.45f * v);
+        raw(Sound.BLOCK_NOTE_BLOCK_BASS, low, 0.3f * v);
+        raw(Sound.ITEM_ARMOR_EQUIP_NETHERITE, 0.8f + n * 0.03f, 0.35f * v); // the pick
+        if (!open) return;
+        pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED, low, 1f * v, -1.6);
+        pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_WEATHERED, low * 1.01f, 0.8f * v, 1.6);
+        pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED, fifth, 0.8f * v, 1);
+        raw(Sound.ENTITY_HOGLIN_ANGRY, 0.6f + n * 0.02f, 0.4f * v); // the dirt
     }
 
     /** A hand on the strings. */
@@ -307,7 +309,7 @@ final class Metal {
         for (Player p : ps) {
             if (p == null || !p.isOnline()) continue;
             for (Sound s : new Sound[]{Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, Sound.BLOCK_NOTE_BLOCK_GUITAR, Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED,
-                    Sound.ENTITY_HOGLIN_ANGRY}) {
+                    Sound.BLOCK_NOTE_BLOCK_BASS, Sound.BLOCK_NOTE_BLOCK_BIT, Sound.BLOCK_NOTE_BLOCK_TRUMPET_WEATHERED, Sound.ENTITY_HOGLIN_ANGRY}) {
                 p.stopSound(s, SoundCategory.MASTER);
             }
         }
@@ -321,10 +323,10 @@ final class Metal {
 
     private void lead(int n, int beat) {
         double side = beat % 2 == 0 ? -1.8 : 1.8;
-        pan(Sound.BLOCK_NOTE_BLOCK_BIT, ExecutionMusic.pitch(n), 0.75f, side);
-        pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED, ExecutionMusic.pitch(n) * 1.01f, 0.7f, -side);
-        if (beat % 4 == 0) pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_WEATHERED, ExecutionMusic.pitch(n - 4), 0.5f, side);
-        if (beat % 128 >= 108) pan(Sound.BLOCK_NOTE_BLOCK_BIT, ExecutionMusic.pitch(SWEEP[beat % 128 - 108]), 0.6f, -side);
+        pan(Sound.BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED, ExecutionMusic.pitch(n), 0.9f, side);
+        pan(Sound.BLOCK_NOTE_BLOCK_PLING, ExecutionMusic.pitch(n) * 1.012f, 0.8f, -side);
+        if (beat % 2 == 0) pan(Sound.BLOCK_NOTE_BLOCK_BANJO, ExecutionMusic.pitch(n), 0.6f, side); // pick noise
+        if (beat % 128 >= 108) pan(Sound.BLOCK_NOTE_BLOCK_PLING, ExecutionMusic.pitch(SWEEP[beat % 128 - 108]), 0.8f, -side);
         if (beat % 128 == 60) pan(Sound.ITEM_TRIDENT_RIPTIDE_3, 0.6f, 0.7f, side); // dive bomb
     }
 
@@ -337,14 +339,14 @@ final class Metal {
     }
 
     private void kick(float v) {
-        raw(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.75f, v);
-        raw(Sound.BLOCK_HEAVY_CORE_HIT, 0.6f, 0.6f * v);
-        raw(Sound.BLOCK_WOODEN_TRAPDOOR_CLOSE, 2f, 0.3f * v); // the click that gets it through the guitars
+        raw(Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.8f, 0.75f * v);
+        raw(Sound.BLOCK_HEAVY_CORE_HIT, 0.6f, 0.9f * v);
+        raw(Sound.BLOCK_WOODEN_TRAPDOOR_CLOSE, 2f, 0.6f * v); // the click that gets it through the guitars
     }
 
     private void snare(float v) {
-        raw(Sound.BLOCK_NOTE_BLOCK_SNARE, 0.95f, v);
-        raw(Sound.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 1.8f, 0.35f * v);
+        raw(Sound.BLOCK_NOTE_BLOCK_SNARE, 0.95f, 1.1f * v);
+        raw(Sound.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 1.8f, 0.5f * v);
         if (v > 1) raw(Sound.ENTITY_FIREWORK_ROCKET_BLAST, 0.9f, 0.7f);
     }
 
@@ -376,7 +378,7 @@ final class Metal {
     }
 
     private void say(Sound s, float p, float v) {
-        raw(s, p, v);
+        raw(s, p, v * 0.9f);
     }
 
     /** He never stops filming. */
