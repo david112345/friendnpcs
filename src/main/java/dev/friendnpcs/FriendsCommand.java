@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("hint", "help", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig");
+    private static final List<String> SUBS = List.of("hint", "help", "guide", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig");
 
     private final FriendNPCsPlugin plugin;
 
@@ -63,6 +63,16 @@ final class FriendsCommand implements TabExecutor {
         }
         if (args.length == 0 || List.of("hint", "hints", "status", "progress").contains(sub)) {
             status(sender);
+            return true;
+        }
+        if (sub.equals("guide") || sub.equals("book")) {
+            if (!(sender instanceof Player p)) {
+                msg(sender, "Only players can read The Book of Friends.", NamedTextColor.GRAY);
+            } else if (!plugin.getConfig().getBoolean("guide-book", true)) {
+                msg(sender, "The guide is switched off.", NamedTextColor.GRAY);
+            } else {
+                plugin.guide().open(p);
+            }
             return true;
         }
         if (sub.equals("example")) {
@@ -622,6 +632,7 @@ final class FriendsCommand implements TabExecutor {
 
     private void help(CommandSender s) {
         msg(s, "/friends (or /friends hint) - friendship, hints and what's next with each friend", NamedTextColor.GRAY);
+        msg(s, "/guide (or /friends guide, or sneak + F) - read The Book of Friends", NamedTextColor.GRAY);
         msg(s, "/friends chatter [off|on|status] - toggle non-player-initiated NPC chatter (ops: all on|off)", NamedTextColor.GRAY);
         msg(s, "/friends example <luke|alex|derek|cooper|landon|honeykeeper|jackedpig> - preview an example house in the sky", NamedTextColor.GRAY);
         msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
@@ -858,7 +869,7 @@ final class FriendsCommand implements TabExecutor {
             out.add(JackedPig.ID);
             if (sender.hasPermission("friendnpcs.admin")) out.add("verify");
         } else if (!sender.hasPermission("friendnpcs.admin")) {
-            if (args.length == 1) out.addAll(List.of("hint", "help", "example", "vote", "tips", "chatter"));
+            if (args.length == 1) out.addAll(List.of("hint", "help", "guide", "example", "vote", "tips", "chatter"));
         } else if (args.length == 1) out.addAll(SUBS);
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);

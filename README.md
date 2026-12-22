@@ -92,12 +92,10 @@ even knocking them out, doesn't cost any; it only goes down if you crash their c
 wrong thing. Friendship (and
 everything else) is saved every minute, so a crash or a hard restart doesn't lose any.
 
-**The Book of Friends.** Everyone gets a guide on their first join, written like an old book of
-folk tales: how to find each friend (as riddles), talking and favour, tokens, houses, cars, cards,
-boss fights and the Honey Keeper. It's locked into the top-right slot of your inventory for good:
-it can't be moved, dropped, stored or lost, never drops on death, and comes back if it goes
-missing. Read it by clicking it, pressing sneak + F anywhere, or `/guide`. `guide-slot` in
-config.yml picks the slot (9-35); `guide-book: false` turns it off.
+**The Book of Friends.** A guide written like an old book of folk tales: how to find each friend
+(as riddles), talking and favour, tokens, houses, cars, cards, boss fights, the Honey Keeper and
+Jacked Pig. It doesn't take up an inventory slot (any old locked copy is cleared automatically on
+join). Read it anytime with sneak + F, `/guide`, or `/friends guide`. `guide-book: false` turns it off.
 
 **Tips.** Every 10 minutes or so of actual play, a short tip shows over your hotbar for a few
 seconds, picked for where you're at: Cooper box tips once Cooper's shown up, house tips once a friend
@@ -339,7 +337,7 @@ are all still there when it comes back.
 |---|---|---|
 | `/friends` or `/friends hint` | everyone | friendship, hints for anyone still missing, and what's next with each friend (including Honey Keeper and Jacked Pig) |
 | `/friends example <id\|honeykeeper\|jackedpig>` | everyone | teleport into a temporary sky-built example house for that NPC (sneak to leave early) |
-| `/guide` | everyone | read The Book of Friends (or sneak + F) |
+| `/guide` or `/friends guide` | everyone | read The Book of Friends (or sneak + F) |
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends tips off` / `on` / `now` | everyone | hide or bring back the hotbar tips, or get one right now |

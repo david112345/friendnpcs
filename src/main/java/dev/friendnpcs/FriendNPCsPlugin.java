@@ -40,6 +40,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private SteroidSystem steroids;
     private Tips tips;
     private GhostCurse ghost;
+    private Guide guide;
 
     public static FriendNPCsPlugin get() {
         return instance;
@@ -63,6 +64,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     Tips tips() {
         return tips;
+    }
+
+    Guide guide() {
+        return guide;
     }
 
     public GhostCurse ghost() {
@@ -185,11 +190,15 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(cars, this);
         bosses = new Bosses(this);
         getServer().getPluginManager().registerEvents(bosses, this);
-        Guide guide = new Guide(this);
+        guide = new Guide(this);
         getServer().getPluginManager().registerEvents(guide, this);
+        guide.cleanupAll();
         var guideCmd = getCommand("guide");
         if (guideCmd != null) guideCmd.setExecutor((sender, c, l, a) -> {
-            if (!(sender instanceof Player gp)) return true;
+            if (!(sender instanceof Player gp)) {
+                sender.sendMessage(Component.text("Only players can read The Book of Friends.", NamedTextColor.GRAY));
+                return true;
+            }
             if (!running() || !getConfig().getBoolean("guide-book", true)) {
                 gp.sendMessage(Component.text("The guide is switched off.", NamedTextColor.GRAY));
                 return true;
@@ -214,7 +223,6 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, jackedPig::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, steroids::tick, 40L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, ghost::tick, 10L, 10L);
-        Bukkit.getScheduler().runTaskTimer(this, guide::enforceAll, 60L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, tips::tick, 400L, 400L);
         Bukkit.getScheduler().runTaskTimer(this, houses::autoTick, 200L, 40L);
         Bukkit.getScheduler().runTaskTimer(this, houses::tick, 600L, 20L * 60 * getConfig().getLong("houses.check-minutes", 5));

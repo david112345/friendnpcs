@@ -134,7 +134,7 @@ final class Tips implements Listener {
     private void build() {
         Predicate<Player> always = p -> true;
         tip("book", 4, p -> plugin.getConfig().getBoolean("guide-book", true),
-                "Sneak + F opens the Book of Friends, wherever you are.");
+                "Sneak + F or /guide opens the Book of Friends, wherever you are.");
         tip("off", 3, always, "Tips show up now and then. /friends tips off hides them.");
         tip("status", 2, always, "/friends shows where you stand with each friend.");
         tip("missing", 2, p -> !allFound(), "Not everyone's shown up yet. /friends hint shows who's missing.");

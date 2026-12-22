@@ -271,8 +271,9 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   all 7 against `Houses.scan` and `Houses.needs`.
 
 ### Other features
-- Book of Friends (Guide.java): locked slot `guide-slot` 17; old copies with another title are
-  swapped for the current one automatically (`current()` checks the title).
+- Book of Friends (Guide.java): no longer occupies an inventory slot; opened virtually via `/guide`,
+  `/friends guide` (`/friends book`), or `sneak + F` (`ignoreCancelled = true`). Legacy `Items.Kind.GUIDE`
+  copies are stripped automatically on startup/join/respawn; `Guide.create()` is left untagged.
 - Tips (Tips.java, commit 8d3fa6d): action-bar tips every `tips.minutes` 10 of active play
   (first after 3, `repeat-minutes` 30 once all seen), progress-gated, skipped during poker, boss
   fights, cutscenes, `LifeGame`, `HousePreview`, menus, vehicles, 15 s after damage;

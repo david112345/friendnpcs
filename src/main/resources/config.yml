@@ -33,10 +33,9 @@ friendship:
   gain-multiplier: 0.5       # every gain is scaled by this (0.5 = half as much as the number says)
   daily-cap: 12              # most friendship you can earn with each friend per day (0 = no cap)
 
-# Everyone has "The Book of Friends" (a guide) locked into one inventory slot for good: it can't
-# be moved, dropped or lost, and comes back after death. Read it by clicking it, sneak + F, or /guide.
+# "The Book of Friends" (a guide) does not take up an inventory slot. Open it anytime with
+# sneak + F, /guide, or /friends guide. Any old locked copies are removed automatically.
 guide-book: true
-guide-slot: 17               # 9-35 is the main inventory; 17 is the top-right corner
 # Little tips over the hotbar now and then, picked for how far along each player is (Cooper tips
 # once Cooper's around, house tips once a friend wants a house...). Only time spent actually playing
 # counts, and they never pop up during poker, boss fights, cutscenes, menus or right after a hit.

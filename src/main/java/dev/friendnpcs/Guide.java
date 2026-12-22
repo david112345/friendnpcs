@@ -19,13 +19,16 @@ import org.bukkit.inventory.meta.BookMeta;
 import java.util.List;
 
 /**
- * The Book of Friends: a guide in the style of an old book of folk tales. Everyone gets one on
- * their first join and again whenever they respawn without one. It never drops on death.
+ * The Book of Friends: a guide in the style of an old book of folk tales. It no longer occupies
+ * an inventory slot; players open it virtually via /guide, /friends guide, or sneak + F. Any
+ * legacy locked copies left in players' inventories are removed automatically.
  */
 public final class Guide implements Listener {
 
     private static final TextColor INK = TextColor.color(0x3B2A1A);
     private static final TextColor RUBRIC = TextColor.color(0x8B1A1A);
+    private static final String REMOVED_NOTICE =
+            "The Book of Friends no longer takes an inventory slot. Press sneak + F or run /guide anytime.";
 
     private final FriendNPCsPlugin plugin;
 
@@ -51,10 +54,10 @@ public final class Guide implements Listener {
         meta.setAuthor("the Elders");
         meta.setGeneration(BookMeta.Generation.TATTERED);
         meta.displayName(Items.plain(TITLE, NamedTextColor.GOLD));
-        meta.lore(List.of(Component.text("Bound to this slot for good.", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, true),
-                Component.text("Click it, sneak + F, or /guide to read.", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false)));
+        meta.lore(List.of(
+                Component.text("Press sneak + F or run /guide to read anywhere.", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false)));
         meta.pages(List.of(
-            page("THE BOOK OF FRIENDS", "Being a true account of five wanderers, their customs, and how a traveller may win their favour.\n\nKeep it close. It finds its way back to thee, even in death."),
+            page("THE BOOK OF FRIENDS", "Being a true account of five wanderers, their customs, and how a traveller may win their favour.\n\nIt weighs not upon thy pack. Press sneak + F or speak /guide to call its pages forth."),
             page("I. Of the Five", "Five souls wander these lands: Luke, Alex, Derek, Cooper and Landon.\n\nNone walk the world until some strange deed calls them forth. Speak /friends and the wind shall whisper hints."),
             page("II. The Riddles", "LUKE dwells beneath the earth. Heed the voice that speaks numbers in the chat, and dig where it points.\n\nALEX keeps company in the halls of trial, deep below, where copper keys turn."),
             page("II. The Riddles", "DEREK cannot resist a steed. Tame a wild one.\n\nCOOPER rides the storm. Raise the three-headed terror.\n\nLANDON follows music. Set a disc spinning."),
@@ -71,51 +74,47 @@ public final class Guide implements Listener {
             page("IX. The Honey Keeper", "Open a hive brimming with honey and he cometh. Earn his slow favour with honey, flowers and words, build him a candlelit apiary, or pay sixteen honey blocks to face the Sovereign of the Hive."),
             page("X. The Iron Boar", "Breed swine and one in a hundred swells into a towering Titan of Iron. Break his twin fists, claim the Iron Tonic blueprint, and win his gym-side trade — yet beware his crimson vials, lest the PCT Demon pay a visit."),
             page("XI. Last Words", "Shouldst thou tire of the five, gather three souls and speak /friends vote off.\n\nGo now, traveller. The five are out there somewhere.")));
-        Items.tagGuide(meta);
         book.setItemMeta(meta);
         return book;
     }
 
-    /** Not an old copy under a previous title. */
-    private static boolean current(ItemStack s) {
-        return s.getItemMeta() instanceof BookMeta m && TITLE.equals(m.getTitle());
-    }
-
+    /** Matches legacy locked guide books from earlier versions so they can be removed cleanly. */
     static boolean isGuide(ItemStack s) {
         return Items.is(s, Items.Kind.GUIDE);
     }
 
-    // ================================================================ the locked slot
-    // The book lives in one slot of the main inventory for good: it can't be moved, dropped,
-    // stored or lost, and it's put back if it ever goes missing. Read it by clicking it,
-    // sneak + F (swap hands), or /guide.
+    // ================================================================ legacy cleanup & reading
+    // The book no longer takes an inventory slot. Legacy locked copies tagged Kind.GUIDE are
+    // stripped automatically; players read it with sneak + F, /guide, or /friends guide.
 
-    /** Inventory slot it lives in (9-35 is the main inventory; 17 is the top-right corner). */
-    private int slot() {
-        int s = plugin.getConfig().getInt("guide-slot", 17);
-        return s < 9 || s > 35 ? 17 : s;
-    }
-
-    /** Puts the book in its slot, moves whatever was there, and removes any stray copies. */
-    void enforce(Player p) {
-        if (!enabled() || !p.isOnline() || p.isDead()) return;
+    /** Removes any legacy locked guide books from the player's inventory, offhand, or cursor. */
+    boolean strip(Player p) {
+        if (!p.isOnline() || p.isDead()) return false;
         var inv = p.getInventory();
-        int slot = slot();
+        boolean removed = false;
         for (int i = 0; i < inv.getSize(); i++) {
-            if (i != slot && isGuide(inv.getItem(i))) inv.setItem(i, null);
+            if (isGuide(inv.getItem(i))) {
+                inv.setItem(i, null);
+                removed = true;
+            }
         }
-        if (isGuide(p.getItemOnCursor())) p.setItemOnCursor(null);
-        ItemStack there = inv.getItem(slot);
-        if (isGuide(there) && current(there)) return;
-        if (isGuide(there)) there = null; // an old copy: swap in the new one
-        inv.setItem(slot, create());
-        if (there != null && !there.getType().isAir()) { // shuffle whatever was in the way somewhere else
-            for (ItemStack left : inv.addItem(there).values()) p.getWorld().dropItem(p.getLocation(), left);
+        if (isGuide(inv.getItemInOffHand())) {
+            inv.setItemInOffHand(null);
+            removed = true;
         }
+        if (isGuide(p.getItemOnCursor())) {
+            p.setItemOnCursor(null);
+            removed = true;
+        }
+        return removed;
     }
 
-    void enforceAll() {
-        for (Player p : Bukkit.getOnlinePlayers()) enforce(p);
+    void cleanupAll() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (strip(p) && enabled()) {
+                p.sendMessage(Component.text(REMOVED_NOTICE, NamedTextColor.GRAY));
+            }
+        }
     }
 
     void open(Player p) {
@@ -125,31 +124,9 @@ public final class Guide implements Listener {
         });
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onClick(org.bukkit.event.inventory.InventoryClickEvent e) {
-        if (!enabled() || !(e.getWhoClicked() instanceof Player p)) return;
-        boolean hotbarSwap = e.getClick() == org.bukkit.event.inventory.ClickType.NUMBER_KEY && e.getHotbarButton() >= 0
-                && isGuide(p.getInventory().getItem(e.getHotbarButton()));
-        if (isGuide(e.getCurrentItem()) || isGuide(e.getCursor()) || hotbarSwap) {
-            e.setCancelled(true);
-            if (isGuide(e.getCurrentItem())) open(p); // clicking it reads it
-        }
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onDrag(org.bukkit.event.inventory.InventoryDragEvent e) {
-        if (enabled() && isGuide(e.getOldCursor())) e.setCancelled(true);
-    }
-
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onDrop(org.bukkit.event.player.PlayerDropItemEvent e) {
-        if (enabled() && isGuide(e.getItemDrop().getItemStack())) e.setCancelled(true);
-    }
-
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onSwap(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
         if (!enabled()) return;
-        if (isGuide(e.getMainHandItem()) || isGuide(e.getOffHandItem())) e.setCancelled(true);
         if (e.getPlayer().isSneaking()) { // sneak + F reads it from anywhere
             e.setCancelled(true);
             open(e.getPlayer());
@@ -158,18 +135,24 @@ public final class Guide implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onDeath(PlayerDeathEvent e) {
-        e.getDrops().removeIf(Guide::isGuide); // it's put back on respawn
+        e.getDrops().removeIf(Guide::isGuide); // drop safety net for legacy copies
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        Bukkit.getScheduler().runTaskLater(plugin, () -> enforce(p), 20L);
+        boolean removed = strip(p);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            boolean more = strip(p);
+            if ((removed || more) && p.isOnline() && enabled()) {
+                p.sendMessage(Component.text(REMOVED_NOTICE, NamedTextColor.GRAY));
+            }
+        }, 20L);
     }
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
         Player p = e.getPlayer();
-        Bukkit.getScheduler().runTaskLater(plugin, () -> enforce(p), 2L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> strip(p), 2L);
     }
 }

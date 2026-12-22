@@ -40,7 +40,7 @@ public final class Items {
         GOLDEN_NECTAR, ROYAL_JELLY, HONEY_DIPPER, HONEY_BOOTS, BEE_CROWN,
         // Jacked Pig boss drop, crafted permanent boost, steroid cycle, and gym gear.
         STRENGTH_RECIPE, BOARS_TONIC, STEROIDS, LIFTING_BELT,
-        // The guide everyone spawns with.
+        // Legacy PDC tag kept for stripping old locked slot books; create(GUIDE) returns a normal unlocked book.
         GUIDE
     }
 
@@ -620,10 +620,6 @@ public final class Items {
     }
 
     // ---------------------------------------------------------------- helpers
-
-    static void tagGuide(ItemMeta meta) {
-        tag(meta, Kind.GUIDE);
-    }
 
     private static void tag(ItemMeta meta, Kind kind) {
         meta.getPersistentDataContainer().set(ITEM_KEY, PersistentDataType.STRING, kind.name());
