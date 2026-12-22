@@ -1,6 +1,8 @@
 package dev.friendnpcs;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -11,11 +13,14 @@ import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.entity.Bee;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.entity.Villager;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Transformation;
@@ -30,18 +35,19 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * The part of a finisher that isn't standing in a room: they get thrown somewhere, and everyone has their own
- * somewhere. Luke's is a cable that lags, Alex's a bottomless shaft, Derek's a motorway the wrong way, Cooper's a
- * corn maze at night, Landon's a feed, the Honey Keeper's a throat, and Jacked Pig's is several walls.
+ * somewhere. Luke's is a cable that lags (the only tunnel: keep it that way), Alex's a roulette wheel with them for a
+ * ball, Derek's a motorway the wrong way, Cooper's a corn maze at night, Landon's a feed, the Honey Keeper's a cell in
+ * his comb while the days go by outside, and Jacked Pig's is several walls.
  *
- * It's a treadmill, high above where they stood (same world, so there's no loading screen): the victim hangs still
- * and the scenery goes past. Each piece gets one long teleport that the client glides along by itself, so even a
+ * It all happens high above where they stood (same world, so there's no loading screen): the victim hangs still
+ * and the scenery does the moving. Each piece gets one long teleport that the client glides along by itself, so even a
  * hundred pieces at 50 blocks a second cost next to nothing and look smooth. Their head is their own except
  * for the moments worth seeing ({@link Finishers.Scene#look}).
  */
 final class FinisherRide {
 
     enum Kind {
-        CABLE(150), SHAFT(130), ROAD(166), CORN(172), FEED(150), THROAT(150), WALLS(140);
+        CABLE(150), WHEEL(130), ROAD(166), CORN(172), FEED(150), CELL(150), WALLS(140);
 
         final int ticks;
 
@@ -51,16 +57,16 @@ final class FinisherRide {
     }
 
     /** How far off scenery appears, how far behind it goes before it's taken away. */
-    private double far = 76, behind = 20;
+    private final double far = 76, behind = 20;
     private static final int GRACE = 8; // ticks for the scene to show up before it starts moving
 
     static Kind of(String friend) {
         return switch (friend) {
             case "luke" -> Kind.CABLE;
-            case "alex" -> Kind.SHAFT;
+            case "alex" -> Kind.WHEEL;
             case "derek" -> Kind.ROAD;
             case "cooper" -> Kind.CORN;
-            case HoneyKeeper.ID -> Kind.THROAT;
+            case HoneyKeeper.ID -> Kind.CELL;
             case JackedPig.ID -> Kind.WALLS;
             default -> Kind.FEED;
         };
@@ -70,11 +76,11 @@ final class FinisherRide {
     private final Kind kind;
     private final Location home;      // where they hang (feet)
     private final Vector fwd, right;  // the way they're flying
-    private final Vector up;
+    private final Vector up = new Vector(0, 1, 0);
     private final float yaw;
     private final double phase = ThreadLocalRandom.current().nextDouble(10);
     private final List<Piece> pieces = new ArrayList<>();
-    private Mannequin face;
+    private LivingEntity face;
 
     /** Something in the ride. {@code from}/{@code to}/{@code born}/{@code ticks} say where it is along its glide. */
     private static final class Piece {
@@ -155,15 +161,8 @@ final class FinisherRide {
         this.home = home;
         this.yaw = home.getYaw();
         double a = Math.toRadians(yaw);
-        Vector flat = new Vector(-Math.sin(a), 0, Math.cos(a));
+        fwd = new Vector(-Math.sin(a), 0, Math.cos(a));
         right = new Vector(-Math.cos(a), 0, -Math.sin(a));
-        if (kind == Kind.SHAFT) {
-            fwd = new Vector(0, -1, 0);
-            up = flat;
-        } else {
-            fwd = flat;
-            up = new Vector(0, 1, 0);
-        }
     }
 
     /** Takes the victim up, runs the ride, puts them back exactly where they were, then carries on. */
@@ -171,8 +170,7 @@ final class FinisherRide {
         Location before = s.leaveFor();
         World w = before.getWorld();
         int top = w.getHighestBlockYAt(before);
-        double y = kind == Kind.SHAFT ? Math.max(top + 100, 300) : Math.max(top + 40, 290);
-        Location home = new Location(w, before.getX(), y, before.getZ(), s.player.getYaw(), 0);
+        Location home = new Location(w, before.getX(), Math.max(top + 40, 290), before.getZ(), s.player.getYaw(), 0);
         FinisherRide r = new FinisherRide(s, kind, home);
         s.portalRing(before.clone().add(0, 1, 0), new Vector(0, 1, 0), 2, Particle.REVERSE_PORTAL, Color.fromRGB(0xB84DFF));
         s.arrive(home);
@@ -186,15 +184,15 @@ final class FinisherRide {
                 then.run();
                 return;
             }
-            s.suspendAt(home);
+            s.suspendAt(home.clone().add(0, r.lift, 0));
             r.prune(i);
             switch (kind) {
                 case CABLE -> r.cable(i);
-                case SHAFT -> r.shaft(i);
+                case WHEEL -> r.wheel(i);
                 case ROAD -> r.road(i);
                 case CORN -> r.corn(i);
                 case FEED -> r.feed(i);
-                case THROAT -> r.throat(i);
+                case CELL -> r.cell(i);
                 case WALLS -> r.walls(i);
             }
         });
@@ -233,28 +231,15 @@ final class FinisherRide {
 
     // ================================================================ what it's made of
 
-    /** The friend's colours: two wall blocks, a glowing stripe, and what comes flying down the tunnel. */
-    private Material[] look() {
-        return switch (s.f.id) {
-            case "luke" -> new Material[]{Material.BLACK_CONCRETE, Material.CYAN_CONCRETE, Material.SEA_LANTERN, Material.OBSERVER};
-            case "alex" -> new Material[]{Material.RED_CONCRETE, Material.BLACK_CONCRETE, Material.GOLD_BLOCK, Material.EMERALD_BLOCK};
-            case "derek" -> new Material[]{Material.BLACK_CONCRETE, Material.PURPLE_CONCRETE, Material.PEARLESCENT_FROGLIGHT, Material.PINK_GLAZED_TERRACOTTA};
-            case "cooper" -> new Material[]{Material.HAY_BLOCK, Material.STRIPPED_SPRUCE_WOOD, Material.JACK_O_LANTERN, Material.PUMPKIN};
-            case HoneyKeeper.ID -> new Material[]{Material.HONEYCOMB_BLOCK, Material.ORANGE_CONCRETE, Material.OCHRE_FROGLIGHT, Material.BEE_NEST};
-            case JackedPig.ID -> new Material[]{Material.POLISHED_BLACKSTONE, Material.RED_NETHER_BRICKS, Material.SHROOMLIGHT, Material.ANVIL};
-            default -> new Material[]{Material.PINK_CONCRETE, Material.LIGHT_BLUE_CONCRETE, Material.VERDANT_FROGLIGHT, Material.MOSS_BLOCK};
-        };
-    }
-
     private Location at(double ahead, double side, double high) {
-        // the middle of the tunnel is the middle of the player
+        // the middle of it all is the middle of the player
         Location l = home.clone().add(0, 0.9, 0).add(fwd.clone().multiply(ahead)).add(right.clone().multiply(side)).add(up.clone().multiply(high));
         l.setYaw(0);
         l.setPitch(0);
         return l;
     }
 
-    /** Turns "right, up, forward" into this ride's directions, then rolls round the tunnel. */
+    /** Turns "right, up, forward" into this ride's directions, then rolls round the way they're facing. */
     private Quaternionf turned(double roll) {
         Vector z = right.clone().crossProduct(up);
         Quaternionf q = new Quaternionf().setFromNormalized(new org.joml.Matrix3f(
@@ -469,21 +454,9 @@ final class FinisherRide {
         return ThreadLocalRandom.current();
     }
 
-    // ================================================================ tubes
+    // ================================================================ Luke: a cable, and his connection
 
     private int rings;
-
-    /** Alex's shaft and the throat: rings of wall, each leaning into the next. */
-    private void ring(int i, double speed, double c, double twist, int sides, double radius, double length) {
-        Material[] m = look();
-        int n = rings++;
-        double width = 2 * radius * Math.tan(Math.PI / sides) + 0.1;
-        for (int k = 0; k < sides; k++) {
-            boolean lamp = (k + n) % sides == 0 || sides == 8 && (k + n) % 8 == 4;
-            lay(i, speed, c, lamp ? m[2] : (k + n) % 2 == 0 ? m[0] : m[1], width, 0.4, length + (sides == 6 ? 1.4 : 0.7),
-                    0, -radius - n % 2 * 0.03, k * Math.PI * 2 / sides + c * twist, lamp ? 15 : 9);
-        }
-    }
 
     /**
      * Luke's cable, from the inside: twelve strands running the whole way down, so there's no pattern of hoops to see the joins in.
@@ -505,7 +478,7 @@ final class FinisherRide {
     private void nearMiss(int i, double speed) {
         double a = rng().nextDouble(Math.PI * 2), r = 2.4;
         double x = lineX(travel + far), y = lineY(travel + far); // down the pipe, not through its wall
-        BlockDisplay d = slab(at(far, x, y), look()[3], 1.9, 1.9, 1.9, 0, 0, a, 15);
+        BlockDisplay d = slab(at(far, x, y), Material.OBSERVER, 1.9, 1.9, 1.9, 0, 0, a, 15);
         fly(i, d, speed * 1.12, Math.cos(a) * r, Math.sin(a) * r, x, y);
         s.after((int) (far / (speed * 1.12)), () -> {
             s.player.playSound(s.player, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.4f, 0.5f);
@@ -513,8 +486,6 @@ final class FinisherRide {
             s.glitchWhip(0, 0);
         });
     }
-
-    // ================================================================ Luke: a cable, and his connection
 
     private void cable(int i) {
         int len = kind.ticks;
@@ -555,80 +526,316 @@ final class FinisherRide {
         rush(i, len - 22, len - 2);
     }
 
-    // ================================================================ Alex: the floor was never there
+    // ================================================================ Alex: you're the ball
 
-    private void shaft(int i) {
-        int len = kind.ticks;
-        if (i == 0) {
-            s.impact("glass");
-            s.sayFriend(line("that chair had a trapdoor", "we're going to the basement tables", "red or black? think fast"));
-            lookAhead(30, 18); // down
-            line(9, 0.022, 7, 0.017);
-        }
-        double speed = 2.5;
-        if (i > 0) travel += speed;
-        if (i < len - 24) extend(5.4, c -> ring(i, speed, c, 0.008, 8, 5.2, 5.4));
-        if (i % 30 == 1) fov(1.2 + i * 0.018);
-        if (i > 14 && i < len - 45 && i % 12 == 0) nearMiss(i, speed);
-        wind(i, 0.7f + i * 0.008f);
-        if (i % 20 == 10) s.player.playSound(s.player, Sound.ENTITY_WARDEN_HEARTBEAT, 1.5f, 1f + i / 200f);
-        if (i > 20 && i < len - 34 && i % 10 == 0) {
-            boolean red = i % 20 == 0;
-            s.actionBar(red ? "RED" : "BLACK", red ? Finishers.Scene.HOT_PINK : Finishers.Scene.NEON_CYAN);
-        }
-        if (i == len - 34) { // and there's the floor. It's green
-            s.sayFriend(line("green. house wins.", "ooh, green. unlucky."));
-            lookAhead(30, 32);
-            s.riser(30);
-            Material[] m = {Material.BLACK_CONCRETE, Material.RED_CONCRETE, Material.LIME_CONCRETE};
-            for (int k = 0; k < 3; k++) {
-                BlockDisplay d = slab(at(far, 0, 0), m[k], 13 - k * 4, 13 - k * 4, 0.6, 0, 0, k * Math.PI / 4, k == 2 ? 15 : 9);
-                pieces.add(new Piece(d, len));
-                glide(d, 32);
-                Location to = at(1.4 - k * 0.1, 0, 0);
-                s.after(1, () -> move(d, to));
-            }
-        }
-        if (i == len - 3) blackout(16);
+    private static final int NO_MORE_BETS = 58, LANDED = 98, GREEN = 106;
+    private static final double HUB = 9.5, FLOOR = -2.1, SLICE = 20, SPIN = 9; // blocks to its middle, how far under them it is, degrees a pocket, degrees a tick
+    /** Round the wheel in the real order: odd places are red, even ones black, the first one green. */
+    private static final int[] NUMBERS = {0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23};
+    private final List<Spoke> spokes = new ArrayList<>();
+    private final BlockDisplay[] pocket = new BlockDisplay[NUMBERS.length];
+    private final TextDisplay[] number = new TextDisplay[NUMBERS.length];
+    private boolean red = rng().nextBoolean();
+    private double turn, stop;
+    private double lift; // how far over home they're held
+    private int under = -1;
+
+    /** Something that goes round with the wheel: where on it, how it's tipped, and how fast it goes compared to the pockets. */
+    private record Spoke(Display e, double angle, double radius, double high, double tip, double gear) {
     }
 
-    // ================================================================ the Honey Keeper: swallowed, slowly
-
-    private void throat(int i) {
-        int len = kind.ticks;
+    private void wheel(int i) {
         if (i == 0) {
-            far = 34;
-            behind = 9;
-            s.sayFriend(line("shh. just let it take you down.", "slow, baby. it's thick.", "all the way down. nice and slow."));
-            s.impact("honey");
-            lookAhead(12, 14);
-            line(7, 0.07, 5.6, 0.053);
-        } else travel += 0.78;
-        if (i < len - 20) extend(3, c -> {
-            boolean gulp = i > 0 && rings % 7 == 0; // it swallows
-            ring(i, 0.78, c, 0.008, 6, gulp ? 1.7 : 2.6 + Math.sin(c * 0.3) * 0.5, 3);
-        });
-        if (i % 18 == 0) {
-            s.player.playSound(s.player, Sound.BLOCK_HONEY_BLOCK_SLIDE, 2f, 0.5f);
-            s.player.playSound(s.player, Sound.ENTITY_WARDEN_HEARTBEAT, 1.6f, 0.7f);
-        }
-        if (i % 36 == 20) s.player.playSound(s.player, Sound.ENTITY_GENERIC_DRINK, 1.6f, 0.5f);
-        if (i % 3 == 0) s.w.spawnParticle(Particle.DRIPPING_HONEY, at(1.5, 0, 1), 10, 1.4, 0.8, 1.4, 0);
-        if (i % 30 == 0) s.player.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 60, 0, false, false));
-        if (s.swings > 0 && i > 15) {
             s.swings = 0;
-            s.actionBar(line("struggling only makes it squeeze", "it's stuck to your arms", "shhh"), Finishers.Scene.ACID_YELLOW);
-            s.player.playSound(s.player, Sound.BLOCK_HONEY_BLOCK_STEP, 2f, 0.6f);
+            s.player.setPlayerTime(18000, false);
+            s.impact("glass");
+            s.sayFriend(line("you're the ball.", "place your bets. you're the ball.", "red or black? you're the ball."));
+            buildWheel();
+            s.look(face, 16);
         }
-        if (i == len - 26) {
-            s.silence(24);
-            s.sayFriend("mmm.");
-            lookAhead(12, 20);
+        if (i == NO_MORE_BETS) {
+            s.sayFriend("no more bets.");
+            stop = turnAt(i) + stopFrom(turnAt(i));
+            s.riser(LANDED - NO_MORE_BETS);
         }
-        if (i == len - 5) {
-            s.player.playSound(s.player, Sound.ENTITY_PLAYER_BURP, 2f, 0.5f);
-            blackout(18);
+        lift = i < NO_MORE_BETS ? 3.4 : 3.4 * Math.pow(Math.max(0, 1 - (i - NO_MORE_BETS) / 36.0), 1.5);
+        if (i > 82 && i < LANDED) lift += Math.abs(Math.sin((LANDED - i) * 0.6)) * (LANDED - i) * 0.04; // it hops before it settles
+        if (i % 2 == 0 && i < LANDED + 2) {
+            turn = turnAt(i + 2);
+            for (Spoke k : spokes) {
+                glide(k.e, 2);
+                place(k);
+            }
         }
+        int at = Math.floorMod(Math.round((float) (-turnAt(i) / SLICE)), NUMBERS.length);
+        if (at != under && i < GREEN) {
+            under = at;
+            s.player.playSound(s.player, Sound.BLOCK_DECORATED_POT_HIT, 1.4f, i < NO_MORE_BETS ? 1.9f : 1.2f);
+            if (i >= NO_MORE_BETS) s.actionBar(name(under), colour(under));
+        }
+        if (i < NO_MORE_BETS && i > 10 && (s.swings > 0 || i % 12 == 11)) {
+            if (s.swings > 0) {
+                red = !red;
+                s.player.playSound(s.player, Sound.UI_BUTTON_CLICK, 0.8f, red ? 1.4f : 1f);
+            }
+            s.swings = 0;
+            s.actionBar("you're on " + (red ? "RED" : "BLACK") + "   (click to switch)", red ? Finishers.Scene.HOT_PINK : NamedTextColor.WHITE);
+        }
+        if (i == LANDED) {
+            s.silence(26);
+            s.neonFlash(name(under), "you actually hit it", colour(under), 700);
+            s.impact("cheer");
+        }
+        int wave = i - GREEN; // ...and then they all go green, from the far side round to theirs
+        if (wave >= 0 && wave <= 9) {
+            for (int side = -1; side <= 1; side += 2) {
+                int k = Math.floorMod(under + side * (9 - wave), NUMBERS.length);
+                pocket[k].setBlock(Material.LIME_CONCRETE.createBlockData());
+                pocket[k].setBrightness(new Display.Brightness(15, 15));
+                number[k].text(Component.text("0", NamedTextColor.WHITE));
+            }
+            s.player.playSound(s.player, Sound.BLOCK_COPPER_BULB_TURN_ON, 1.6f, 0.6f + wave * 0.15f);
+        }
+        if (wave == 11) {
+            s.impact("buzzer");
+            s.sayFriend(line("green. house wins.", "ooh, green. unlucky."));
+            face.teleport(s.facing(at(4.4, 0, FLOOR))); // right over your pocket
+            s.look(face, 10);
+        }
+        if (i == kind.ticks - 3) blackout(16);
+    }
+
+    private static String name(int k) {
+        return (k == 0 ? "GREEN " : k % 2 == 1 ? "RED " : "BLACK ") + NUMBERS[k];
+    }
+
+    private static TextColor colour(int k) {
+        return k == 0 ? Finishers.Scene.TOXIC_LIME : k % 2 == 1 ? Finishers.Scene.HOT_PINK : NamedTextColor.WHITE;
+    }
+
+    /** Flat out until the bets close, then it runs down to {@link #stop}. */
+    private double turnAt(int i) {
+        if (i <= NO_MORE_BETS) return SPIN * i;
+        double t = Math.min(1, (i - NO_MORE_BETS) / (double) (LANDED - NO_MORE_BETS)), from = SPIN * NO_MORE_BETS;
+        return from + (t * t * t - 2 * t * t + t) * SPIN * (LANDED - NO_MORE_BETS) + (3 * t * t - 2 * t * t * t) * (stop - from);
+    }
+
+    /** How much further it goes to stop with a pocket of their colour under them: about half a turn. */
+    private double stopFrom(double now) {
+        double best = 0;
+        for (int k = red ? 1 : 2; k < NUMBERS.length; k += 2) {
+            double left = ((-k * SLICE - now) % 360 + 360) % 360;
+            if (Math.abs(left - 200) < Math.abs(best - 200)) best = left;
+        }
+        return best;
+    }
+
+    private void place(Spoke k) {
+        double a = Math.toRadians(k.angle + turn * k.gear);
+        Vector out = fwd.clone().multiply(-Math.cos(a)).add(right.clone().multiply(Math.sin(a)));
+        drawn.get(k.e).turn.rotationY((float) Math.atan2(out.getX(), out.getZ())).rotateX((float) Math.toRadians(k.tip));
+        move(k.e, at(HUB, 0, FLOOR + k.high).add(out.multiply(k.radius)));
+    }
+
+    private BlockDisplay spoke(Material m, double wide, double thick, double length, double angle, double radius, double high, double tip, double gear, int light) {
+        BlockDisplay d = slab(at(HUB, 0, FLOOR), m, wide, thick, length, 0, 0, 0, light);
+        hall(d);
+        Spoke k = new Spoke(d, angle, radius, high, tip, gear);
+        place(k);
+        if (gear != 0) spokes.add(k);
+        return d;
+    }
+
+    /** Pockets with gold between them, a wooden bowl going the other way round the outside, and Alex in the middle. */
+    private void buildWheel() {
+        for (int k = 0; k < NUMBERS.length; k++) {
+            double a = k * SLICE;
+            pocket[k] = spoke(k == 0 ? Material.LIME_CONCRETE : k % 2 == 1 ? Material.RED_CONCRETE : Material.BLACK_CONCRETE,
+                    2.4, 0.3, 4.4, a, 8.8, -0.15, 0, 1, k == 0 ? 15 : 13);
+            Drawn at = new Drawn(new Vector3f(), new Quaternionf(), at(HUB, 0, FLOOR));
+            String n = "" + NUMBERS[k];
+            number[k] = s.w.spawn(at(0, 0, 0), TextDisplay.class, e -> {
+                e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+                e.setBrightness(new Display.Brightness(15, 15));
+                e.setPersistent(false);
+                e.setTransformation(pose(at, new Vector3f(5)));
+                e.text(Component.text(n, NamedTextColor.WHITE));
+            });
+            s.own(number[k]);
+            drawn.put(number[k], at);
+            hall(number[k]);
+            Spoke t = new Spoke(number[k], a, 8.4, 0.05, -90, 1); // lying flat, the right way up from the rim
+            place(t);
+            spokes.add(t);
+            spoke(k % 3 == 0 ? Material.GOLD_BLOCK : Material.DARK_OAK_PLANKS, 5.1, 0.4, 4.2, a, 12.4, 1.2, -42, -0.4, k % 3 == 0 ? 14 : 9);
+        }
+        for (int k = 0; k < 9; k++) spoke(Material.GOLD_BLOCK, 3.9, 0.3, 22, k * SLICE, 0, -0.3 - k * 0.01, 0, 0, 12);
+        for (int k = 0; k < 4; k++) {
+            spoke(Material.POLISHED_BLACKSTONE, 4.9, 0.6, 11.8, k * 45, 0, 0.2 + k * 0.01, 0, 0, 10);
+            spoke(Material.GOLD_BLOCK, 2.3, 0.8, 5.6, k * 45, 0, 0.8 + k * 0.01, 0, 0, 15);
+        }
+        face = giant(at(HUB, 0, FLOOR + 1.2), 3);
+    }
+
+    // ================================================================ the Honey Keeper: put away for the winter
+
+    private static final double CELL = 2, MOUTH = 3.2; // how far the walls are from them, and the way out
+    private static final int SEALED = 108;
+    private static final int[] WAX = {20, 48, 74, 96};             // when each ring of wax goes on
+    private static final double[] HOLE = {CELL, 1.4, 0.9, 0.45, 0}; // and how much way out that leaves
+    private final List<BlockDisplay> comb = new ArrayList<>(), glow = new ArrayList<>();
+    private final List<Mannequin> others = new ArrayList<>();
+    private final List<Bee> bees = new ArrayList<>();
+    private long clock = 2000;
+    private int quiet = WAX[0]; // he's said something: the days wait their turn
+
+    /** He isn't hurting anyone. He's keeping them. They don't go anywhere: the days do. */
+    private void cell(int i) {
+        if (i == 0) {
+            s.sayFriend(line("In you go. Winter's coming.", "There's your bed, sugar.", "I keep what I love. Get comfy."));
+            s.impact("honey");
+            buildCell();
+            lookAhead(6, 14);
+        }
+        int waxed = 0;
+        while (waxed < WAX.length && i >= WAX[waxed]) waxed++;
+        if (i < SEALED) {
+            double k = i / (double) SEALED;
+            clock += (long) (250 + 2100 * k * k); // two days a second at the most
+            s.player.setPlayerTime(clock, false);
+            if (i % 2 == 0) {
+                double sun = Math.max(0, Math.cos((clock % 24000 - 6000) / 24000.0 * Math.PI * 2));
+                int b = 3 + (int) Math.round(sun * 3 * (WAX.length - waxed));
+                for (BlockDisplay d : comb) d.setBrightness(new Display.Brightness(b, b));
+                keepAt(5.6 - waxed * 0.32, waxed / 2.0);
+                for (int n = 0; n < bees.size(); n++) {
+                    double a = i * 0.16 + n * Math.PI * 2 / bees.size(), r = HOLE[waxed] + 0.2;
+                    Location l = at(MOUTH + 0.6, Math.cos(a) * r, Math.sin(a) * r - 0.3);
+                    bees.get(n).teleport(s.facing(l));
+                    if (waxed > 0) s.w.spawnParticle(Particle.WAX_ON, l, 1, 0.1, 0.1, 0.1, 0);
+                }
+            }
+            if (i >= quiet && i % 4 == 0) s.actionBar("day " + (1 + (int) (96 * Math.pow((i - WAX[0]) / (double) (SEALED - WAX[0]), 2.2))), Finishers.Scene.ACID_YELLOW);
+        }
+        if (waxed > 0 && i == WAX[waxed - 1]) wax(waxed - 1);
+        if (i == WAX[1] + 8) s.sayFriend(line("Every day I come and look.", "You're keeping beautifully."));
+        if (i % 16 == 0 && i < SEALED) s.player.playSound(s.player, Sound.BLOCK_BEEHIVE_WORK, 1.6f, 0.7f);
+        if (i % 3 == 0) s.w.spawnParticle(Particle.DRIPPING_HONEY, at(1, 0, 1.5), 4, 1.4, 0.2, 1, 0);
+        if (s.swings > 0 && i >= quiet) {
+            quiet = i + 26;
+            s.actionBar(i < SEALED ? line("don't pick at it, sugar", "careful, that's still wet") : line("shhh. you'll wake the others", "it's set now"), Finishers.Scene.ACID_YELLOW);
+            s.w.spawnParticle(Particle.BLOCK, at(MOUTH - 0.3, 0, 0), 12, 0.8, 0.8, 0.1, 0, Material.SMOOTH_SANDSTONE.createBlockData());
+            s.player.playSound(s.player, Sound.BLOCK_HONEY_BLOCK_HIT, 1.6f, 0.7f);
+        }
+        s.swings = 0;
+        if (i == SEALED) { // that's the light gone
+            s.silence(kind.ticks - SEALED);
+            s.player.setPlayerTime(18000, false);
+            for (BlockDisplay d : comb) d.setBrightness(new Display.Brightness(1, 1));
+            s.player.playSound(s.player, Sound.ITEM_HONEYCOMB_WAX_ON, 2f, 0.5f);
+        }
+        if (i > SEALED && i % 11 == 0) s.player.playSound(s.player, Sound.ENTITY_PLAYER_BREATH, 1f, i % 2 == 0 ? 0.5f : 0.7f); // that isn't them breathing
+        if (i == SEALED + 6) { // the walls are thin, and there's somebody in the next one
+            for (BlockDisplay d : glow) d.setBrightness(new Display.Brightness(14, 14));
+            s.sayFriend("Say hi to the others.");
+            Location window = at(0.3, CELL + 1.2, 0.6);
+            s.look(() -> window, 14);
+        }
+        if (i == SEALED + 16) {
+            s.player.setPlayerTime(6000, false);
+            for (Mannequin m : others) {
+                Location l = s.facing(m.getLocation());
+                m.setRotation(l.getYaw(), l.getPitch());
+            }
+        }
+        if (i == SEALED + 26) {
+            for (BlockDisplay d : glow) d.setBrightness(new Display.Brightness(0, 0));
+            s.player.setPlayerTime(18000, false);
+            lookAhead(6, 10);
+            s.sayFriend("See you in spring.");
+        }
+        if (i == SEALED + 28 || i == SEALED + 33) s.player.playSound(s.player, Sound.ENTITY_ZOMBIE_ATTACK_WOODEN_DOOR, 0.7f, 0.5f); // pat, pat
+        if (i == kind.ticks - 6) blackout(18);
+    }
+
+    private void buildCell() {
+        for (int k = 0; k < 6; k++) {
+            double roll = Math.toRadians(30 + k * 60);
+            boolean window = k % 3 == 1; // left and right
+            for (int n = 0; n < 3; n++) {
+                BlockDisplay d = slab(at(-1.5 + n * 1.87, 0, 0), window ? Material.HONEY_BLOCK : Material.HONEYCOMB_BLOCK,
+                        2.36, window ? 0.12 : 0.4, 1.88, 0, -CELL - (window ? 0.06 : 0.2) - n % 2 * 0.02, roll, 12);
+                hall(d);
+                comb.add(d);
+            }
+            if (k < 3) {
+                BlockDisplay back = slab(at(-2.5 - k * 0.02, 0, 0), Material.HONEYCOMB_BLOCK, 2.36, 4.2, 0.2, 0, 0, roll, 11);
+                hall(back);
+                comb.add(back);
+            }
+            if (!window) continue;
+            BlockDisplay lamp = slab(at(0.6, 0, 0), Material.OCHRE_FROGLIGHT, 8, 0.3, 11.6, 0, -CELL - 2.4, roll, 0);
+            hall(lamp);
+            glow.add(lamp);
+            Location l = at(0.4, k == 1 ? CELL + 1.2 : -CELL - 1.2, -0.9);
+            Mannequin m = s.phantom(l, Component.empty(), NpcBody.Skin.of(null));
+            m.setRotation(s.facing(l).getYaw() + 180, 20); // asleep, as far as you can tell
+            others.add(m);
+            hall(m);
+        }
+        BlockDisplay bed = slab(at(0.4, 0, 0), Material.HONEY_BLOCK, 3, 1.4, 5.5, 0, -1.4, 0, 12);
+        hall(bed);
+        comb.add(bed);
+        for (int n = 0; n < 3; n++) {
+            Bee b = s.w.spawn(at(MOUTH + 1, n - 1, 0), Bee.class, e -> {
+                e.setAI(false);
+                e.setGravity(false);
+                e.setInvulnerable(true);
+                e.setSilent(true);
+                e.setPersistent(false);
+            });
+            s.own(b);
+            bees.add(b);
+            hall(b);
+        }
+        face = s.w.spawn(at(5.6, 0, 0), Villager.class, v -> {
+            v.setProfession(Villager.Profession.FARMER);
+            v.setAI(false);
+            v.setGravity(false);
+            v.setSilent(true);
+            v.setInvulnerable(true);
+            v.setCollidable(false);
+            v.setPersistent(false);
+            AttributeInstance size = v.getAttribute(Attribute.SCALE);
+            if (size != null) size.setBaseValue(2.4);
+        });
+        s.own(face);
+        keepAt(5.6, 0);
+    }
+
+    /** Him, looking in: eye to eye at first, then ({@code stoop} 1) low enough to be seen through what's left of the hole. */
+    private void keepAt(double ahead, double stoop) {
+        Location l = at(ahead, 0, 0.72 - 0.72 * ahead / MOUTH * Math.min(1, stoop) - 1.62 * 2.4);
+        l.setDirection(fwd.clone().multiply(-1));
+        face.teleport(l);
+    }
+
+    /** One more ring of wax round the way out, growing in from the last one. */
+    private void wax(int n) {
+        double wide = 2 * HOLE[n] * Math.tan(Math.PI / 6) + 0.05, deep = HOLE[n] - HOLE[n + 1] + 0.04;
+        for (int k = 0; k < 6; k++) {
+            double thick = 0.3 + k % 2 * 0.02 + n * 0.03;
+            BlockDisplay d = slab(at(MOUTH - 0.1, 0, 0), Material.SMOOTH_SANDSTONE, wide, 0.02, thick, 0, -HOLE[n] + 0.01, Math.toRadians(30 + k * 60), 9);
+            hall(d);
+            comb.add(d);
+            s.after(1, () -> {
+                d.setInterpolationDelay(0);
+                d.setInterpolationDuration(14);
+                d.setTransformation(pose(drawn.get(d), new Vector3f((float) wide, (float) deep, (float) thick)));
+            });
+        }
+        s.player.playSound(s.player, Sound.ITEM_HONEYCOMB_WAX_ON, 2f, 0.8f - n * 0.1f);
+        s.player.playSound(s.player, Sound.BLOCK_HONEY_BLOCK_PLACE, 1.6f, 0.6f);
     }
 
     // ================================================================ Jacked Pig: thrown through walls, for reps
@@ -943,17 +1150,17 @@ final class FinisherRide {
         lay(i, speed, c, Material.BLACK_CONCRETE, 13, 0.4, 7.4, 0, -1.6 - drop, 0, 7);
         lay(i, speed, c, tiles % 2 == 0 ? Material.WHITE_CONCRETE : Material.BLACK_CONCRETE, 0.3, 0.06, 4, 0, -1.33, 0, 15);
         for (int side = -1; side <= 1; side += 2) {
-            lay(i, speed, c, look()[tiles % 2], 0.5, 1, 7.4, side * 6.6, -1 - drop, 0, 10);
+            lay(i, speed, c, tiles % 2 == 0 ? Material.BLACK_CONCRETE : Material.PURPLE_CONCRETE, 0.5, 1, 7.4, side * 6.6, -1 - drop, 0, 10);
             if (tiles % 3 == 0) {
                 lay(i, speed, c, Material.GRAY_CONCRETE, 0.3, 7, 0.3, side * 6.6, 2.4, 0, 8);
-                lay(i, speed, c, look()[2], 2.6, 0.3, 0.6, side * 5.4, 5.9, 0, 15);
+                lay(i, speed, c, Material.PEARLESCENT_FROGLIGHT, 2.6, 0.3, 0.6, side * 5.4, 5.9, 0, 15);
             }
         }
     }
 
     private void traffic(int i, double speed, double lane, double bx, double by) {
         double size = 1.25;
-        Material[] paint = {Material.RED_CONCRETE, Material.WHITE_CONCRETE, Material.BLUE_CONCRETE, Material.YELLOW_CONCRETE, look()[1]};
+        Material[] paint = {Material.RED_CONCRETE, Material.WHITE_CONCRETE, Material.BLUE_CONCRETE, Material.YELLOW_CONCRETE, Material.PURPLE_CONCRETE};
         double floor = -1.4;
         Location l = at(far, lane + bx, by);
         List<Entity> parts = new ArrayList<>();
@@ -1042,8 +1249,9 @@ final class FinisherRide {
         return m;
     }
 
-    private void hall(BlockDisplay d) {
-        pieces.add(new Piece(d, Integer.MAX_VALUE));
+    /** Stays till the end of the ride. */
+    private void hall(Entity e) {
+        pieces.add(new Piece(e, Integer.MAX_VALUE));
     }
 
     private Location floor(double ahead) {

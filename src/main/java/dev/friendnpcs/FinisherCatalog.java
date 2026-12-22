@@ -4,6 +4,7 @@ import dev.friendnpcs.ExecutionMusic.DropStyle;
 import dev.friendnpcs.ExecutionMusic.Style;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -20,6 +21,7 @@ import org.bukkit.entity.IronGolem;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Phantom;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.Vex;
 import org.bukkit.entity.Villager;
 import org.bukkit.inventory.ItemStack;
@@ -58,7 +60,7 @@ final class FinisherCatalog {
     private static final List<Variant> ALEX = List.of(
             new Variant("jackpot", Style.HOUSE_EDGE, DropStyle.HOLLOW_BELL, FinisherCatalog::alexJackpot),
             new Variant("hell_express", Style.HELL_EXPRESS, DropStyle.PORTAL_IMPLOSION, FinisherCatalog::alexHellExpress),
-            new Variant("civic_airstrike", Style.REPO_MAN, DropStyle.MACE_THUNDER, FinisherCatalog::alexCivicAirstrike)
+            new Variant("winning_streak", Style.REPO_MAN, DropStyle.PIANO_SLAM, FinisherCatalog::alexWinningStreak)
     );
     private static final List<Variant> DEREK = List.of(
             new Variant("exes_swarm", Style.GROUP_CHAT, DropStyle.HOLLOW_BELL, FinisherCatalog::derekExesSwarm),
@@ -555,96 +557,307 @@ final class FinisherCatalog {
         });
     }
 
-    private static void alexCivicAirstrike(Finishers.Scene s) {
-        s.psychoIntro("VTEC JUST KICKED IN", "watch the bumper", Finishers.Scene.NEON_CYAN, "Fasten your seatbelt!");
+    /** He won't let you up while you're winning, and he's thrilled for you: you can't lose. It's your own hearts you're winning. */
+    private static void alexWinningStreak(Finishers.Scene s) {
+        s.psychoIntro("WINNING STREAK", "can't stop now", Finishers.Scene.TOXIC_LIME, "Alex pulls out a chair!");
         s.hold();
-        Location[] baseRef = new Location[1];
-        List<BlockDisplay>[] civicRef = new List[1];
-        // Act 1 (44..121)
+        CardTable[] ref = new CardTable[1];
+        // Act 1 (44..121): you, him, a lamp
         s.after(44L, () -> {
-            Location base = s.enterSkyStage(20);
-            baseRef[0] = base;
-            List<BlockDisplay> civic = s.spawnCar(base.clone().add(-8, 0, 0), Material.BLUE_CONCRETE, Material.LIGHT_BLUE_CONCRETE, -90f);
-            civicRef[0] = civic;
-            s.impact("car");
-            s.every(0, 1, 18, i -> {
-                double x = -8.0 + i * 0.45;
-                s.moveCar(civic, base.clone().add(x, 0, 0), -90f);
-                s.w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, base.clone().add(x - 1.5, 0.3, 0), 3, 0.3, 0.1, 0.3, 0.01);
-            });
-            s.after(18L, () -> {
-                s.launchUp(1.5);
-                List<ItemDisplay> tins = spawnZynRing(s, 6);
-                s.every(0, 1, 58, i -> {
-                    double y = Math.min(18.0, 2.0 + i * 0.45);
-                    Location cur = base.clone().add(0, y, 0);
-                    s.suspendAt(cur);
-                    for (int k = 0; k < tins.size(); k++) {
-                        double a = i * 0.28 + k * Math.PI / 3.0;
-                        tins.get(k).teleport(cur.clone().add(Math.cos(a) * 2.4, 0.6, Math.sin(a) * 2.4));
-                    }
-                    if (i % 12 == 0) {
-                        s.w.spawnParticle(Particle.FIREWORK, cur, 18, 0.6, 0.6, 0.6, 0.15);
-                        s.impact("air_hit");
-                    }
-                });
-            });
+            s.releaseHold();
+            ref[0] = new CardTable(s);
+            ref[0].lay();
+            s.sayFriend("I topped you up. on me.");
         });
-        // Act 2 (126..201)
+        s.every(45, 1, 229, i -> ref[0].tick(i));
+        s.every(46, 6, (252 + s.gap) / 6, i -> ref[0].hearts()); // healing would give the game away
+        s.after(62L, () -> ref[0].hand(3));
+        s.after(82L, () -> s.sayFriend("twenty-one! look at you!"));
+        s.after(96L, () -> ref[0].hand(3));
+        s.after(114L, () -> s.sayFriend("again? yeah. again."));
+        // Act 2 (126..201): the lamp flickers, and the other chairs aren't empty any more
+        s.after(122L, () -> ref[0].lamp(false));
         s.after(126L, () -> {
             s.intensify();
-            s.impact("buzzer");
-            s.neonFlash("ROUND 2: TURBO", "BOOST ENGAGED", Finishers.Scene.HOT_PINK, 950);
+            ref[0].lamp(true);
+            ref[0].company();
+            s.neonFlash("ON A HEATER", "these three never lost either", Finishers.Scene.ACID_YELLOW, 950);
         });
-        s.every(128, 1, 74, i -> {
-            Location base = baseRef[0] != null ? baseRef[0] : s.anchor;
-            Location cur = base.clone().add(0, 18.0 + Math.sin(i * 0.25) * 1.6, 0);
-            s.suspendAt(cur);
-            if (civicRef[0] != null) {
-                double a = i * 0.18;
-                s.moveCar(civicRef[0], base.clone().add(Math.cos(a) * 5.0, 21.0, Math.sin(a) * 5.0), (float) Math.toDegrees(-a));
-            }
-            if (i % 4 == 0) s.confettiSpiral(s.chest(), i);
-            if (i % 12 == 0) {
-                s.impact("car");
-                s.w.spawnParticle(Particle.FIREWORK, cur, 16, 0.8, 0.8, 0.8, 0.15);
-            }
-        });
+        for (long at : new long[]{146, 165, 184}) s.after(at, () -> ref[0].hand(2));
+        s.after(172L, () -> s.sayFriend("don't stop now. you're HOT."));
+        s.after(202L, () -> ref[0].lamp(false));
         // Act 3 (206..273)
         s.after(206L, () -> {
             s.overdrive();
-            s.impact("confetti");
-            s.neonFlash("AIRSTRIKE!", "REDLINE 9000 RPM", Finishers.Scene.ACID_YELLOW, 900);
+            ref[0].lamp(true);
+            ref[0].stare();
+            s.neonFlash("YOU CAN'T LOSE", "so why stop", Finishers.Scene.HOT_PINK, 900);
         });
-        s.every(208, 1, 66, i -> {
-            Location base = baseRef[0] != null ? baseRef[0] : s.anchor;
-            s.suspendAt(base.clone().add(0, 18.0 + Math.sin(i * 0.45) * 0.9, 0));
-            if (civicRef[0] != null) {
-                s.moveCar(civicRef[0], base.clone().add(0, 23.0, 0), (i * 28f) % 360f);
-            }
-            if (i % 3 == 0) s.confettiSpiral(s.chest(), i + 25);
-            if (i % 14 == 0) s.glitchWhip(26f, 12f);
+        for (long at : new long[]{218, 232, 245, 257}) s.after(at, () -> ref[0].hand(1));
+        s.after(250L, () -> s.sayFriend("one more hand."));
+        s.after(273L, () -> {
+            ref[0].lamp(false);
+            ref[0].fold();
         });
-        // Act 4 (276..300)
+        // Act 4 (276..300): no bang. You win, and he turns the light off
         s.after(276L, () -> {
-            s.silence(16);
-            s.riser(18);
-            s.sayFriend("later bro.");
+            s.silence(24);
+            s.settle(ref[0].seat);
+            ref[0].lay();
+            ref[0].lean();
+            ref[0].hand(2);
+            s.sayFriend("last one. I swear.");
         });
-        s.every(282, 1, 16, i -> {
-            Location base = baseRef[0] != null ? baseRef[0] : s.anchor;
-            double frac = (i + 1) / 16.0;
-            if (civicRef[0] != null) s.moveCar(civicRef[0], base.clone().add(0, Math.max(0.4, 23.0 - frac * 22.0), 0), (i * 25f) % 360f);
-            s.suspendAt(base.clone().add(0, Math.max(0.2, 18.0 - frac * 17.8), 0));
-        });
-        s.after(300L, () -> {
-            if (s.inRift) s.returnToOrigin(0.0);
-            s.w.spawnParticle(Particle.EXPLOSION_EMITTER, s.anchor, 2, 0.5, 0.4, 0.5, 0);
-            s.neonBurst(s.anchor.clone().add(0, 1.0, 0), 3.6);
-            s.shockRing(s.anchor.clone().add(0, 0.3, 0), 4.6, Particle.COPPER_FIRE_FLAME, Finishers.Scene.DUST_CYAN);
-            s.impact("slam");
-            s.kill(" got T-boned in mid-air by Alex's Civic");
-        });
+        s.every(277, 1, 23, i -> ref[0].tick(i));
+        s.after(298L, () -> ref[0].lamp(false));
+        s.after(300L, () -> s.kill(" beat Alex ten hands in a row"));
+    }
+
+    /** Alex's card table: a lamp, a chair that won't let go of you, and the people who sat down before you did. */
+    private static final class CardTable {
+        private static final int HEARTS = 10;
+        private static final double MID = 1.9; // how far the middle of the table is from your chair
+        private static final String[] WINNERS = {"Dave (up 412)", "Tonya (up 97)", "Big Steve (up 1,806)"};
+        private static final int[] CHAIRS = {62, -62, 116, -116};
+
+        final Finishers.Scene s;
+        final Location seat;
+        private final FinisherEncore.Bit b;
+        private final List<BlockDisplay> chair = new ArrayList<>();
+        private final List<Mannequin> others = new ArrayList<>();
+        private final List<TextDisplay> cards = new ArrayList<>();
+        private TextDisplay exit;
+        private int won, dragged = -100, stared;
+
+        CardTable(Finishers.Scene s) {
+            this.s = s;
+            seat = s.anchor.clone();
+            seat.setYaw(s.victim.getLocation().getYaw());
+            seat.setPitch(0);
+            b = new FinisherEncore.Bit(s, seat);
+            s.settle(seat);
+        }
+
+        private static float rnd(double from, double to) {
+            return (float) ThreadLocalRandom.current().nextDouble(from, to);
+        }
+
+        private BlockDisplay box(Location l, Material m, double x, double y, double z, double sx, double sy, double sz) {
+            return b.block(l, m, new Vector3f((float) (x - sx / 2), (float) y, (float) (z - sz / 2)), new Vector3f((float) sx, (float) sy, (float) sz));
+        }
+
+        /** Round the table: 0 is Alex's side, 180 is yours. */
+        private Location round(double angle, double r) {
+            double a = Math.toRadians(angle);
+            Location l = b.at(MID + Math.cos(a) * r, Math.sin(a) * r, 0);
+            l.setDirection(b.at(MID, 0, 0).toVector().subtract(l.toVector()));
+            return l;
+        }
+
+        /** Everything on it, with whatever you've won so far. */
+        void lay() {
+            Location mid = b.at(MID, 0, 0);
+            for (int k = 0; k < 4; k++) { // four planks across each other make it eight-sided
+                BlockDisplay rim = box(mid, Material.DARK_OAK_PLANKS, 0, 0.74 + k * 0.004, 0, 1.37, 0.12, 3.3);
+                BlockDisplay felt = box(mid, Material.GREEN_WOOL, 0, 0.8 + k * 0.004, 0, 1.24, 0.1, 3);
+                rim.setRotation(seat.getYaw() + k * 45, 0);
+                felt.setRotation(seat.getYaw() + k * 45, 0);
+            }
+            box(mid, Material.DARK_OAK_LOG, 0, 0, 0, 0.5, 0.8, 0.5);
+            box(mid, Material.BLACK_CONCRETE, 0, 3.55, 0, 0.06, 5, 0.06);
+            for (int k = 0; k < 3; k++) box(mid, Material.GREEN_TERRACOTTA, 0, 3.1 + k * 0.15, 0, 1.5 - k * 0.45, 0.15, 1.5 - k * 0.45);
+            box(mid, Material.SHROOMLIGHT, 0, 2.94, 0, 0.5, 0.2, 0.5);
+            chair.clear();
+            chair.addAll(stool(seat));
+            for (int k = 0; k < WINNERS.length; k++) pile(round(CHAIRS[k], 1.05));
+            s.phantomScaled(b.at(MID + 2.3, 0, 0), s.f.nameComponent(), s.f.look(), 1.25);
+            box(b.at(-6, 0, 0), Material.POLISHED_BLACKSTONE, 0, 0, 0, 1.8, 2.7, 0.2);
+            box(b.at(-6, 0, 0), Material.IRON_BLOCK, 0, 0, 0, 1.3, 2.4, 0.3);
+            exit = b.text(b.at(-5.8, 0, 2.9), stared > 5 ? "MORE TABLES" : "EXIT", Finishers.Scene.TOXIC_LIME, 1.6f);
+            for (int k = 0; k < won; k++) heart(slot(k), 1);
+            s.sound(seat, Sound.BLOCK_LEVER_CLICK, 2f, 1.4f);
+            s.sound(seat, Sound.BLOCK_WOODEN_DOOR_CLOSE, 1.4f, 0.6f);
+        }
+
+        private List<BlockDisplay> stool(Location at) {
+            List<BlockDisplay> out = List.of(box(at, Material.DARK_OAK_PLANKS, 0, 0.42, 0, 0.7, 0.1, 0.7),
+                    box(at, Material.DARK_OAK_PLANKS, 0, 0.42, -0.36, 0.7, 1.05, 0.08),
+                    box(at, Material.RED_WOOL, 0, 0.5, 0, 0.6, 0.06, 0.6),
+                    box(at, Material.DARK_OAK_LOG, 0, 0, 0, 0.14, 0.42, 0.14));
+            for (BlockDisplay d : out) d.setRotation(at.getYaw(), 0);
+            return out;
+        }
+
+        private void pile(Location at) {
+            for (int k = 0; k < 3; k++) {
+                box(at, k % 2 == 0 ? Material.RED_CONCRETE : Material.GOLD_BLOCK, k * 0.22 - 0.22, 0.9, rnd(-0.1, 0.1), 0.18, rnd(0.12, 0.7), 0.18);
+            }
+        }
+
+        private TextDisplay heart(Location at, float size) {
+            TextDisplay h = b.text(at, "\u2764", NamedTextColor.RED, size);
+            h.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            return h;
+        }
+
+        /** Where the hearts you've won end up: two rows on the felt, in front of your cards. */
+        private Location slot(int n) {
+            return b.at(1.45 + n / 5 * 0.32, (n % 5 - 2) * 0.27, 0.93);
+        }
+
+        void lamp(boolean on) {
+            s.sound(seat, Sound.BLOCK_LEVER_CLICK, 2f, on ? 1.4f : 0.6f);
+            for (Entity e : b.props) if (e instanceof Display d && d != exit) d.setBrightness(new Display.Brightness(on ? 15 : 1, on ? 15 : 1));
+            if (!on) s.victim.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 12, 0, false, false));
+        }
+
+        void fold() {
+            for (Entity e : s.owned) e.remove();
+            s.owned.clear();
+            b.props.clear();
+            others.clear();
+            cards.clear();
+        }
+
+        /** They all won too. */
+        void company() {
+            for (int k = 0; k < CHAIRS.length; k++) {
+                Location at = round(CHAIRS[k], 2.35);
+                stool(at);
+                if (k == WINNERS.length) {
+                    b.text(at.clone().add(0, 1.7, 0), "RESERVED", Finishers.Scene.TOXIC_LIME, 0.8f);
+                    continue;
+                }
+                Mannequin m = winner(k, at);
+                m.teleport(at);
+                ItemDisplay sit = s.w.spawn(at.clone().add(0, 0.6, 0), ItemDisplay.class);
+                s.own(sit);
+                sit.addPassenger(m);
+            }
+            s.sound(seat, Sound.ENTITY_SKELETON_AMBIENT, 1.6f, 0.6f);
+        }
+
+        private Mannequin winner(int k, Location at) {
+            Mannequin m = s.phantom(at, Component.text(WINNERS[k], NamedTextColor.GRAY), NpcBody.Skin.of(null));
+            m.getEquipment().setHelmet(new ItemStack(Material.SKELETON_SKULL));
+            others.add(m);
+            return m;
+        }
+
+        /** Now they're watching you instead of their cards. */
+        void stare() {
+            for (Mannequin m : others) {
+                Location l = s.facing(m.getLocation());
+                m.setRotation(l.getYaw(), l.getPitch());
+            }
+            s.sound(seat, Sound.ENTITY_SKELETON_HURT, 1.6f, 0.5f);
+        }
+
+        /** The last hand: they've got up to see it, and the empty chair has a name on it. */
+        void lean() {
+            winner(0, b.at(MID + 2, 1.5, 0));
+            winner(1, b.at(MID + 2, -1.5, 0));
+            winner(2, b.at(MID + 2.9, 0.9, 0));
+            Location at = round(CHAIRS[WINNERS.length], 2.35);
+            stool(at);
+            b.text(at.clone().add(0, 1.7, 0), s.victim.getName() + " (up " + HEARTS + ")", Finishers.Scene.TOXIC_LIME, 0.8f);
+        }
+
+        /** Two cards for you, two for him. Yours always come to twenty-one. {@code beat} is how long he takes over it. */
+        void hand(int beat) {
+            for (TextDisplay c : cards) c.remove();
+            s.owned.removeAll(cards);
+            b.props.removeAll(cards);
+            cards.clear();
+            ThreadLocalRandom r = ThreadLocalRandom.current();
+            String[] suits = {"\u2660", "\u2665", "\u2663", "\u2666"};
+            String[] ranks = {"A", new String[]{"K", "Q", "J", "10"}[r.nextInt(4)], "" + r.nextInt(2, 10), "" + r.nextInt(2, 10)};
+            String[] face = new String[4];
+            for (int k = 0; k < 4; k++) {
+                Location from = b.at(MID + 1.6, 0, 1.3), to = b.at(k < 2 ? 0.8 : 2.65, k % 2 == 0 ? -0.2 : 0.2, 0.92);
+                for (Location l : new Location[]{from, to}) {
+                    l.setYaw(seat.getYaw() + 180);
+                    l.setPitch(-50);
+                }
+                face[k] = " " + ranks[k] + " \n" + suits[r.nextInt(4)];
+                TextDisplay c = b.text(from, "    \n ", NamedTextColor.WHITE, 0.75f);
+                c.setBillboard(Display.Billboard.FIXED);
+                c.setShadowed(false);
+                c.setBackgroundColor(Color.fromRGB(0xA01020));
+                c.setTeleportDuration(3);
+                cards.add(c);
+                s.after(1, () -> c.teleport(to));
+            }
+            s.sound(seat, Sound.ITEM_BOOK_PAGE_TURN, 1.6f, 1.6f);
+            List<TextDisplay> dealt = List.copyOf(cards);
+            s.after(beat * 2L, () -> {
+                for (int k = 0; k < 4; k++) {
+                    boolean red = face[k].endsWith("\u2665") || face[k].endsWith("\u2666");
+                    dealt.get(k).text(Component.text(face[k], red ? NamedTextColor.DARK_RED : NamedTextColor.BLACK, TextDecoration.BOLD));
+                    dealt.get(k).setBackgroundColor(Color.fromRGB(0xF4F0E6));
+                }
+                s.sound(seat, Sound.ITEM_BOOK_PAGE_TURN, 1.8f, 0.8f);
+            });
+            s.after(beat * 3L, () -> win(beat));
+        }
+
+        /** Out of your chest, up past your face, and onto the pile. */
+        private void win(int beat) {
+            won++;
+            hearts();
+            s.impact(won % 3 == 0 ? "cheer" : "rankup");
+            s.sound(seat, Sound.ENTITY_WARDEN_HEARTBEAT, 2f, 1.2f);
+            s.neonFlash("YOU WIN", won == 1 ? "+1 heart" : won == 2 ? "+1 heart. one of yours." : won + " for " + won, Finishers.Scene.TOXIC_LIME, 550);
+            TextDisplay h = heart(s.victim.getLocation().add(0, 1.1, 0), 2.4f);
+            int up = 2 + beat * 2;
+            h.setTeleportDuration(up);
+            s.after(1, () -> h.teleport(b.at(0.8, 0, 1.75)));
+            s.after(up, () -> h.setTeleportDuration(4));
+            s.after(up + 1, () -> {
+                h.setInterpolationDelay(0);
+                h.setInterpolationDuration(4);
+                h.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1), new AxisAngle4f()));
+                h.teleport(slot(won - 1));
+            });
+            s.after(up + 5, () -> s.sound(seat, Sound.BLOCK_DECORATED_POT_HIT, 1.6f, 0.8f + won * 0.08f));
+            for (Mannequin m : others) { // a round of applause
+                m.swingMainHand();
+                s.after(3, m::swingOffHand);
+                s.sound(m.getLocation(), Sound.BLOCK_BONE_BLOCK_HIT, 1.2f, rnd(1.2, 1.8));
+            }
+        }
+
+        /** What's left on their health bar. Only on their screen: nothing really hits them until the end, and it never shows none. */
+        void hearts() {
+            if (s.player == null) return;
+            var most = s.player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            double full = s.player.isHealthScaled() ? s.player.getHealthScale() : most == null ? 20 : most.getValue();
+            s.player.sendHealthUpdate(Math.max(1, full * (HEARTS - won) / HEARTS), s.player.getFoodLevel(), s.player.getSaturation());
+        }
+
+        /** Sits you there. Push away from the table and the chair brings you back; look at the way out and it isn't one. */
+        void tick(int i) {
+            s.suspendAt(seat);
+            if (s.player == null) return;
+            Location at = s.player.getLocation();
+            at.setYaw(seat.getYaw());
+            at.setPitch(0);
+            for (BlockDisplay d : chair) if (d.isValid()) d.teleport(at);
+            if (at.distanceSquared(seat) > 1.2 && i > dragged + 45) {
+                dragged = i;
+                s.settle(seat);
+                s.sound(seat, Sound.BLOCK_BARREL_OPEN, 2f, 0.5f);
+                s.sound(seat, Sound.BLOCK_GRINDSTONE_USE, 1.2f, 0.6f);
+                String[] l = {"nobody walks off a streak.", "you're up! who leaves when they're up?", "you don't leave on a heater."};
+                s.sayFriend(l[ThreadLocalRandom.current().nextInt(l.length)]);
+            }
+            if (exit == null || !exit.isValid() || stared > 5) return;
+            Location eye = s.player.getEyeLocation();
+            if (exit.getLocation().toVector().subtract(eye.toVector()).normalize().dot(eye.getDirection()) > 0.93 && ++stared > 5) {
+                exit.text(Component.text("MORE TABLES", Finishers.Scene.TOXIC_LIME, TextDecoration.BOLD));
+                s.sound(exit.getLocation(), Sound.BLOCK_COPPER_BULB_TURN_ON, 2f, 0.5f);
+            }
+        }
     }
 
     // ================================================================ DEREK (3)
