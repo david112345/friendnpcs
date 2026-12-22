@@ -627,7 +627,7 @@ public final class Bosses implements Listener {
         lines.add(Component.text("Everyone standing in the arena fights. More people, more health.", NamedTextColor.GRAY));
         lines.add(Component.text("Die or leave the arena and you're out. Armor helps a little. Dodging helps a lot.", NamedTextColor.GRAY));
         lines.add(Component.text("Drops: " + BossLoot.uniqueName(f.id) + " (always the first win), "
-                + BossLoot.signature(f.id) + ", diamonds, netherite ingots, an enchanted golden apple.", NamedTextColor.GOLD));
+                + BossLoot.signature(f.id) + ", sometimes a " + OverBook.name(f.id) + " book, diamonds, netherite ingots, an enchanted golden apple.", NamedTextColor.GOLD));
         int wins = plugin.data().getInt("boss." + f.id + ".wins." + p.getUniqueId(), 0);
         if (wins > 0) lines.add(Component.text("You've beaten " + f.name() + " " + wins + "x.", NamedTextColor.GREEN));
         List<ActionButton> buttons = new ArrayList<>();
@@ -856,6 +856,13 @@ public final class Bosses implements Listener {
         }
     }
 
+    /** One win in five: a book past the normal limit. */
+    private String overBook(List<ItemStack> loot, Friend f) {
+        if (ThreadLocalRandom.current().nextDouble() >= plugin.getConfig().getDouble("bosses.over-book-chance", 0.2)) return "";
+        loot.add(OverBook.create(f.id));
+        return ", AND a " + OverBook.name(f.id) + " book";
+    }
+
     private static ItemStack maxedBook(ThreadLocalRandom r) {
         var all = List.of(org.bukkit.enchantments.Enchantment.SHARPNESS, org.bukkit.enchantments.Enchantment.PROTECTION,
                 org.bukkit.enchantments.Enchantment.EFFICIENCY, org.bukkit.enchantments.Enchantment.POWER, org.bukkit.enchantments.Enchantment.MENDING,
@@ -876,7 +883,7 @@ public final class Bosses implements Listener {
         List<ItemStack> loot = new ArrayList<>();
         boolean unique = r.nextDouble() < plugin.getConfig().getDouble("bosses.brawl-unique-chance", 0.1);
         if (unique) loot.add(BossLoot.unique(f.friend.id));
-        String got = friendLoot(loot, f.friend, false);
+        String got = friendLoot(loot, f.friend, false) + overBook(loot, f.friend);
         int diamonds = scaled(r.nextInt(6, 11)), scrap = scaled(r.nextInt(1, 3));
         loot.add(new ItemStack(Material.DIAMOND, diamonds));
         loot.add(new ItemStack(Material.NETHERITE_SCRAP, scrap));
@@ -907,7 +914,7 @@ public final class Bosses implements Listener {
             if (isPig && plugin.steroids() != null && !plugin.steroids().hasLearnedRecipe(p)) unique = true;
             List<ItemStack> loot = new ArrayList<>();
             if (unique) loot.add(BossLoot.unique(f.friend.id));
-            String got = friendLoot(loot, f.friend, true);
+            String got = friendLoot(loot, f.friend, true) + overBook(loot, f.friend);
             loot.add(new ItemStack(Material.DIAMOND, scaled(wins == 0 ? 32 : r.nextInt(14, 21))));
             loot.add(new ItemStack(Material.NETHERITE_INGOT, scaled(wins == 0 ? 4 : r.nextInt(2, 4))));
             loot.add(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, scaled(wins == 0 ? 2 : 1)));

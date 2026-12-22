@@ -193,6 +193,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(retaliation, this);
         getServer().getPluginManager().registerEvents(retaliation.finishers(), this);
         getServer().getPluginManager().registerEvents(new Replant(this), this);
+        getServer().getPluginManager().registerEvents(new OverBook(), this);
         ghost = new GhostCurse(this);
         getServer().getPluginManager().registerEvents(ghost, this);
         houses = new Houses(this);

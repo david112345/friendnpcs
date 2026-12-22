@@ -311,7 +311,13 @@ friend's unique item:
 | Jacked Pig, the Unstoppable Bulk | Boar's Iron Tonic Blueprint: unlocks the tough shapeless recipe for a permanent +2.0 Attack Damage tonic |
 
 Every win also gives everyone who helped 14-20 diamonds (32 the first time), 2-3 netherite ingots (4),
-an enchanted golden apple (2), 8 tokens, 4,000 XP and double what that friend pays out in a brawl. `bosses.reward-multiplier` scales it. Lose and the
+an enchanted golden apple (2), 8 tokens, 4,000 XP and double what that friend pays out in a brawl. `bosses.reward-multiplier` scales it.
+
+One win in five (`bosses.over-book-chance`), brawl or arena, also drops a book one level past the normal maximum: Luke Power 6,
+Alex Fortune 4, Derek Looting 4, Cooper Efficiency 6, Landon Protection 5, the Honey Keeper Unbreaking 4, Jacked Pig Sharpness 6.
+It goes on in any anvil for 15 levels and stays when you combine the item later.
+
+Lose and the
 entry cost is gone. In multiplayer, bosses rotate and split aggro, multi-part attacks, homing projectiles, and adds across all fighters (eligible players auto-join when hitting the boss), and stay alive when one player dies; if the arena empties out completely, the boss waits `bosses.empty-grace-seconds` (default 20s) for challengers to run back in before ending the fight. Your armor and shields don't wear down during boss fights, friend fights, finishers, or Bet Your Life (`bosses.armor-wears`, `retaliation.armor-wears`), and dying keeps your inventory and XP (`bosses.keep-inventory`, `retaliation.keep-inventory`). `/friends` shows hints as your friendship grows (unless hints are turned off with `/friends hints off`), and your first piece of netherite (scrap counts) gets you a message on how boss fights work, plus hotbar tips about them.
 
 **Jacked Pig & Steroids.** Breeding two pigs has a 1/100 chance (`jacked-pig.spawn-chance`) to mutate

@@ -394,3 +394,4 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 - Boss health stays as is (900 brawl, +70% per extra player): the user said 1500 is fine once they knew why.
 - Cash game bots are "a happy medium" on request: in self-play about half of hands see a flop, ~25 all-ins per 100 hands.
   `/friends pokertest` prints fold/call/raise rates; compare before and after touching `Style`.
+- `OverBook`: the over-max books. Vanilla anvils clamp to max level, so it handles PrepareAnvilEvent itself (and restores levels on later combines).

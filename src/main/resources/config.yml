@@ -574,6 +574,7 @@ bosses:
   brawl-weak-damage: 0.35    # how much of your damage counts in a brawl without full netherite
   unique-chance: 0.33        # chance of the unique drop after your first win (the first win always drops it)
   reward-multiplier: 1.0     # scales everything but the unique drop for beating a friend (0.5 = half, 2 = double)
+  over-book-chance: 0.2      # chance per win of a book one level past the normal max (each friend has their own, e.g. Cooper: Efficiency 6)
   brawl-unique-chance: 0.1   # chance of the unique drop for winning a brawl (no contract, no arena)
   first-win-friendship: 20
   lucky-pod-dodge: 0.2       # Alex's Lucky Snus Tin: chance a hit misses
