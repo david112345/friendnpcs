@@ -456,6 +456,7 @@ are all still there when it comes back.
 | `/friends checkhouse <id\|honeykeeper\|jackedpig> [world x y z]` | op | print a house checklist for a door |
 | `/friends arena <id\|honeykeeper\|jackedpig> [world x y z]` | op | sign to the arena at a lodestone, skipping the checks |
 | `/friends bosstest <id\|honeykeeper\|jackedpig> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
+| `/sethome`, `/home` | anyone | one home each; `/home` goes to your bed until you set one. Stand still for 3 seconds. Not during fights, finishers or card games |
 | `/friends progress` | anyone | the ladder: who's beaten, who's next, what the ores need. Ops: `beat <friend>`, `forget <friend>`, `gear <1-4>` |
 | `/friends finisher [friend] [script] [minigame\|rank\|noending] [ridefirst\|ridemiddle\|noride] [die]` | op | put yourself in any finisher. Words in any order, tab lists them, anything left out is random. You live unless you add `die` |
 | `/friends smitetest <id\|honeykeeper\|jackedpig> [variant] [player \| world x y z]` | op | preview one of an NPC's 3 finishers (it kills!) or run it on a dummy |

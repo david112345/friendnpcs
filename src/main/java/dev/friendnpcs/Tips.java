@@ -199,6 +199,7 @@ final class Tips implements Listener {
                 "The Honey Keeper wants a house too. Try /friends example honeykeeper.");
         tip("honeyboss", 2, p -> honeyKeeper() && fr(p, HoneyKeeper.ID) >= cfg("bosses.friendship-needed", 75),
                 "The Honey Keeper accepts challenges in an apiary arena for 16 honey blocks.");
+        tip("home", 1, p -> !plugin.data().has("player-home." + p.getUniqueId()), "/sethome where you live, and /home brings you back.");
         tip("example", 2, this::wantsHouse, "Unsure what a friend's house needs? /friends example <name> shows one in the sky.");
         tip("sugar", 1, p -> honeyKeeper(), "Holding sugar? The Honey Keeper won't trade with you.");
         tip("pigspawn", 1, p -> plugin.jackedPig() != null && plugin.jackedPig().enabled() && !plugin.jackedPig().unlocked(),

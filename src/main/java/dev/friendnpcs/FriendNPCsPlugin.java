@@ -128,6 +128,16 @@ public final class FriendNPCsPlugin extends JavaPlugin {
             pc.setTabCompleter(cmd);
         }
 
+        HomeCommand home = new HomeCommand(this);
+        getServer().getPluginManager().registerEvents(home, this);
+        for (String name : List.of("home", "sethome")) {
+            var hc = getCommand(name);
+            if (hc != null) {
+                hc.setExecutor(home);
+                hc.setTabCompleter(home);
+            }
+        }
+
         if (isOff()) {
             removeOurEntities();
             getLogger().info("FriendNPCs is switched off (voted off). /friends vote on, or /friends enable as op.");

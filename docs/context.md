@@ -477,3 +477,7 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 - Per-player fake ores from a secret, sent with `sendBlockChange` on `PlayerChunkLoadEvent`, only where two steps all round are solid. A find is
   digging within two steps of one. Score = CUSUM likelihood ratio (`Odds`), so certainty n means honest digging takes 10^n blocks or more on average.
 - Each fake counts once per player ever (`found`), or refilling a tunnel would fake evidence.
+
+### /home (`HomeCommand.java`, 2026-12-22)
+- User: "Add a /home command". One home per player in `state.player-home.<uuid>`, bed as the fallback, works while the mod is voted off. Anything new
+  that moves players somewhere they shouldn't leave needs adding to `HomeCommand.busy`.

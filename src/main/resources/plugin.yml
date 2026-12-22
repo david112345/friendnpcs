@@ -10,6 +10,12 @@ commands:
   guide:
     description: Read The Book of Friends
     usage: /guide
+  home:
+    description: Go to your home (or your bed, if you haven't set one)
+    usage: /home
+  sethome:
+    description: Make where you're standing your home
+    usage: /sethome
 permissions:
   friendnpcs.admin:
     description: Set homes, spawn/despawn friends, give items, reload
