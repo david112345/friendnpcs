@@ -470,3 +470,10 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 - Bosses' final phases as playable finishers: proposed, user said "lets do that later".
 - Honey Keeper wandered off and got teleported back every few seconds (vanilla villager AI heading for beds, job blocks and bells). He's `setAware(false)`
   now and `HoneyKeeper.step`/`potter` walk him. `lookAt` and the pathfinder's `moveTo` do nothing on an unaware mob; use `face` and `walkTo`.
+
+### XrayWatch (`xraywatch/`, 2026-12-22)
+- User: "Add a plugin that can determine if someone is xraying, and bans them for it if its sure", "The plugin should be separate, so i can run it on
+  any world". Own Maven project, jar (`dist/XrayWatch.jar`) and installer (`xraywatch/install.sh`); the main install.sh leaves it alone.
+- Per-player fake ores from a secret, sent with `sendBlockChange` on `PlayerChunkLoadEvent`, only where two steps all round are solid. A find is
+  digging within two steps of one. Score = CUSUM likelihood ratio (`Odds`), so certainty n means honest digging takes 10^n blocks or more on average.
+- Each fake counts once per player ever (`found`), or refilling a tunnel would fake evidence.

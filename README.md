@@ -24,6 +24,11 @@ Run the same line again to update.
 
 Manual install: copy `dist/FriendNPCs.jar` into `plugins/` and restart (not `/reload`).
 
+## XrayWatch
+
+A separate plugin that bans x-rayers, for any Paper 26.4 server, with or without FriendNPCs. The line above doesn't install it. See
+[xraywatch](xraywatch/README.md).
+
 ## Web console
 
 A website for the server: the live log, who's online (world, ping, health, game mode), and a box

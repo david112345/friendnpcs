@@ -1,0 +1,13 @@
+name: XrayWatch
+version: ${project.version}
+main: dev.friendnpcs.xraywatch.XrayWatchPlugin
+api-version: '26.4'
+description: Buries fake ore only an x-rayer could see, and bans whoever keeps digging to it.
+commands:
+  xray:
+    description: Who looks suspicious, and why.
+    usage: /xray [player] | /xray clear <player>
+    permission: xraywatch.admin
+permissions:
+  xraywatch.admin:
+    default: op
