@@ -42,6 +42,7 @@ import java.util.function.Consumer;
  *   44-124t: Act 1 signature escalation / first dimension or sky launch
  *   124-206t: Act 2 intensify + buzzer fake-out or second realm hop
  *   206-276t: Act 3 overdrive climax + confetti spirals + rapid glitch whips
+ *   (276t:    {@link FinisherFever} goes here and pushes everything below back by its length)
  *   276-298t: Act 4 breath-hold silence + tension riser + final punchline
  *   300t:    Sudden dead-stop music drop & lethal SONIC_BOOM kill
  */

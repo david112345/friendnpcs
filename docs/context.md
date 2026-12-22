@@ -286,7 +286,15 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   `chatter.off.<uuid>` fallback) so players can opt in even when server default is off. Toggled via
   `/friends dialogue|dialog|chatter|chat [off|on|status]` and op `all|global on|off`. Also gates passive
   proximity ghost reactions via `GhostCurse.repelPassive`.
-- 15-second psycho-pop finishers (`Finishers.java`, `FinisherCatalog.java`, `ExecutionMusic.java`):
+- Finisher fever (`FinisherFever.java`): 256 ticks (8 bars at 150 bpm) inserted at tick 276 of all 21
+  scripts, so they run 556 ticks (27.8 s). `Scene.after`/`every` shift anything a script lays out at
+  276+ (top level only; a nested timer must not cross 276). Everyone on stage is put back where they
+  stood before the last act. Chorus is `ExecutionMusic.playFever`, voiced per style.
+- Finisher loudness: clients never play past full gain, so `loud()` brings layers up to full, ties them to
+  the player, doubles the big hits, and uses the MASTER slider (`retaliation.finisher-volume`, 1.7).
+- `Scene.strike` retries for up to 5 s: a player still changing dimension ignores all damage, which
+  used to make the Nether/End finishers never kill.
+- Psycho-pop finishers as first scripted, before fever (`Finishers.java`, `FinisherCatalog.java`, `ExecutionMusic.java`):
   all 21 scenes run ~300 ticks (15.0s) across 4 acts with mandatory 40-tick 8-bit `GAME OVER` arcade
   intro, 64-step 3-tier (`0 -> intensify -> overdrive`) psycho-pop sound engine, neon title flashes,
   confetti spirals, buzzer twists, camera glitch whips, 16-tick breath-hold silence, 18-tick riser, and

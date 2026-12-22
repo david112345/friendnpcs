@@ -125,10 +125,15 @@ final class Finishers {
                     variant.style(), variant.dropStyle(), 0.92f);
         }
 
+        s.scripting = plugin.getConfig().getBoolean("retaliation.finisher-fever", true);
         variant.play().accept(s);
+        if (s.scripting) {
+            s.scripting = false;
+            s.after(FinisherFever.AT, () -> FinisherFever.play(s));
+        }
         if (line != null && !line.isBlank()) s.after(42L, () -> s.sayOnScreen(f.nameComponent(), line));
         // Hard safety timeout so no scene or temp build can ever linger
-        s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 24);
+        s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 24 + FinisherFever.TICKS);
         return variant.id();
     }
 
@@ -244,6 +249,13 @@ final class Finishers {
         ExecutionMusic.Track music;
         long titleHoldUntilMs;
         boolean ended;
+        /** While a script is being laid out: its final act is pushed back to make room for the fever. */
+        boolean scripting;
+        net.kyori.adventure.bossbar.BossBar hype;
+
+        private long shifted(long ticks) {
+            return scripting && ticks >= FinisherFever.AT ? ticks + FinisherFever.TICKS : ticks;
+        }
 
         Scene(Friend f, LivingEntity victim, int token) {
             this.f = f;
@@ -281,7 +293,7 @@ final class Finishers {
         void after(long ticks, Runnable r) {
             tasks.add(Bukkit.getScheduler().runTaskLater(plugin, Friend.carry(() -> {
                 if (alive()) r.run();
-            }), Math.max(0L, ticks)));
+            }), Math.max(0L, shifted(ticks))));
         }
 
         void every(long start, long period, int times, IntConsumer step) {
@@ -297,14 +309,14 @@ final class Finishers {
                     step.accept(i++);
                 }
             };
-            tasks.add(br.runTaskTimer(plugin, Math.max(0L, start), Math.max(1L, period)));
+            tasks.add(br.runTaskTimer(plugin, Math.max(0L, shifted(start)), Math.max(1L, period)));
         }
 
         /** Keeps victim pinned near current {@code anchor} (yaw/pitch still free). */
         void hold() {
             releaseHold();
             holding = true;
-            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 20, 5, false, false));
+            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 24 + FinisherFever.TICKS, 5, false, false));
             BukkitRunnable br = new BukkitRunnable() {
                 @Override
                 public void run() {
@@ -824,14 +836,23 @@ final class Finishers {
                 music.drop(victim.getLocation(), musicListeners());
                 music = null;
             }
+            strike(how, 0);
+        }
+
+        /**
+         * The blow itself. Minecraft ignores all damage to a player who is still arriving from another
+         * dimension, and the rift scenes strike right as they bring you back, so it keeps trying for a few seconds.
+         */
+        private void strike(String how, int tries) {
             // If still in a rift on death, return player to origin right after kill OR ensure cleanup
             boolean restoreAfter = inRift;
             String name = player != null ? player.getName() : victim.getName();
             killer.killing(victim.getUniqueId(), name + how);
             victim.setNoDamageTicks(0);
+            double before = victim.getHealth() + victim.getAbsorptionAmount();
             killing = true;
             try {
-                double lethal = Math.max(40.0, victim.getHealth() + victim.getAbsorptionAmount() + 20.0);
+                double lethal = Math.max(40.0, before + 20.0);
                 var srcBuilder = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.SONIC_BOOM);
                 org.bukkit.entity.Entity ds = f.isSpawned() ? f.damageSource() : null;
                 if (ds != null) srcBuilder.withCausingEntity(ds).withDirectEntity(ds);
@@ -839,16 +860,29 @@ final class Finishers {
             } finally {
                 killing = false;
             }
-            if (!victim.isDead()) {
+            boolean ignored = !victim.isDead() && victim.getHealth() + victim.getAbsorptionAmount() == before;
+            boolean mortal = player != null && (player.getGameMode() == org.bukkit.GameMode.SURVIVAL
+                    || player.getGameMode() == org.bukkit.GameMode.ADVENTURE);
+            if (ignored && mortal && tries < 100) {
+                after(1L, () -> strike(how, tries + 1));
+                return;
+            }
+            if (!victim.isDead() && !ignored) {
                 Friend.showFightLineNearby(f.nameComponent(), victim.getLocation(), 20, "...a totem? fine. you live. this time.");
             }
             if (restoreAfter && !victim.isDead() && victim.isValid()) returnToOrigin(0.1);
             end();
         }
 
+        void hideHype() {
+            if (hype != null && player != null) player.hideBossBar(hype);
+            hype = null;
+        }
+
         void end() {
             if (ended) return;
             ended = true;
+            hideHype();
             holding = false;
             if (timeoutTask != null) {
                 timeoutTask.cancel();

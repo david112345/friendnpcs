@@ -114,7 +114,7 @@ crew chatter, Honey Keeper/Jacked Pig idle lines and harvest remarks, and passiv
 is **off by default** (`ambient-chat: false`). Turn it on or off for yourself with `/friends dialogue on|off`
 (alias: `/friends chatter on|off`), or server-wide as op with `/friends dialogue all on|off`. Fight dialogue
 (hits, knockouts, retaliation warnings/taunts, boss lines, and finisher lines) appears on-screen (subtitle /
-action bar) instead of flooding chat. All 21 finishers run as full ~15-second psycho-pop spectacles with
+action bar) instead of flooding chat. All 21 finishers run as full ~28-second psycho-pop spectacles with
 an 8-bit `GAME OVER` intro, neon flashes, confetti spirals, buzzer twists, and sudden dead-stop drops.
 
 **Cars.** Everyone has one, parked next to their home: Derek's yellow Mustang convertible, Alex's
@@ -195,7 +195,9 @@ Nether and End, aerial Marvel-style juggles, car launches, haunted scarecrow fie
 shatters. Each finisher runs a **1-tick spatial multi-genre sound engine** spanning Danganronpa-style
 psycho-pop, detuned scary piano, hyperpop glitches, copper-brass Marvel fight scores, phonk-metal,
 and void-rift atmospheres — complete with stereo panning, silence breath-holds, risers, impact layers,
-and genre-matched kill drops (`retaliation.finisher-music: false` turns it off).
+and genre-matched kill drops (`retaliation.finisher-music: false` turns it off, `retaliation.finisher-volume` sets how loud).
+Right before the end every one of them goes into **fever**: 13 seconds of chorus where your execution gets
+ranked from D to PSYCHO, with a running combo, a hype bar and a fake ending (`retaliation.finisher-fever: false` skips it).
 Dying while you're fighting a friend (to their finisher, their hits, something
 they sent after you, or anything else within 20 seconds of trading hits) keeps your whole inventory
 and your levels (`retaliation.keep-inventory`). Losing Bet Your Life also keeps your items and levels,

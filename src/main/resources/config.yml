@@ -538,6 +538,8 @@ retaliation:
   enabled: true
   keep-inventory: true       # dying while fighting a friend (or to their finisher) keeps your items and levels
   armor-wears: false         # false: armor and shields take no durability damage during friend fights, finishers, or Bet Your Life
+  finisher-volume: 1.7       # how hard finisher music is pushed (1 = as written, up to 3). Follows your Master Volume slider
+  finisher-fever: true       # the 13-second rank-up chorus before the kill (false = short finishers, about 15 seconds)
   finisher-music: true       # play each friend's psycho-pop execution track during their finisher
   warnings: 2
   smite-at: 10

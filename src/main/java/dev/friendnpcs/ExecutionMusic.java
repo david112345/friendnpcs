@@ -52,6 +52,10 @@ final class ExecutionMusic {
         private int silenceTicks;
         private int riserTicks;
         private int riserTotal;
+        /** Above 0 on finisher tracks: how hard they're pushed. */
+        private float gain;
+        private int feverAt = -1;
+        private boolean feverAsked;
 
         Track() {
             this(null, DropStyle.HOLLOW_BELL, 1.0f, false);
@@ -83,6 +87,16 @@ final class ExecutionMusic {
             this.energy = 2;
         }
 
+        /** Drops the verse and goes into the chorus from its first beat. {@link #feverOver} goes back. */
+        void fever() {
+            feverAsked = true;
+        }
+
+        void feverOver() {
+            feverAsked = false;
+            feverAt = -1;
+        }
+
         /** Plays an ascending tension riser over {@code ticks} ticks. */
         void riser(int ticks) {
             this.riserTotal = Math.max(1, ticks);
@@ -91,14 +105,14 @@ final class ExecutionMusic {
 
         /** Fires a one-shot cinematic impact/foley layer without interrupting the score. */
         void impact(String kind, Location at, Collection<Player> listeners) {
-            playImpact(kind, at, listeners, Math.max(0.85f, volume), direct);
+            loud(gain, () -> playImpact(kind, at, listeners, Math.max(0.85f, volume), direct));
         }
 
         /** Cuts the music dead with no fade and fires the track's signature ending drop. */
         void drop(Location at, Collection<Player> listeners) {
             stop();
             if (listeners == null || listeners.isEmpty()) return;
-            playDrop(plugin, dropStyle, at, listeners, Math.max(0.9f, volume), direct);
+            loud(gain, () -> playDrop(plugin, dropStyle, at, listeners, Math.max(0.9f, volume), direct));
         }
 
         /** Stops playback silently. */
@@ -302,13 +316,15 @@ final class ExecutionMusic {
     static Track start(FriendNPCsPlugin plugin, Supplier<Location> where, Supplier<Collection<Player>> listeners,
                        Style style, DropStyle dropStyle, float volume) {
         Track track = new Track(plugin, dropStyle, volume, true);
+        track.gain = (float) Math.max(0.1, Math.min(3.0, plugin.getConfig().getDouble("retaliation.finisher-volume", 1.7)));
         final int[] tick = {0};
-        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> loud(track.gain, () -> {
             if (!track.running() || !plugin.isEnabled()) {
                 track.stop();
                 return;
             }
             int t = tick[0]++;
+            if (track.feverAsked && track.feverAt < 0) track.feverAt = t;
             Collection<Player> ps = listeners.get();
             if (ps == null || ps.isEmpty()) return;
             Location loc = where.get();
@@ -331,6 +347,11 @@ final class ExecutionMusic {
                 return;
             }
 
+            if (track.feverAt >= 0) {
+                playFever(ps, loc, t - track.feverAt, style, volume, track.direct);
+                return;
+            }
+
             int bt = t - 40;
             int e = track.energy;
             switch (style) {
@@ -341,7 +362,7 @@ final class ExecutionMusic {
                 case PHONK_METAL -> playPhonkMetal(ps, loc, bt, volume, e, track.direct);
                 case VOID_RIFT -> playVoidRift(ps, loc, bt, volume, e, track.direct);
             }
-        }, 0L, 1L);
+        }), 0L, 1L);
         track.attach(task);
         return track;
     }
@@ -757,6 +778,11 @@ final class ExecutionMusic {
                 emitPan(ps, at, Sound.BLOCK_NOTE_BLOCK_BELL, 1.8f, 0.75f * vol, -2.4, direct);
                 emitPan(ps, at, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, 1.95f, 0.55f * vol, 2.4, direct);
             }
+            case "rankup" -> {
+                emitRaw(ps, at, Sound.ENTITY_PLAYER_LEVELUP, 1.5f, 1.0f * vol, direct);
+                emitRaw(ps, at, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.7f, 0.9f * vol, direct);
+                emitRaw(ps, at, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 1.3f, 0.9f * vol, direct);
+            }
             default -> emitRaw(ps, at, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 0.8f * vol, direct);
         }
     }
@@ -784,8 +810,9 @@ final class ExecutionMusic {
                 emitRaw(ps, at, Sound.BLOCK_RESPAWN_ANCHOR_DEPLETE, 0.8f, 0.85f * vol, direct);
                 emitRaw(ps, at, Sound.BLOCK_GLASS_BREAK, 1.4f, 0.7f * vol, direct);
                 if (plugin != null && plugin.isEnabled()) {
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> emitRaw(ps, at, Sound.BLOCK_NOTE_BLOCK_BIT, 1.2f, 0.95f * vol, direct), 1L);
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> emitRaw(ps, at, Sound.BLOCK_NOTE_BLOCK_BIT, 0.6f, 0.95f * vol, direct), 2L);
+                    float g = loudGain;
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> loud(g, () -> emitRaw(ps, at, Sound.BLOCK_NOTE_BLOCK_BIT, 1.2f, 0.95f * vol, direct)), 1L);
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> loud(g, () -> emitRaw(ps, at, Sound.BLOCK_NOTE_BLOCK_BIT, 0.6f, 0.95f * vol, direct)), 2L);
                 }
             }
             case PORTAL_IMPLOSION -> {
@@ -913,14 +940,43 @@ final class ExecutionMusic {
         emitRaw(ps, loc, sound, pitch(semitone), vol, direct);
     }
 
+    // ---- loudness. A client never plays a sound above full gain: volume past 1 only carries further. So
+    // "louder" means quiet layers brought up to full, no fall-off with distance, the big hits doubled,
+    // and the master slider instead of the (often turned down) jukebox one.
+
+    /** 0 = normal playback; above that we're inside a finisher track and this is its gain. */
+    private static float loudGain;
+
+    private static void loud(float gain, Runnable r) {
+        float before = loudGain;
+        loudGain = gain;
+        try {
+            r.run();
+        } finally {
+            loudGain = before;
+        }
+    }
+
     private static void emitRaw(Collection<Player> ps, Location loc, Sound sound, float p, float vol, boolean direct) {
         if (vol <= 0.001f) return;
         float clamped = Math.max(0.5f, Math.min(2.0f, p));
         for (Player pl : ps) {
             if (pl == null || !pl.isOnline()) continue;
+            if (loudGain > 0 && direct) {
+                float v = vol * loudGain;
+                // tied to the player, so it stays loud while they're being launched around
+                pl.playSound(pl, sound, SoundCategory.MASTER, reach(v), clamped);
+                if (v >= 1.45f) pl.playSound(pl, sound, SoundCategory.MASTER, Math.min(1f, v - 0.7f), clamped);
+                continue;
+            }
             Location target = direct || loc == null || loc.getWorld() != pl.getWorld() ? pl.getLocation() : loc;
             pl.playSound(target, sound, SoundCategory.RECORDS, vol, clamped);
         }
+    }
+
+    /** At full gain, extra volume only widens the range: enough that a few blocks cost nothing. */
+    private static float reach(float v) {
+        return v >= 1f ? 5f : v;
     }
 
     /** Stereo-pans sound by offsetting playback along each listener's right-hand vector (- = left, + = right). */
@@ -929,12 +985,76 @@ final class ExecutionMusic {
         float clamped = Math.max(0.5f, Math.min(2.0f, p));
         for (Player pl : ps) {
             if (pl == null || !pl.isOnline()) continue;
-            Location base = direct || loc == null || loc.getWorld() != pl.getWorld() ? pl.getLocation() : loc;
+            boolean boosted = loudGain > 0 && direct;
+            Location base = boosted ? pl.getEyeLocation()
+                    : direct || loc == null || loc.getWorld() != pl.getWorld() ? pl.getLocation() : loc;
             double yawRad = Math.toRadians(pl.getYaw());
-            double rightX = -Math.cos(yawRad);
-            double rightZ = -Math.sin(yawRad);
-            Location panned = base.clone().add(rightX * pan, 0.0, rightZ * pan);
-            pl.playSound(panned, sound, SoundCategory.RECORDS, vol, clamped);
+            double side = boosted ? pan * 0.6 : pan;
+            Location panned = base.clone().add(-Math.cos(yawRad) * side, 0.0, -Math.sin(yawRad) * side);
+            pl.playSound(panned, sound, boosted ? SoundCategory.MASTER : SoundCategory.RECORDS,
+                    boosted ? reach(vol * loudGain) : vol, clamped);
+        }
+    }
+
+    // ================================================================ fever: the chorus every finisher blows up into
+
+    private static final int[] FEVER_LEAD = {
+            19, -1, 19, 22, -1, 24, -1, 22, 19, -1, 17, 15, -1, 17, 19, -1,
+            20, -1, 20, 22, -1, 24, -1, 20, 19, -1, 15, 12, -1, 15, 17, -1,
+            22, -1, 22, 19, -1, 22, -1, 24, 22, -1, 19, 15, -1, 19, 22, -1,
+            17, -1, 22, 17, -1, 14, -1, 17, 22, -1, 24, 22, 24, 22, 24, 24
+    };
+    private static final int[] FEVER_ROOT = {0, 8, 3, 10};
+    private static final int[][] FEVER_CHORD = {{12, 15, 19, 24}, {12, 15, 20, 24}, {15, 19, 22, 19}, {14, 17, 22, 17}};
+
+    /** Two bright instruments per style, so the chorus still sounds like the finisher it's in. */
+    private static Sound[] feverVoices(Style style) {
+        return switch (style) {
+            case PSYCHO_POP -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_BIT, Sound.BLOCK_NOTE_BLOCK_TRUMPET};
+            case SCARY_PIANO -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_HARP, Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE};
+            case HYPERPOP -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_BIT, Sound.BLOCK_NOTE_BLOCK_PLING};
+            case MARVEL_CINEMA -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_TRUMPET, Sound.BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED};
+            case PHONK_METAL -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_COW_BELL, Sound.BLOCK_NOTE_BLOCK_GUITAR};
+            case VOID_RIFT -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_BELL, Sound.BLOCK_AMETHYST_BLOCK_CHIME};
+        };
+    }
+
+    /** 150 bpm, four on the floor, 32 ticks a bar. From bar 5 the arpeggio doubles and the lead gets a harmony. */
+    private static void playFever(Collection<Player> ps, Location loc, int f, Style style, float vol, boolean direct) {
+        int bar = f / 32, chord = bar & 3;
+        boolean bonus = bar >= 4;
+        Sound[] voice = feverVoices(style);
+        int[] tones = FEVER_CHORD[chord];
+        if ((f & 1) == 1) {
+            if (bonus) emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(tones[(f / 2 + 1) & 3]), 0.5f * vol, f % 4 == 1 ? -2.6 : 2.6, direct);
+            if (f % 32 >= 24) emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.0f + (f % 32 - 24) * 0.1f, 0.6f * vol, direct);
+            return;
+        }
+        int step = f / 2, s = step & 15;
+        if (s == 0) {
+            emitRaw(ps, loc, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 1.1f, 1.0f * vol, direct);
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, 1.0f * vol, direct);
+        }
+        if (s % 4 == 0) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.8f, 1.25f * vol, direct);
+            emitRaw(ps, loc, Sound.BLOCK_HEAVY_CORE_HIT, 0.6f, 0.8f * vol, direct);
+        } else if (s % 4 == 2) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_HAT, 1.2f, 0.85f * vol, direct);
+            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, FEVER_ROOT[chord], 1.0f * vol, direct);
+        }
+        if (s == 4 || s == 12) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.2f, 1.1f * vol, direct);
+            emitRaw(ps, loc, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1.6f, 0.5f * vol, direct);
+        }
+        if (s == 0 || s == 6 || s == 12) { // chord stabs
+            for (int k = 0; k < 3; k++) emitPan(ps, loc, voice[1], pitch(tones[k]), 0.65f * vol, (k - 1) * 2.4, direct);
+        }
+        emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_PLING, pitch(tones[step & 3]), 0.45f * vol, s % 2 == 0 ? 2.6 : -2.6, direct);
+        int lead = FEVER_LEAD[step & 63];
+        if (lead >= 0) {
+            emitRaw(ps, loc, voice[0], pitch(lead), 1.1f * vol, direct);
+            if (bonus) emitPan(ps, loc, voice[0], pitch(lead - 12), 0.8f * vol, -1.5, direct);
+            if (bonus) emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BELL, pitch(lead), 0.7f * vol, 1.5, direct);
         }
     }
 }
