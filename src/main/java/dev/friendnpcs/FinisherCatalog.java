@@ -127,6 +127,7 @@ final class FinisherCatalog {
             luke.teleport(s.facing(to));
             s.w.spawnParticle(Particle.REVERSE_PORTAL, to.clone().add(0, 1, 0), 22, 0.3, 0.8, 0.3, 0.05);
             s.sound(to, Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 1.2f + i * 0.05f);
+            s.snap(luke, 4); // every blink, wherever he comes out
             s.actionBar("ping: " + (400 + i * 60) + "ms  \u2582\u2581\u2581\u2581", Finishers.Scene.HOT_PINK);
             if (i % 3 == 2) s.glitchWhip(35f, 10f);
         });
@@ -736,6 +737,7 @@ final class FinisherCatalog {
                 if (idx >= exes.size()) return;
                 Vex v = exes.get(idx);
                 if (!v.isValid()) return;
+                if (i == 0) s.snap(v, 4); // each one, as she comes
                 Location at = v.getLocation();
                 Vector to = s.chest().toVector().subtract(at.toVector());
                 v.teleport(s.facing(at.add(to.multiply(i == 3 ? 1.0 : 0.4))));
@@ -1279,6 +1281,7 @@ final class FinisherCatalog {
                 double a = (i % 12 == 0 ? 0.6 : -0.6) + Math.PI;
                 bfRef[0].teleport(s.facing(s.anchor.clone().add(Math.sin(a) * 2.1, 0.0, Math.cos(a) * 2.1)));
                 s.sound(s.anchor, Sound.ENTITY_WARDEN_HEARTBEAT, 1.5f, 1.5f);
+                s.snap(bfRef[0], 6);
                 s.glitchWhip(22f, 8f);
             }
             if (i % 3 == 0) s.confettiSpiral(s.chest(), i);
@@ -1303,6 +1306,7 @@ final class FinisherCatalog {
             if (bfRef[0] != null) {
                 Location face = s.facing(s.inFront(0.9));
                 bfRef[0].teleport(face);
+                s.snap(bfRef[0], 22);
                 s.w.spawnParticle(Particle.LARGE_SMOKE, face.clone().add(0, 1.5, 0), 50, 0.4, 0.4, 0.4, 0.05);
             }
             s.sound(s.anchor, Sound.ENTITY_ENDERMAN_SCREAM, 1.5f, 0.6f);

@@ -35,12 +35,13 @@ import java.util.concurrent.ThreadLocalRandom;
  *
  * It's a treadmill, high above where they stood (same world, so there's no loading screen): the victim hangs still
  * and the scenery goes past. Each piece gets one long teleport that the client glides along by itself, so even a
- * hundred pieces at 50 blocks a second cost next to nothing and look smooth. Their head stays free throughout.
+ * hundred pieces at 50 blocks a second cost next to nothing and look smooth. Their head is their own except
+ * for the moments worth seeing ({@link Finishers.Scene#look}).
  */
 final class FinisherRide {
 
     enum Kind {
-        CABLE(150), SHAFT(130), ROAD(150), CORN(172), FEED(150), THROAT(150), WALLS(140);
+        CABLE(150), SHAFT(130), ROAD(166), CORN(172), FEED(150), THROAT(150), WALLS(140);
 
         final int ticks;
 
@@ -86,6 +87,47 @@ final class FinisherRide {
             this.e = e;
             this.dies = dies;
         }
+    }
+
+    /**
+     * A block or sign in the ride. It never really leaves the player: the server only shows people things inside their view
+     * distance, so anything that started far down the line went unseen. It sits by them and is only drawn far away.
+     */
+    private static final class Drawn {
+        final Vector3f shape; // the offset that centres it
+        Location at;
+        int glide;
+
+        Drawn(Vector3f shape, Location at) {
+            this.shape = shape;
+            this.at = at;
+        }
+    }
+
+    private final java.util.Map<Entity, Drawn> drawn = new java.util.HashMap<>();
+
+    private Vector3f offset(Vector3f shape, Location l) {
+        Vector v = l.toVector().subtract(at(0, 0, 0).toVector());
+        return new Vector3f((float) v.getX(), (float) v.getY(), (float) v.getZ()).add(shape);
+    }
+
+    /** How long its next {@link #move} takes. */
+    private void glide(Entity e, int ticks) {
+        Drawn d = drawn.get(e);
+        if (d != null) d.glide = ticks;
+    }
+
+    private void move(Entity e, Location to) {
+        Drawn d = drawn.get(e);
+        if (d == null || !(e instanceof Display b)) {
+            e.teleport(to);
+            return;
+        }
+        d.at = to;
+        Transformation t = b.getTransformation();
+        b.setInterpolationDelay(0);
+        b.setInterpolationDuration(d.glide);
+        b.setTransformation(new Transformation(offset(d.shape, to), t.getLeftRotation(), t.getScale(), t.getRightRotation()));
     }
 
     private FinisherRide(Finishers.Scene s, Kind kind, Location home) {
@@ -144,6 +186,7 @@ final class FinisherRide {
             if (i < p.dies) return false;
             p.e.remove();
             s.owned.remove(p.e);
+            drawn.remove(p.e);
             return true;
         });
     }
@@ -152,6 +195,7 @@ final class FinisherRide {
         for (Piece p : pieces) p.e.remove();
         for (Piece p : pieces) s.owned.remove(p.e);
         pieces.clear();
+        drawn.clear();
         for (Entity e : posts) e.remove();
         s.owned.removeAll(posts);
         posts.clear();
@@ -204,35 +248,36 @@ final class FinisherRide {
     private BlockDisplay slab(Location l, Material m, double sx, double sy, double sz, double ox, double oy, double roll, int light) {
         Quaternionf q = turned(roll);
         Vector3f off = new Vector3f((float) (ox - sx / 2), (float) (oy - sy / 2), (float) (-sz / 2)).rotate(q);
-        BlockDisplay d = l.getWorld().spawn(l, BlockDisplay.class, e -> {
+        BlockDisplay d = l.getWorld().spawn(at(0, 0, 0), BlockDisplay.class, e -> {
             e.setBlock(m.createBlockData());
             e.setBrightness(new Display.Brightness(light, light));
             e.setViewRange(4f);
             e.setPersistent(false);
-            e.setTransformation(new Transformation(off, q, new Vector3f((float) sx, (float) sy, (float) sz), new Quaternionf()));
+            e.setTransformation(new Transformation(offset(off, l), q, new Vector3f((float) sx, (float) sy, (float) sz), new Quaternionf()));
         });
         s.own(d);
+        drawn.put(d, new Drawn(off, l));
         return d;
     }
 
     /**
      * Sends a piece from {@code (bx, by)} off to the side far ahead, past the player at {@code (x, y)}, and on behind.
-     * The client draws the whole trip itself from a single teleport.
+     * The client draws the whole trip itself from a single update.
      */
     private void fly(int now, Entity e, double speed, double x, double y, double bx, double by) {
-        int ticks = Math.max(2, Math.min(58, (int) Math.round((depth + behind) / speed)));
-        double past = behind / far;
-        // set as it spawns: the client gets a teleport before a change of glide time, so later is too late
-        if (e instanceof Display d) d.setTeleportDuration(ticks);
+        int ticks = Math.max(2, Math.min(58, (int) Math.ceil((depth + behind) / speed)));
+        double end = depth - speed * ticks; // exactly this fast, so neighbours stay neighbours
+        glide(e, ticks);
         Piece p = new Piece(e, now + ticks + 2);
-        p.from = e.getLocation();
-        p.to = at(-behind, x - (bx - x) * past, y - (by - y) * past);
+        p.from = drawn.get(e).at;
+        double k = end / Math.max(1, depth);
+        p.to = depth < 1 ? at(end, x, y) : at(end, x + (bx - x) * k, y + (by - y) * k);
         p.born = now + 1;
         p.ticks = ticks;
         pieces.add(p);
         // the tick after it appears, or there's nothing on their screen to glide yet
         s.after(1, () -> {
-            if (e.isValid() && !frozen) e.teleport(p.to);
+            if (e.isValid() && !frozen) move(e, p.to);
         });
     }
 
@@ -243,13 +288,13 @@ final class FinisherRide {
     /** Luke's connection: everything stops dead where it is on their screen. */
     private void freeze(int now) {
         frozen = true;
-        for (Piece p : pieces) if (p.to != null && p.e instanceof Display d) d.setTeleportDuration(0);
+        for (Piece p : pieces) if (p.to != null) glide(p.e, 0);
         s.after(1, () -> {
             for (Piece p : pieces) {
                 if (p.to == null) continue;
                 double k = Math.max(0, Math.min(1, (now + 1 - p.born) / (double) p.ticks));
                 p.from = p.from.clone().add(p.to.clone().subtract(p.from).toVector().multiply(k));
-                p.e.teleport(p.from);
+                move(p.e, p.from);
                 p.dies = Integer.MAX_VALUE;
             }
         });
@@ -259,15 +304,43 @@ final class FinisherRide {
     private void thaw(int now, double speed) {
         for (Piece p : pieces) {
             if (p.to == null) continue;
-            p.ticks = Math.max(1, Math.min(58, (int) Math.round(p.from.distance(p.to) / speed)));
-            p.born = now + 1;
+            carryOn(p, now, speed);
             p.dies = now + p.ticks + 2;
-            if (p.e instanceof Display d) d.setTeleportDuration(p.ticks);
+            glide(p.e, p.ticks);
         }
         s.after(1, () -> {
             frozen = false;
-            for (Piece p : pieces) if (p.to != null && p.e.isValid()) p.e.teleport(p.to);
+            for (Piece p : pieces) if (p.to != null && p.e.isValid()) move(p.e, p.to);
         });
+    }
+
+    private void carryOn(Piece p, int now, double speed) {
+        Vector left = p.to.toVector().subtract(p.from.toVector());
+        double dist = left.length();
+        p.ticks = Math.max(1, Math.min(58, (int) Math.ceil(dist / speed)));
+        if (dist > 0.01) p.to = p.from.clone().add(left.multiply(speed * p.ticks / dist));
+        p.born = now + 1;
+    }
+
+    /** Everything already on its way speeds up without missing a beat (the client glides on from wherever it's drawn). */
+    private void faster(int now, double speed) {
+        for (Piece p : pieces) {
+            if (p.to == null || !p.e.isValid()) continue;
+            double k = Math.max(0, Math.min(1, (now + 1 - p.born) / (double) p.ticks));
+            p.from = p.from.clone().add(p.to.toVector().subtract(p.from.toVector()).multiply(k));
+            carryOn(p, now, speed);
+            p.dies = now + p.ticks + 2;
+            glide(p.e, p.ticks);
+            s.after(1, () -> {
+                if (p.e.isValid()) move(p.e, p.to);
+            });
+        }
+    }
+
+    /** Turns them to a point down the line. */
+    private void lookAhead(double ahead, int ticks) {
+        Location l = at(ahead, 0, 0.6);
+        s.look(() -> l, ticks);
     }
 
     /** Wider view the faster it goes, like sprinting. */
@@ -322,8 +395,10 @@ final class FinisherRide {
         nextRing += speed;
         while (nextRing >= 5.4) {
             nextRing -= 5.4;
+            depth = far - nextRing;
             ring(i, speed, bend, twist, rings++, 8, 5.2, 5.4);
         }
+        depth = far;
     }
 
     /** Something big coming down the middle that only just misses. */
@@ -347,6 +422,7 @@ final class FinisherRide {
             s.sayFriend(line("sending you to my server", "you're a packet now. go", "get in the cable"));
             s.riser(40);
             fov(1.2);
+            lookAhead(20, 16);
         }
         double speed = i < 50 ? 1.8 : i < 100 ? 2.4 : 3.1; // up to 62 blocks a second
         for (int lag : new int[]{42, 90}) {
@@ -383,6 +459,7 @@ final class FinisherRide {
         if (i == 0) {
             s.impact("glass");
             s.sayFriend(line("that chair had a trapdoor", "we're going to the basement tables", "red or black? think fast"));
+            lookAhead(30, 18); // down
         }
         double speed = 2.5;
         if (i < len - 24) tube(i, speed, 9, 0.02);
@@ -396,14 +473,15 @@ final class FinisherRide {
         }
         if (i == len - 34) { // and there's the floor. It's green
             s.sayFriend(line("green. house wins.", "ooh, green. unlucky."));
+            lookAhead(30, 32);
             s.riser(30);
             Material[] m = {Material.BLACK_CONCRETE, Material.RED_CONCRETE, Material.LIME_CONCRETE};
             for (int k = 0; k < 3; k++) {
                 BlockDisplay d = slab(at(far, 0, 0), m[k], 13 - k * 4, 13 - k * 4, 0.6, 0, 0, k * Math.PI / 4, k == 2 ? 15 : 9);
                 pieces.add(new Piece(d, len));
-                d.setTeleportDuration(32);
+                glide(d, 32);
                 Location to = at(1.4 - k * 0.1, 0, 0);
-                s.after(1, () -> d.teleport(to));
+                s.after(1, () -> move(d, to));
             }
         }
         if (i == len - 3) blackout(16);
@@ -418,14 +496,17 @@ final class FinisherRide {
             behind = 9;
             s.sayFriend(line("shh. just let it take you down.", "slow, baby. it's thick.", "all the way down. nice and slow."));
             s.impact("honey");
+            lookAhead(12, 14);
             for (depth = -behind + 3; depth < far; depth += 3) ring(i, 0.78, 7, 0, rings++, 6, 2.6 + Math.sin(depth * 0.45) * 0.5, 3);
             depth = far;
         }
         nextRing += 0.78;
         if (nextRing >= 3 && i < len - 20) {
             nextRing -= 3;
+            depth = far - nextRing;
             boolean gulp = rings % 7 == 0; // it swallows
             ring(i, 0.78, 7, 0.006, rings++, 6, gulp ? 1.7 : 2.6 + Math.sin(rings * 0.9) * 0.5, 3);
+            depth = far;
         }
         if (i % 18 == 0) {
             s.player.playSound(s.player, Sound.BLOCK_HONEY_BLOCK_SLIDE, 2f, 0.5f);
@@ -442,6 +523,7 @@ final class FinisherRide {
         if (i == len - 26) {
             s.silence(24);
             s.sayFriend("mmm.");
+            lookAhead(12, 20);
         }
         if (i == len - 5) {
             s.player.playSound(s.player, Sound.ENTITY_PLAYER_BURP, 2f, 0.5f);
@@ -463,6 +545,7 @@ final class FinisherRide {
             s.player.playSound(s.player, Sound.ENTITY_RAVAGER_ROAR, 2f, 0.7f);
             fov(2);
             face = giant(floor(-4), 4); // he's behind you, getting smaller
+            s.look(face, 13); // see who threw you, then see where
         }
         if (face != null && i < 30) {
             Location l = floor(-4 - i * speed);
@@ -474,6 +557,8 @@ final class FinisherRide {
             face = null;
         }
         wind(i, 1.3f);
+        if (i == 14) lookAhead(20, 18);
+        if (i == (WALLS - 1) * EVERY + trip - 18) lookAhead(20, 18); // the one that wins
         if (i % EVERY == 0 && i / EVERY < WALLS) wall(i, i / EVERY + 1, speed, trip);
         if (i == (WALLS - 1) * EVERY + trip) blackout(20);
     }
@@ -489,15 +574,15 @@ final class FinisherRide {
         for (int a = -2; a <= 2; a++) {
             for (int b = -2; b <= 2; b++) {
                 BlockDisplay d = slab(at(far, a * side, b * side), m[(a + b + 4) % 2], side, side, 0.8, 0, 0, 0, 12);
-                d.setTeleportDuration(trip);
+                glide(d, trip);
                 Location to = at(1, a * side, b * side);
-                s.after(1, () -> d.teleport(to));
+                s.after(1, () -> move(d, to));
                 pieces.add(new Piece(d, i + trip + 24));
                 tiles.add(d);
                 spots.add(right.clone().multiply(a * side).add(up.clone().multiply(b * side)));
             }
         }
-        s.after(trip - 2, () -> tiles.forEach(d -> d.setTeleportDuration(12)));
+        s.after(trip - 2, () -> tiles.forEach(d -> glide(d, 12)));
         s.after(trip, () -> {
             s.impact("slam");
             s.glitchWhip(0, 0);
@@ -509,7 +594,7 @@ final class FinisherRide {
             for (int k = 0; k < tiles.size(); k++) { // out and back past them
                 Vector v = spots.get(k).clone().multiply(1.6 + rng().nextDouble()).subtract(fwd.clone().multiply(rng().nextDouble(14, 26)));
                 Location to = at(0, 0, 0).add(v);
-                tiles.get(k).teleport(to);
+                move(tiles.get(k), to);
             }
         });
     }
@@ -554,6 +639,8 @@ final class FinisherRide {
                 }
             }
             s.player.playSound(s.player, Sound.BLOCK_BEACON_DEACTIVATE, 1.5f, 0.7f);
+            Location you = home.clone().add(fwd.clone().multiply(5)).add(0, 1.6, 0);
+            s.look(() -> you, 26);
         }
         if (end && i % 6 == 0) s.player.playSound(s.player, Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.6f);
         if (i == len - 4) {
@@ -603,6 +690,8 @@ final class FinisherRide {
         if (i == from) {
             Location there = at(far * 0.8, 0, -7);
             face = giant(there, 7);
+            Location eyes = at(4, 0, 0);
+            s.look(() -> eyes, to - from);
             s.sound(home, Sound.ENTITY_ENDER_DRAGON_GROWL, 2f, 0.6f);
         }
         if (face != null && i < to) {
@@ -632,40 +721,128 @@ final class FinisherRide {
     private double nextTile;
     private int tiles;
 
+    private static final int TRUCK = 112, HIT = 157;
+    private double roadSpeed = 2.6; // 52 blocks a second, and that's him taking it easy
+    private final List<BlockDisplay> truck = new ArrayList<>();
+    private final List<Double> truckAt = new ArrayList<>();
+    private TextDisplay honk;
+
     private void road(int i) {
         int len = kind.ticks;
-        double speed = 2.2;
         if (i == 0) {
             s.player.setPlayerTime(18000, false);
             s.sayFriend(line("she said she likes a guy who can drive. dodge.", "you're on the wrong side, bro", "my insurance is NOT covering this"));
             s.actionBar("WASD to swerve", Finishers.Scene.ACID_YELLOW);
             s.impact("car");
+            lookAhead(30, 14);
+            fov(1.6);
         }
-        double x = Math.sin(i * 0.05 + phase) * 26, y = Math.sin(i * 0.035) * 8;
+        if (i == 40 || i == 84) { // he finds another gear, twice
+            roadSpeed = i == 40 ? 4 : 5.6;
+            faster(i, roadSpeed);
+            fov(i == 40 ? 3 : 5);
+            s.impact("braaam");
+            s.glitchWhip(0, 0);
+            s.neonFlash(i == 40 ? "180 MPH" : "250 MPH", i == 40 ? "he found fourth" : "that's all of them", Finishers.Scene.ACID_YELLOW, 500);
+            s.player.playSound(s.player, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 2f, 0.5f);
+            s.w.spawnParticle(Particle.FLASH, at(4, 0, 0), 1, Color.fromRGB(0xFFD27F));
+        }
+        double speed = roadSpeed;
+        double straight = Math.max(0, Math.min(1, 1 - (i - 86) / 14.0)); // nothing may hide the truck
+        double x = Math.sin(i * 0.05 + phase) * 26 * straight, y = Math.sin(i * 0.035) * 8 * straight;
         if (i == 0) {
             for (depth = -behind + 6; depth < far; depth += 6) tile(i, speed, x * depth / far, y * depth / far);
             depth = far;
         }
         nextTile += speed;
-        while (nextTile >= 6 && i < len - 14) {
+        while (nextTile >= 6 && i < len - 6) {
             nextTile -= 6;
+            depth = far - nextTile;
             tile(i, speed, x, y);
         }
-        if (i % 50 == 1) fov(1.2 + i * 0.012);
-        wind(i, 1.1f);
-        if (i % 6 == 0) s.player.playSound(s.player, Sound.ENTITY_MINECART_INSIDE, 0.6f, 1.6f);
-        int every = i < 60 ? 13 : 8;
-        if (i > 4 && i < len - 48 && i % every == 0) traffic(i, speed + 1, rng().nextInt(3) * 3.2 - 3.2 + (rng().nextInt(3) == 0 ? 0 : 0.6), 1, x, y);
-        if (i == len - 34) { // the one you can't dodge
+        depth = far;
+        wind(i, (float) (0.7 + speed * 0.22));
+        if (speed > 3) wind(i + 6, (float) (0.7 + speed * 0.22));
+        if (i % 4 == 0) s.player.playSound(s.player, Sound.ENTITY_MINECART_INSIDE, 0.7f, (float) Math.min(2, 0.9 + speed * 0.2));
+        // none on the road when he changes gear, so each one arrives when it looks like it will
+        boolean clear = i >= 3 && i < 20 && i % 8 == 3 || i >= 42 && i < 67 && i % 6 == 0 || i >= 86 && i < 99 && i % 5 == 0;
+        if (clear) traffic(i, speed + 1, rng().nextInt(3) * 3.2 - 3.2 + (rng().nextInt(3) == 0 ? 0 : 0.6), x, y);
+        if (i >= TRUCK) truck(i);
+    }
+
+    /** The one you can't dodge: as wide as the road, lit up like a building, with Derek standing on the roof. */
+    private void truck(int i) {
+        if (i == TRUCK) {
             s.sayFriend(line("oh that one's mine", "ok not that one", "...truck."));
-            s.player.playSound(s.player, Sound.EVENT_RAID_HORN, 5f, 0.6f);
-            traffic(i, (far) / 31.0, 0, 3.4, 0, 0);
+            s.neonFlash("TRUCK", "", net.kyori.adventure.text.format.NamedTextColor.RED, 1100);
+            s.silence(HIT - TRUCK - 14);
+            Material red = Material.RED_CONCRETE, chrome = Material.IRON_BLOCK, lamp = Material.SEA_LANTERN;
+            // width, height, length, across, up, how far back its middle is
+            box(red, 8, 5, 5, 0, 3.2, 2.5, 13);
+            box(Material.WHITE_CONCRETE, 9, 9, 16, 0, 5, 13.5, 9);
+            box(Material.BLACK_STAINED_GLASS, 6.6, 1.8, 0.3, 0, 4.3, -0.15, 15);
+            box(chrome, 3.6, 2.6, 0.4, 0, 1.6, -0.2, 15);
+            box(chrome, 9.4, 0.9, 1, 0, -0.4, -0.5, 15);
+            for (int k = -1; k <= 1; k += 2) {
+                box(lamp, 2, 1.7, 0.7, k * 2.9, 1.3, -0.3, 15);
+                box(chrome, 0.6, 6, 0.6, k * 4.4, 6, 3, 15);
+                box(Material.BLACK_CONCRETE, 1.4, 2.4, 2.4, k * 3.8, -0.6, 2.4, 6);
+            }
+            for (int k = -2; k <= 2; k++) box(Material.SHROOMLIGHT, 0.8, 0.5, 0.5, k * 1.7, 6, 0.2, 15);
+            Location sign = at(far - 1, 0, 11);
+            honk = s.w.spawn(at(0, 0, 0), TextDisplay.class, e -> {
+                e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+                e.setBrightness(new Display.Brightness(15, 15));
+                e.setPersistent(false);
+                e.setViewRange(4f);
+                e.setTransformation(new Transformation(offset(new Vector3f(), sign), turned(0), new Vector3f(9), new Quaternionf()));
+                e.text(Component.text("HOOOONK", net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.TextDecoration.BOLD));
+            });
+            s.own(honk);
+            drawn.put(honk, new Drawn(new Vector3f(), sign));
+            glide(honk, 31);
+            pieces.add(new Piece(honk, Integer.MAX_VALUE));
+            face = giant(at(far + 3, 0, 5.8), 2.6);
+            lookAhead(40, HIT - TRUCK);
+            s.after(1, () -> truckTo(42));
         }
-        if (i >= len - 24 && i % 7 == 0) s.player.playSound(s.player, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 3f, 0.5f);
-        if (i == len - 3) {
+        if (i == HIT - 14) {
+            for (BlockDisplay d : truck) glide(d, 12);
+            glide(honk, 12);
+        }
+        if (i == HIT - 13) truckTo(0.4);
+        if (face != null) {
+            double z = i < HIT - 13 ? far - (far - 42) * Math.min(1, (i - TRUCK) / 32.0) : 42 * (1 - Math.min(1, (i - HIT + 13) / 12.0));
+            Location l = at(z + 2.5, 0, 5.8);
+            l.setDirection(fwd.clone().multiply(-1));
+            face.teleport(l);
+        }
+        int t = i - TRUCK;
+        if (t % 11 == 0 || i == HIT - 13) s.player.playSound(s.player, Sound.EVENT_RAID_HORN, 8f, 0.5f);
+        if (t % 5 == 0) s.player.playSound(s.player, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 3f, 0.5f);
+        if (t % 4 == 0) for (BlockDisplay d : truck) { // flashing his lights at you
+            int b = t % 8 == 0 ? 15 : 4;
+            if (d.getBlock().getMaterial() == Material.SEA_LANTERN) d.setBrightness(new Display.Brightness(b, b));
+        }
+        if (i == HIT) {
             blackout(16);
             s.impact("car");
+            s.impact("slam");
+            s.w.spawnParticle(Particle.EXPLOSION_EMITTER, at(1, 0, 0), 2, 0.5, 0.5, 0.5, 0);
         }
+    }
+
+    private void box(Material m, double wide, double tall, double length, double across, double high, double back, int light) {
+        BlockDisplay d = slab(at(far + back, 0, 0), m, wide, tall, length, across, high, 0, light);
+        glide(d, 31);
+        truck.add(d);
+        truckAt.add(back);
+        pieces.add(new Piece(d, Integer.MAX_VALUE));
+    }
+
+    private void truckTo(double ahead) {
+        for (int k = 0; k < truck.size(); k++) move(truck.get(k), at(ahead + truckAt.get(k), 0, 0));
+        if (honk != null) move(honk, at(ahead - 1, 0, 11));
     }
 
     private void tile(int i, double speed, double x, double y) {
@@ -682,21 +859,21 @@ final class FinisherRide {
     }
 
     /** An oncoming car: body, windscreen, and two very bright headlights. */
-    private void traffic(int i, double speed, double lane, double size, double bx, double by) {
+    private void traffic(int i, double speed, double lane, double bx, double by) {
+        double size = 1.25;
         Material[] paint = {Material.RED_CONCRETE, Material.WHITE_CONCRETE, Material.BLUE_CONCRETE, Material.YELLOW_CONCRETE, look()[1]};
         double floor = -1.4;
         Location l = at(far, lane + bx, by);
         List<Entity> parts = new ArrayList<>();
-        parts.add(slab(l, size > 2 ? look()[0] : paint[rng().nextInt(paint.length)], 2 * size, 0.8 * size, 4 * size, 0, floor + 0.6 * size, 0, 11));
+        parts.add(slab(l, paint[rng().nextInt(paint.length)], 2 * size, 0.8 * size, 4 * size, 0, floor + 0.6 * size, 0, 15));
         parts.add(slab(l, Material.BLACK_CONCRETE, 1.7 * size, 0.6 * size, 2 * size, 0, floor + 1.3 * size, 0, 6));
         for (int side = -1; side <= 1; side += 2) {
-            parts.add(slab(l, Material.SEA_LANTERN, 0.45 * size, 0.3 * size, 4.1 * size, side * 0.7 * size, floor + 0.7 * size, 0, 15));
+            parts.add(slab(l, Material.SEA_LANTERN, 0.6 * size, 0.42 * size, 4.1 * size, side * 0.7 * size, floor + 0.7 * size, 0, 15));
         }
         for (Entity e : parts) fly(i, e, speed, lane, 0, lane + bx, by);
-        if (size > 2) return;
         s.after((int) Math.round(far / speed), () -> {
             double off = s.player.getLocation().toVector().subtract(home.toVector()).dot(right);
-            boolean hit = Math.abs(off - lane) < 1.3;
+            boolean hit = Math.abs(off - lane) < 1.4;
             s.player.playSound(s.player, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.4f, 0.5f);
             if (hit) {
                 s.impact("slam");
@@ -746,6 +923,7 @@ final class FinisherRide {
         if (i % beat == 0 && i < SCARE - 26) s.player.playSound(s.player, Sound.ENTITY_WARDEN_HEARTBEAT, 2f, 0.8f);
         for (int k = 0; k < flash.length; k++) {
             if (i == flash[k] - 2 && face != null) face.teleport(floor(DIST[k])); // it only moves in the dark
+            if (i == flash[k] - 1 && face != null) s.look(face, 13); // you will look at it
             if (i == flash[k] || i == flash[k] + 5) {
                 light(15);
                 s.player.playSound(s.player, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 1.4f, 0.7f + k * 0.12f);
@@ -796,6 +974,8 @@ final class FinisherRide {
         l.setYaw(l.getYaw() + rng().nextInt(-9, 10));
         l.setPitch(l.getPitch() + rng().nextInt(-14, 15));
         if (j == 0) {
+            Location there = eye.clone().add(eye.getDirection().multiply(20)); // no looking away
+            s.look(() -> there, 22);
             face = scarecrow(l, scale);
             light(15);
             s.w.spawnParticle(Particle.FLASH, eye.clone().add(eye.getDirection()), 1, Color.fromRGB(0xFF2020));

@@ -212,10 +212,11 @@ psycho-pop, detuned scary piano, hyperpop glitches, copper-brass Marvel fight sc
 and void-rift atmospheres — complete with stereo panning, silence breath-holds, risers, impact layers,
 and genre-matched kill drops (`retaliation.finisher-music: false` turns it off, `retaliation.finisher-volume` sets how loud).
 Finishers also throw you somewhere (at the start or halfway), and each of them has their own: Luke's cable at 60 blocks a second,
-which lags; Alex's bottomless shaft; Derek's motorway, the wrong way, at night (WASD dodges); Cooper's corn maze, where the
+which lags; Alex's bottomless shaft; Derek's motorway, the wrong way, at night, up to 110 blocks a second (WASD dodges the cars, nothing dodges the truck); Cooper's corn maze, where the
 scarecrow is closer every time the lightning goes (**loud jumpscare**); Landon's feed; the Honey Keeper's throat, slowly; and five
 walls with Jacked Pig. `retaliation.finisher-rides: false` turns them off.
-Your head is always free: look around, push yourself about with WASD and jump, and hit whoever's doing it (they
+Your head gets turned to the big moments (whoever's doing it, the truck, the scarecrow, the final blow) and is yours the rest of the
+time (`retaliation.finisher-look: false` leaves it alone): look around, push yourself about with WASD and jump, and hit whoever's doing it (they
 flinch, it won't save you). Endings change too. Sometimes it's straight to the kill, usually it's that friend's own bit,
 which you play along with and lose (a quick draw with Luke, one pull on Alex's slots, blocking Derek's texts, tug of war
 with Cooper's tractor, Landon's live poll, the Honey Keeper's jar, Jacked Pig's last set), and once in a while it's the

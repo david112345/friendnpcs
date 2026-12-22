@@ -140,6 +140,9 @@ final class Finishers implements org.bukkit.event.Listener {
             s.gap = s.encore.ticks + (riding && !opener ? ride.ticks : 0);
             s.scripting = s.gap > 0;
             variant.play().accept(s);
+            // each act opens on its star, and the last thing they see is what gets them. In between, their head is their own
+            for (long at : new long[]{47, 129, 209}) s.after(at, () -> s.watchStar(18));
+            s.after(279, () -> s.watchStar(24));
             s.scripting = false;
             if (riding && !opener) s.after(FinisherFever.AT, () -> FinisherRide.play(s, ride, () -> {
                 if (encore) FinisherEncore.play(s);
@@ -644,6 +647,7 @@ final class Finishers implements org.bukkit.event.Listener {
         /** Spawns a compact multi-part BlockDisplay car rig (body, windshield, 4 wheels, accent strip). */
         List<BlockDisplay> spawnCar(Location at, Material bodyMat, Material accentMat, float yaw) {
             List<BlockDisplay> parts = new ArrayList<>();
+            if (!scripting) look(() -> parts.isEmpty() || !parts.getFirst().isValid() ? null : parts.getFirst().getLocation().add(0, 0.6, 0), 16);
             parts.add(carPart(at, bodyMat, -0.9f, 0.25f, -1.6f, 1.8f, 0.55f, 3.2f, yaw));
             parts.add(carPart(at, Material.BLACK_STAINED_GLASS, -0.8f, 0.8f, -0.7f, 1.6f, 0.48f, 1.5f, yaw));
             parts.add(carPart(at, accentMat, -0.92f, 0.35f, -1.65f, 1.84f, 0.16f, 3.3f, yaw));
@@ -783,6 +787,74 @@ final class Finishers implements org.bukkit.event.Listener {
                 sound(c, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
                 return;
             }
+        }
+
+        // ------------------------------------------------------------ the camera
+
+        private int lookId;
+
+        /** Turns the player's head to something and keeps it there for a moment, easing in. A new one replaces the last. */
+        void look(java.util.function.Supplier<Location> what, int ticks) {
+            look(what, ticks, 0.4f, 28);
+        }
+
+        /** For things that appear out of nowhere: the head cracks round to it instead of easing. */
+        void snap(Entity e, int ticks) {
+            look(() -> e == null || !e.isValid() ? null : e.getLocation().add(0, e.getHeight() * 0.8, 0), ticks, 0.85f, 180);
+        }
+
+        private void look(java.util.function.Supplier<Location> what, int ticks, float ease, float most) {
+            if (player == null || !plugin.getConfig().getBoolean("retaliation.finisher-look", true)) return;
+            int id = ++lookId;
+            float[] at = {player.getYaw(), player.getPitch()};
+            float[] was = {Float.NaN, 0}; // where the target was last tick, and how fast it's been going round them
+            every(0, 1, ticks, i -> {
+                if (id != lookId) return;
+                Location t = what.get();
+                Location eye = player.getEyeLocation();
+                if (t == null || t.getWorld() != eye.getWorld()) return;
+                Vector d = t.toVector().subtract(eye.toVector());
+                if (d.lengthSquared() < 0.04) return;
+                float yaw = (float) Math.toDegrees(Math.atan2(-d.getX(), d.getZ()));
+                float pitch = (float) -Math.toDegrees(Math.atan2(d.getY(), Math.hypot(d.getX(), d.getZ())));
+                boolean steep = Math.abs(pitch) > 75; // straight up or down, "which way round" means nothing
+                if (!steep && !Float.isNaN(was[0])) {
+                    was[1] = was[1] * 0.7f + Math.abs(Location.normalizeYaw(yaw - was[0])) * 0.3f;
+                    if (was[1] > 7) { // it's running rings round them: following it would only make them sick
+                        lookId++;
+                        return;
+                    }
+                }
+                was[0] = yaw;
+                if (!steep) at[0] += Math.max(-most, Math.min(most, Location.normalizeYaw(yaw - at[0]) * ease));
+                at[1] += Math.max(-most, Math.min(most, (pitch - at[1]) * ease));
+                if (Math.abs(Location.normalizeYaw(player.getYaw() - at[0])) + Math.abs(player.getPitch() - at[1]) > 0.5f) {
+                    player.setRotation(Location.normalizeYaw(at[0]), Math.max(-90, Math.min(90, at[1])));
+                }
+            });
+        }
+
+        void look(Entity e, int ticks) {
+            look(() -> e == null || !e.isValid() ? null : e.getLocation().add(0, e.getHeight() * 0.8, 0), ticks);
+        }
+
+        /** Whoever this act is about: the biggest one, or the nearest. With nobody around and a long way down, the ground. */
+        void watchStar(int ticks) {
+            if (player == null) return;
+            Entity star = null;
+            double best = -1;
+            for (Entity e : owned) {
+                if (!(e instanceof LivingEntity) || e instanceof org.bukkit.entity.ArmorStand || !e.isValid() || e.getWorld() != player.getWorld()) continue;
+                double dist = e.getLocation().distance(player.getLocation());
+                if (dist > 24) continue;
+                double score = e.getHeight() * 4 + (e instanceof Mannequin ? 6 : 0) + 6 / (1 + dist);
+                if (score > best) {
+                    best = score;
+                    star = e;
+                }
+            }
+            if (star != null) look(star, ticks);
+            else if (player.getWorld() == anchor.getWorld() && player.getLocation().getY() - anchor.getY() > 5) look(() -> anchor, ticks);
         }
 
         void faceTowards(Location target) {

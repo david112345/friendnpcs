@@ -395,3 +395,10 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 - Cash game bots are "a happy medium" on request: in self-play about half of hands see a flop, ~25 all-ins per 100 hands.
   `/friends pokertest` prints fold/call/raise rates; compare before and after touching `Style`.
 - `OverBook`: the over-max books. Vanilla anvils clamp to max level, so it handles PrepareAnvilEvent itself (and restores levels on later combines).
+- Finisher camera (user, 2026-12-22: "your head should lock for certain parts", our judgement on which): `Scene.look` eases the
+  head to a target for 13-45 ticks, then lets go. Used at the start of each act and the last second before the kill (`watchStar`),
+  when a car appears, on anything that teleports or dives at them (`Scene.snap`: Luke's blinks, ???, the exes), and on each ride's big moment. It gives up on anything circling faster than ~7 degrees a tick. Never lock a
+  whole scene: they complained earlier that not being able to turn made it feel like a movie.
+- Ride pieces sit at the player and are drawn far away with an interpolated translation (`FinisherRide.move`). Do not teleport them
+  in from a distance: anything beyond the server's view distance is never sent, so the road and the cable vanished after the first
+  couple of seconds on the user's server (2026-12-22). Test at view-distance 4 or less, from the packets the player gets.
