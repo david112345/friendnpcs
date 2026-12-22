@@ -244,7 +244,7 @@ abstract class BossFight {
         maxHp = base * (1 + 0.7 * Math.max(0, fighters.size() - 1));
         hp = maxHp;
         for (Player p : players) {
-            p.showTitle(Title.title(title(), Component.text("get ready", NamedTextColor.GRAY),
+            Screen.title(p, Title.title(title(), Component.text("get ready", NamedTextColor.GRAY),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(2500), Duration.ofMillis(800))));
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.8f, 1.2f);
         }
@@ -359,7 +359,7 @@ abstract class BossFight {
             startCountdown--;
             if (startCountdown % 20 == 0 && startCountdown > 0) {
                 for (Player p : players()) {
-                    p.sendActionBar(Component.text(friend.name() + " shows up in " + startCountdown / 20 + "...", color()));
+                    Screen.bar(p, Component.text(friend.name() + " shows up in " + startCountdown / 20 + "...", color()));
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 1f, 0.6f);
                 }
             }
@@ -537,7 +537,7 @@ abstract class BossFight {
                 if (everFought.contains(p.getUniqueId()) || p.getLocation().distanceSquared(center) <= reach) {
                     p.showBossBar(bar);
                     if (!p.isDead()) {
-                        p.sendActionBar(Component.text("Re-enter " + friend.name() + "'s arena within "
+                        Screen.bar(p, Component.text("Re-enter " + friend.name() + "'s arena within "
                                 + secs + "s to continue the fight!", NamedTextColor.YELLOW));
                     }
                 }
@@ -709,7 +709,7 @@ abstract class BossFight {
         if (at == 0) {
             damageTaken = Math.max(damageTaken, 1);
             for (Player p : players()) {
-                p.showTitle(Title.title(Component.text("LAST STAND", color()).decorate(TextDecoration.BOLD),
+                Screen.title(p, Title.title(Component.text("LAST STAND", color()).decorate(TextDecoration.BOLD),
                         Component.text("survive this", NamedTextColor.GRAY),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1400), Duration.ofMillis(400))));
             }
@@ -845,7 +845,7 @@ abstract class BossFight {
             if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
             e.setVelocity(away.normalize().multiply(1.4).setY(0.5));
             if (e instanceof Player p) {
-                p.showTitle(Title.title(Component.text(ph == 3 ? "ENRAGED" : "PHASE " + ph, color()),
+                Screen.title(p, Title.title(Component.text(ph == 3 ? "ENRAGED" : "PHASE " + ph, color()),
                         Component.text(phaseLine(ph), NamedTextColor.GRAY),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(500))));
             }
@@ -1597,7 +1597,7 @@ abstract class BossFight {
                 : null;
         for (Player p : w.getPlayers()) {
             if (p.getLocation().distanceSquared(where) >= 60 * 60) continue;
-            if (hold) p.sendActionBar(barLine);
+            if (hold) Screen.bar(p, barLine);
             else Friend.showFightLine(p, speaker, line);
         }
     }

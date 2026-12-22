@@ -288,7 +288,7 @@ public final class CashTable implements Listener {
             int i = t.seatIndex(p.getUniqueId());
             if (i >= 0) t.showTo(i, p);
         } else if (PENDING.containsKey(p.getUniqueId())) {
-            p.sendActionBar(Component.text("You sit in when the next hand starts.", NamedTextColor.YELLOW));
+            Screen.bar(p, Component.text("You sit in when the next hand starts.", NamedTextColor.YELLOW));
         }
     }
 
@@ -1291,7 +1291,7 @@ public final class CashTable implements Listener {
         int i = seatIndex(p.getUniqueId());
         if (i < 0 || !handOver || !alive()) return;
         seats.get(i).ready = true;
-        if (!maybeStartNext()) p.sendActionBar(Component.text("Waiting for the others...", NamedTextColor.YELLOW));
+        if (!maybeStartNext()) Screen.bar(p, Component.text("Waiting for the others...", NamedTextColor.YELLOW));
     }
 
     private boolean maybeStartNext() {
@@ -2289,7 +2289,7 @@ public final class CashTable implements Listener {
                     .append(Component.text("  "));
             bar.append(Component.text(seats.get(actor).name + " thinking", NamedTextColor.YELLOW))
                     .append(Component.text("  Pot " + pot + "  Stack " + me.stack, NamedTextColor.GOLD));
-            p.sendActionBar(bar.build());
+            Screen.bar(p, bar.build());
             return;
         }
         var nl = Component.newline();

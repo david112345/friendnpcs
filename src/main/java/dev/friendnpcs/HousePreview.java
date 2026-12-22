@@ -189,7 +189,7 @@ final class HousePreview implements Listener {
     }
 
     private void sendBar(Player p) {
-        p.sendActionBar(Component.text(friendName + "'s hearth \u2022 " + secondsLeft + "s (sneak to wake)", NamedTextColor.GOLD));
+        Screen.bar(p, Component.text(friendName + "'s hearth \u2022 " + secondsLeft + "s (sneak to wake)", NamedTextColor.GOLD));
     }
 
     private void end(boolean notify) {

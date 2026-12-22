@@ -545,6 +545,8 @@ retaliation:
   finisher-volume: 1.7       # how hard finisher music is pushed (1 = as written, up to 3). Follows your Master Volume slider
   finisher-fever: true       # endings before the kill: that friend's own bit, now and then the rank screen (false = always straight to the kill, about 15 seconds)
   finisher-rides: true       # finishers throw you somewhere, a different ride for each of them (Cooper's is a loud jumpscare)
+  finisher-stages: true      # finishers happen in that friend's own hall, built high above you and taken down after (false = wherever you were standing)
+  second-life-ms: 350        # Luke's finisher ends in a quick draw. Beat this many milliseconds twice (your ping is taken off) and you live
   finisher-look: true        # finishers turn your head to the big moments (the truck, the scarecrow, the final blow); free the rest of the time
   finisher-music: true       # play each friend's psycho-pop execution track during their finisher
   brawl: true                # past the warnings, they drag you to their sky arena for a real fight (false = they just hit back)

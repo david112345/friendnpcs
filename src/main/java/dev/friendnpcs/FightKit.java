@@ -336,7 +336,7 @@ final class FightKit {
             s.quiet = 25;
             s.hud = "";
         }
-        p.sendActionBar(c);
+        Screen.bar(p, c);
     }
 
     private void hud(Player p, State s) {
@@ -346,7 +346,7 @@ final class FightKit {
         if (now.equals(s.hud) && ++s.hudAge < 30) return;
         s.hud = now;
         s.hudAge = 0;
-        p.sendActionBar(Component.text("DASH ", s.dashCd <= 0 ? NamedTextColor.AQUA : NamedTextColor.DARK_GRAY)
+        Screen.bar(p, Component.text("DASH ", s.dashCd <= 0 ? NamedTextColor.AQUA : NamedTextColor.DARK_GRAY)
                 .append(Component.text("  WINGS ", NamedTextColor.WHITE))
                 .append(Component.text("|".repeat(bars), NamedTextColor.YELLOW))
                 .append(Component.text("|".repeat(8 - bars), NamedTextColor.DARK_GRAY))

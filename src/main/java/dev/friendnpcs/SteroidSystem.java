@@ -142,7 +142,7 @@ public final class SteroidSystem implements Listener {
             e.getInventory().setResult(null);
             for (HumanEntity viewer : e.getViewers()) {
                 if (viewer instanceof Player p) {
-                    p.sendActionBar(Component.text("Only those who've studied the Boar's Blueprint know this brew.", NamedTextColor.GRAY));
+                    Screen.bar(p, Component.text("Only those who've studied the Boar's Blueprint know this brew.", NamedTextColor.GRAY));
                 }
             }
         }
@@ -222,7 +222,7 @@ public final class SteroidSystem implements Listener {
                     applySteroidState(pl);
                 } else if (plugin.data().getLong("pig.pct.rem." + id, 0L) > 0L) {
                     applyPctState(pl);
-                    pl.sendActionBar(Component.text("No mortal draught restarts a sleepy pituitary.", DEMON_COLOR));
+                    Screen.bar(pl, Component.text("No mortal draught restarts a sleepy pituitary.", DEMON_COLOR));
                 }
             }, 1L);
         }
@@ -330,7 +330,7 @@ public final class SteroidSystem implements Listener {
                     d.set("pig.pct.rem." + id, next);
                     applyPctState(p);
                     if (tickCount % 8 == 0 && p.getOpenInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
-                        p.sendActionBar(Component.text("PCT crash \u2022 " + GhostCurse.formatTime((next + 999L) / 1000L)
+                        Screen.bar(p, Component.text("PCT crash \u2022 " + GhostCurse.formatTime((next + 999L) / 1000L)
                                 + " \u2022 HPG axis recovering", DEMON_COLOR));
                     }
                 }
@@ -405,7 +405,7 @@ public final class SteroidSystem implements Listener {
             w.spawnParticle(Particle.WITCH, start.clone().add(0, 0.6, 0), 25, 0.4, 0.4, 0.4, 0.05);
             p.playSound(p.getLocation(), Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, 1.0f, 1.4f);
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1.0f, 1.4f);
-            p.showTitle(Title.title(
+            Screen.title(p, Title.title(
                     Component.text("THE PCT DEMON", DEMON_COLOR).decorate(TextDecoration.BOLD),
                     Component.text("Time to settle the endocrine ledger!", NamedTextColor.GRAY),
                     Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(2600), Duration.ofMillis(600))));

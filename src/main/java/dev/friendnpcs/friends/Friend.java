@@ -1,5 +1,6 @@
 package dev.friendnpcs.friends;
 
+import dev.friendnpcs.Screen;
 import dev.friendnpcs.DataStore;
 import dev.friendnpcs.FriendNPCsPlugin;
 import dev.friendnpcs.Items;
@@ -348,7 +349,7 @@ public abstract class Friend {
         Component sub = speaker.decoration(TextDecoration.BOLD, true)
                 .append(Component.text(": ", NamedTextColor.GRAY).decoration(TextDecoration.BOLD, false))
                 .append(Component.text(line, NamedTextColor.WHITE).decoration(TextDecoration.BOLD, false));
-        p.showTitle(Title.title(Component.empty(), sub,
+        Screen.title(p, Title.title(Component.empty(), sub,
                 Title.Times.times(Duration.ofMillis(60), Duration.ofMillis(2000), Duration.ofMillis(350))));
     }
 
@@ -534,7 +535,7 @@ public abstract class Friend {
                 .append(Component.text(f + "/100", f >= 60 ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
         if (f < 100 && data().friendshipCappedToday(p.getUniqueId(), id))
             bar = bar.append(Component.text("  (that's all for today)", NamedTextColor.DARK_GRAY));
-        p.sendActionBar(bar);
+        Screen.bar(p, bar);
     }
 
     /** Once you're close enough, each friend drops a hint about the next big thing. */
@@ -711,7 +712,7 @@ public abstract class Friend {
         }
         if (barViewers.add(p.getUniqueId())) p.showBossBar(healthBar);
         if (!geared) {
-            p.sendActionBar(Component.text("Scarcely a scratch \u2014 only full netherite steel bites deep.",
+            Screen.bar(p, Component.text("Scarcely a scratch \u2014 only full netherite steel bites deep.",
                     NamedTextColor.GRAY));
         }
     }

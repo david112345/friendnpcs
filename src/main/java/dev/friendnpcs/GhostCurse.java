@@ -112,7 +112,7 @@ public final class GhostCurse implements Listener {
         p.playSound(l, Sound.BLOCK_SOUL_SAND_BREAK, 1.0f, 0.7f);
         long secs = remainingSeconds(p.getUniqueId());
         String label = secs >= 1140 && secs <= 1260 ? "a full day" : formatTime(secs);
-        p.showTitle(Title.title(
+        Screen.title(p, Title.title(
                 Component.text("PALE SHADE", NamedTextColor.AQUA),
                 Component.text("You haunt the living for " + label, NamedTextColor.GRAY),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(3200), Duration.ofMillis(700))));
@@ -156,7 +156,7 @@ public final class GhostCurse implements Listener {
         }
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.8f, 1.3f);
         p.playSound(p.getLocation(), Sound.ENTITY_GHAST_AMBIENT, 0.35f, 1.5f);
-        p.sendActionBar(Component.text("Pale shade (" + formatTime(remainingSeconds(p.getUniqueId()))
+        Screen.bar(p, Component.text("Pale shade (" + formatTime(remainingSeconds(p.getUniqueId()))
                 + ") \u2014 all eyes flee you.", NamedTextColor.AQUA));
         return true;
     }
@@ -237,7 +237,7 @@ public final class GhostCurse implements Listener {
                     p.getWorld().spawnParticle(Particle.DUST, l.clone().add(0, 0.6, 0), 2, 0.3, 0.4, 0.3, 0,
                             new Particle.DustOptions(WISP_COLOR, 1.0f));
                     if (tickCount % 8 == 0 && p.getOpenInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
-                        p.sendActionBar(Component.text("Shade \u2022 " + formatTime(remainingSeconds(p.getUniqueId()))
+                        Screen.bar(p, Component.text("Shade \u2022 " + formatTime(remainingSeconds(p.getUniqueId()))
                                 + " \u2022 the living shy away", NamedTextColor.AQUA));
                     }
                 }
@@ -329,7 +329,7 @@ public final class GhostCurse implements Listener {
             Player pl = Bukkit.getPlayer(id);
             if (pl != null && pl.isOnline() && isGhost(pl)) {
                 applyVisuals(pl);
-                pl.sendActionBar(Component.text("No mortal draught lifts a shade's curse.", NamedTextColor.AQUA));
+                Screen.bar(pl, Component.text("No mortal draught lifts a shade's curse.", NamedTextColor.AQUA));
             }
         }, 1L);
     }

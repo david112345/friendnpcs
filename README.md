@@ -212,6 +212,11 @@ shatters. Everyone has their own genre, with a song per finisher and all of it p
 cows, sheep and goats, the Honey Keeper is reggaeton with bees holding the chords, the Jacked Pig is hardstyle, and Landon is
 heavy metal. The boss fights use the same bands and change song with each phase
 (`retaliation.finisher-music: false` turns it off, `retaliation.finisher-volume` sets how loud).
+Every finisher happens in that friend's own sealed hall, built high above you and gone afterwards: Luke's failing server room, Alex's
+roulette wheel in hell, Derek's street with the neighbours watching, Cooper's barn with something behind the planks, the inside of
+Landon's phone, the Honey Keeper's hive and Jacked Pig's cage. Each one gets worse as the scene goes on
+(`retaliation.finisher-stages: false` keeps you where you stood). Luke's always ends in a quick draw you can win: best of three, beat
+350 ms (your ping is taken off) and you walk away with a second life (`retaliation.second-life-ms`).
 Finishers also throw you somewhere (at the start or halfway), and each of them has their own: Luke's cable (one long smooth pipe) at 60 blocks a second,
 which lags; Alex's bottomless shaft; Derek's motorway, the wrong way, at night, up to 110 blocks a second (WASD dodges the cars, nothing dodges the truck); Cooper's corn maze, where the
 scarecrow is closer every time the lightning goes (**loud jumpscare**); Landon's feed; the Honey Keeper's throat, slowly; and five

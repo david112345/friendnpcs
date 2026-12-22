@@ -213,7 +213,7 @@ final class LifeGame implements Listener {
         // Beat 2: Retro "GAME OVER" card + 8-bit psycho-pop execution track
         later(4L, () -> {
             if (!p.isOnline()) return;
-            p.showTitle(Title.title(
+            Screen.title(p, Title.title(
                     Component.text("G A M E   O V E R", MAGENTA).decorate(TextDecoration.BOLD),
                     Component.text(p.getName() + " bet their life. Time to collect.", NamedTextColor.WHITE),
                     Title.Times.times(Duration.ofMillis(50), Duration.ofMillis(1400), Duration.ofMillis(200))));
@@ -271,7 +271,7 @@ final class LifeGame implements Listener {
             p.teleport(seatSpot);
             p.playSound(seatSpot, Sound.ENTITY_WITHER_SPAWN, 0.7f, 1.35f);
             p.playSound(seatSpot, Sound.BLOCK_BELL_RESONATE, 1.0f, 0.6f);
-            p.showTitle(Title.title(
+            Screen.title(p, Title.title(
                     Component.text("H E L L ' S   T A B L E", MAGENTA).decorate(TextDecoration.BOLD),
                     Component.text("Alex & the Vexes  \u2022  No Mercy, No Cheating", NamedTextColor.GRAY),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1600), Duration.ofMillis(400))));
@@ -305,7 +305,7 @@ final class LifeGame implements Listener {
             loopMusic.stop();
             loopMusic = null;
         }
-        p.sendActionBar(Component.text("Hell's Table music: " + (musicOn ? "ON" : "OFF"), MAGENTA));
+        Screen.bar(p, Component.text("Hell's Table music: " + (musicOn ? "ON" : "OFF"), MAGENTA));
     }
 
     private void dismountRig(Player p) {

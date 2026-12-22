@@ -429,3 +429,15 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 - A sound bends one octave each way; `play()` folds notes that don't fit, so keep leads within 12-36 (mid voices) or 24-48 (flute).
 - Levels were set by rendering against the real samples: about 0.3 rms, 1% over full scale. Nobody has judged it by ear yet
   except the user.
+
+**Text that fits, halls, a duel you can win (2026-12-22).**
+- User: "a lot of times the text wont fit on screen". Titles, subtitles and the action bar never wrap. Always send them through
+  `Screen.title` / `Screen.bar` (never `showTitle` / `sendActionBar`): they measure the text and cut it into captions that follow each
+  other, preferring sentence ends. Limits: title 96, subtitle 194, bar 390 units, for the narrowest auto GUI scale (411 wide).
+- User: some finishers happened "in the overworld where you hit alex, which isnt a very intimidating environment". `FinisherStage`
+  builds a sealed hall per friend above the victim, each with its own floor plan, and `tick` makes it worse over the scene.
+  `Scene.returnToOrigin` goes to the hall; `goHome` really goes back, always before the kill so drops land where they stood. Natural mob
+  spawns near the origin are cancelled meanwhile: with nobody down there, night mobs were waiting for them on landing.
+  Keep everything within 10 blocks of the middle and under 30 high.
+- User: "for lukes if you react fast enough you should get a second life". `quickDraw` is best of three against
+  `retaliation.second-life-ms` minus ping; at 0-2 the last draw is worth two. Winning calls `Scene.secondLife`. Luke never rolls another ending.

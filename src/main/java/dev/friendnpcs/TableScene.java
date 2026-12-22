@@ -844,7 +844,7 @@ final class TableScene implements Listener {
         }
         Player p = look.human() ? playerAt(seatIndex) : null;
         if (p != null && amount <= 0) { // a chop or getting the uncalled bet back: no fireworks
-            p.sendActionBar(Component.text("You get your own emeralds back. No profit.", NamedTextColor.GRAY));
+            Screen.bar(p, Component.text("You get your own emeralds back. No profit.", NamedTextColor.GRAY));
             p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f, 0.9f);
             return;
         }
@@ -858,7 +858,7 @@ final class TableScene implements Listener {
         w.spawnParticle(Particle.WAX_ON, me, 40, 1.0, 1.0, 1.0, 0.2);
         p.playSound(me, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
         if (big) p.playSound(me, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.3f);
-        p.sendActionBar(amount > 0 ? Component.text("+" + amount + " emeralds", NamedTextColor.GOLD)
+        Screen.bar(p, amount > 0 ? Component.text("+" + amount + " emeralds", NamedTextColor.GOLD)
                 : Component.text("You get your own emeralds back. No profit.", NamedTextColor.GRAY));
         // a spiral of sparkles up around you, and chimes going up the scale
         int turns = big ? 40 : 24;
@@ -1009,7 +1009,7 @@ final class TableScene implements Listener {
         if (t != null && !t.removed && !t.standingUp.contains(e.getEntity().getUniqueId())
                 && t.chairs.get(e.getEntity().getUniqueId()) == e.getDismounted()) {
             e.setCancelled(true);
-            ((Player) e.getEntity()).sendActionBar(Component.text(
+            Screen.bar((Player) e.getEntity(), Component.text(
                     t.hell ? "Use 'Give up' in the menu to leave (counts as losing)."
                             : "Cash out between hands to leave the table.", NamedTextColor.YELLOW));
             CashTable.reopen((Player) e.getEntity());

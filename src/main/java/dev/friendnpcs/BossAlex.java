@@ -288,7 +288,7 @@ final class BossAlex extends BossFight {
                 if (at < 80 && at % 4 == 0) drawWheel(null);
                 if (at == 60) {
                     for (Player p : players()) {
-                        p.showTitle(Title.title(Component.text(redHits ? "RED" : "BLACK", redHits ? NamedTextColor.RED : NamedTextColor.DARK_GRAY),
+                        Screen.title(p, Title.title(Component.text(redHits ? "RED" : "BLACK", redHits ? NamedTextColor.RED : NamedTextColor.DARK_GRAY),
                                 Component.text("get off it!", NamedTextColor.GRAY),
                                 Title.Times.times(Duration.ofMillis(50), Duration.ofMillis(900), Duration.ofMillis(200))));
                     }

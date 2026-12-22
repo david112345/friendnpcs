@@ -135,12 +135,13 @@ final class Finishers implements org.bukkit.event.Listener {
         if (forcedWhen != null) rides = s.player != null && forcedWhen != When.NEVER;
         boolean riding = rides, opener = rides && (forcedWhen == null ? ThreadLocalRandom.current().nextBoolean() : forcedWhen == When.START);
         s.encore = plugin.getConfig().getBoolean("retaliation.finisher-fever", true)
-                ? FinisherEncore.pick(lastEncore.get(victim.getUniqueId()), forcedEncore) : FinisherEncore.Kind.NONE;
+                ? FinisherEncore.pick(f.id, lastEncore.get(victim.getUniqueId()), forcedEncore) : FinisherEncore.Kind.NONE;
         lastEncore.put(victim.getUniqueId(), s.encore);
         boolean encore = s.encore != FinisherEncore.Kind.NONE;
         Runnable script = () -> {
             s.gap = s.encore.ticks + (riding && !opener ? ride.ticks : 0);
             s.scripting = s.gap > 0;
+            s.ticking();
             variant.play().accept(s);
             // each act opens on its star, and the last thing they see is what gets them. In between, their head is their own
             for (long at : new long[]{47, 129, 209}) s.after(at, () -> s.watchStar(18));
@@ -152,6 +153,7 @@ final class Finishers implements org.bukkit.event.Listener {
             else if (encore) s.after(FinisherFever.AT, () -> FinisherEncore.play(s));
             if (line != null && !line.isBlank()) s.after(42L, () -> s.sayOnScreen(f.nameComponent(), line));
         };
+        s.takeToStage();
         if (opener) FinisherRide.play(s, ride, script);
         else script.run();
         // Hard safety timeout so no scene or temp build can ever linger
@@ -268,6 +270,35 @@ final class Finishers implements org.bukkit.event.Listener {
         if (s != null && !s.ended) s.swing();
     }
 
+    /** While they're up in a hall there's nobody at the bottom to keep the night's mobs from turning up where they'll land. */
+    @org.bukkit.event.EventHandler(ignoreCancelled = true)
+    public void onSpawn(org.bukkit.event.entity.CreatureSpawnEvent e) {
+        if (e.getSpawnReason() != org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.NATURAL) return;
+        for (Scene s : active.values()) {
+            Location a = e.getLocation(), b = s.origin;
+            if (a.getWorld() == b.getWorld() && Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ()) < 32) {
+                e.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    @org.bukkit.event.EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        Screen.forget(e.getPlayer().getUniqueId());
+    }
+
+    /** The halls and rifts are made of real blocks. Nobody's mining the sea lanterns. */
+    @org.bukkit.event.EventHandler(ignoreCancelled = true)
+    public void onBreak(org.bukkit.event.block.BlockBreakEvent e) {
+        if (busy(e.getPlayer().getUniqueId())) e.setCancelled(true);
+    }
+
+    @org.bukkit.event.EventHandler(ignoreCancelled = true)
+    public void onPlace(org.bukkit.event.block.BlockPlaceEvent e) {
+        if (busy(e.getPlayer().getUniqueId())) e.setCancelled(true);
+    }
+
     @org.bukkit.event.EventHandler(ignoreCancelled = true)
     public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
         Scene s = active.get(e.getEntity().getUniqueId());
@@ -312,6 +343,7 @@ final class Finishers implements org.bukkit.event.Listener {
         private final Vector sway = new Vector();
         /** Left clicks since someone last asked. Endings use it to let you fight back. */
         int swings;
+        long swungAt;
         net.kyori.adventure.bossbar.BossBar hype;
 
         private long shifted(long ticks) {
@@ -581,7 +613,82 @@ final class Finishers implements org.bukkit.event.Listener {
             else if (rideSeated) suspendAt(before);
         }
 
-        /** Teleports victim back to {@code origin} + {@code yOffset} and schedules stage cleanup. */
+        /** The friend's own hall, if there was room for one. Scenes start here and come back here between rifts. */
+        private FinisherStage stage;
+
+        void takeToStage() {
+            if (player == null || !plugin.getConfig().getBoolean("retaliation.finisher-stages", true)) return;
+            stage = FinisherStage.above(origin, f.id);
+            if (stage == null) return;
+            saveReturn(plugin, player.getUniqueId(), origin);
+            inRift = true;
+            anchor = stage.middle();
+            put(anchor);
+            victim.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 24, 0, false, false));
+            sound(anchor, Sound.BLOCK_IRON_DOOR_CLOSE, 2f, 0.5f);
+            sound(anchor, Sound.ENTITY_WARDEN_HEARTBEAT, 2f, 0.6f);
+        }
+
+        /** The hall changes while the script runs. */
+        void ticking() {
+            if (stage != null) every(0, 1, 300 + gap, i -> {
+                if (w == origin.getWorld()) stage.tick(i, i / (300.0 + gap));
+            });
+        }
+
+        private void put(Location at) {
+            victim.setFallDistance(0);
+            victim.setVelocity(new Vector(0, 0, 0));
+            victim.teleport(at);
+        }
+
+        /** Out of wherever this has taken them, back to where they really were. */
+        private void goHome() {
+            releaseHold();
+            unseat();
+            if (!inRift) return;
+            World ow = origin.getWorld();
+            if (ow == null) return;
+            clearOwned();
+            ow.getChunkAt(origin).load();
+            Location dest = origin.clone();
+            dest.setYaw(victim.getLocation().getYaw());
+            dest.setPitch(victim.getLocation().getPitch());
+            this.w = ow;
+            this.anchor = origin.clone();
+            this.inRift = false;
+            put(dest);
+            if (player != null) clearReturn(plugin, player.getUniqueId());
+        }
+
+        /** They earned it: nobody dies, and they come out of it with everything topped up. */
+        void secondLife(String line) {
+            if (music != null) {
+                music.drop(victim.getLocation(), musicListeners());
+                music = null;
+            }
+            goHome();
+            end();
+            if (player == null) return;
+            var max = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            player.setHealth(max == null ? 20 : max.getValue());
+            player.setFoodLevel(20);
+            player.setFireTicks(0);
+            player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 20 * 6, 3, false, false));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 20 * 6, 1, false, false));
+            player.playEffect(org.bukkit.EntityEffect.PROTECTED_FROM_DEATH);
+            // and they aren't mad about it any more
+            if (!rehearsal && plugin.retaliation() != null) plugin.retaliation().calm(player);
+            Screen.title(player, Title.title(Component.text("SECOND LIFE", TOXIC_LIME).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD),
+                    Component.text("you outdrew " + f.name(), NamedTextColor.WHITE),
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(2200), Duration.ofMillis(400))));
+            Component said = f.nameComponent();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline()) Friend.showFightLine(player, said, line);
+            }, 50L);
+        }
+
+        /** Teleports victim back to {@code origin} + {@code yOffset} (or the hall, if there is one) and schedules rift cleanup. */
         void returnToOrigin(double yOffset) {
             releaseHold();
             unseat();
@@ -589,16 +696,17 @@ final class Finishers implements org.bukkit.event.Listener {
             World ow = origin.getWorld();
             if (ow == null) return;
             ow.getChunkAt(origin).load();
-            Location dest = origin.clone().add(0, yOffset, 0);
+            Location base = stage != null ? stage.middle() : origin.clone();
+            Location dest = base.clone().add(0, yOffset, 0);
             dest.setYaw(victim.getLocation().getYaw());
             dest.setPitch(victim.getLocation().getPitch());
             this.w = ow;
-            this.anchor = origin.clone();
-            this.inRift = false;
+            this.anchor = base;
+            this.inRift = stage != null;
             victim.setFallDistance(0);
             victim.setVelocity(new Vector(0, 0, 0));
             victim.teleport(dest);
-            if (player != null) clearReturn(plugin, player.getUniqueId());
+            if (player != null && !inRift) clearReturn(plugin, player.getUniqueId());
             if (!tempBuilds.isEmpty()) {
                 List<TempBuild> old = new ArrayList<>(tempBuilds);
                 tempBuilds.clear();
@@ -787,6 +895,7 @@ final class Finishers implements org.bukkit.event.Listener {
         /** Swinging at the ones doing this to you. It won't save you, but they feel it. */
         void swing() {
             swings++;
+            swungAt = System.nanoTime();
             Location eye = player.getEyeLocation();
             Vector look = eye.getDirection();
             for (Entity e : owned) {
@@ -913,14 +1022,14 @@ final class Finishers implements org.bukkit.event.Listener {
 
         void actionBar(String text, TextColor c) {
             if (player != null && player.isOnline() && text != null) {
-                player.sendActionBar(Component.text(text, c));
+                Screen.bar(player, Component.text(text, c));
             }
         }
 
         void neonFlash(String big, String small, TextColor c, int holdMs) {
             if (player == null || !player.isOnline()) return;
             titleHoldUntilMs = System.currentTimeMillis() + Math.min(holdMs, 1400);
-            player.showTitle(Title.title(
+            Screen.title(player, Title.title(
                     Component.text(big, c).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD),
                     Component.text(small, NamedTextColor.WHITE),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(holdMs), Duration.ofMillis(120))));
@@ -964,7 +1073,7 @@ final class Finishers implements org.bukkit.event.Listener {
         void psychoIntro(String cardTitle, String cardSub, TextColor accent, String verdict) {
             impact("button");
             neonBurst(chest(), 2.6);
-            neonFlash("\u2605  G A M E   O V E R  \u2605", verdict, HOT_PINK, 950);
+            neonFlash("GAME OVER", verdict, HOT_PINK, 950);
             every(2, 2, 18, i -> confettiSpiral(chest(), i));
             after(22L, () -> {
                 impact("confetti");
@@ -1063,7 +1172,7 @@ final class Finishers implements org.bukkit.event.Listener {
         void title(String big, String small, TextColor c) {
             if (player == null) return;
             titleHoldUntilMs = System.currentTimeMillis() + 1600L;
-            player.showTitle(Title.title(Component.text(big, c), Component.text(small, NamedTextColor.GRAY),
+            Screen.title(player, Title.title(Component.text(big, c), Component.text(small, NamedTextColor.GRAY),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2200), Duration.ofMillis(400))));
         }
 
@@ -1073,7 +1182,7 @@ final class Finishers implements org.bukkit.event.Listener {
                 Component bar = who.decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true)
                         .append(Component.text(": ", NamedTextColor.GRAY).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, false))
                         .append(Component.text(line, NamedTextColor.WHITE).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, false));
-                p.sendActionBar(bar);
+                Screen.bar(p, bar);
             } else {
                 Friend.showFightLine(p, who, line);
             }
@@ -1099,7 +1208,7 @@ final class Finishers implements org.bukkit.event.Listener {
                 music = null;
             }
             if (rehearsal) {
-                if (inRift) returnToOrigin(0);
+                goHome();
                 end();
                 Location back = origin.clone();
                 back.setYaw(victim.getLocation().getYaw());
@@ -1109,6 +1218,7 @@ final class Finishers implements org.bukkit.event.Listener {
                 if (player != null) player.sendMessage(Component.text("...and that would have been it. (Rehearsal: you're fine.)", NamedTextColor.GRAY));
                 return;
             }
+            goHome(); // whatever they drop, they drop where they were
             strike(how, 0);
         }
 
@@ -1201,6 +1311,12 @@ final class Finishers implements org.bukkit.event.Listener {
             }
             if (player != null) clearReturn(plugin, player.getUniqueId());
 
+            if (stage != null) {
+                FinisherStage old = stage;
+                stage = null;
+                if (plugin.isEnabled()) Bukkit.getScheduler().runTaskLater(plugin, old::undo, 2L);
+                else old.undo();
+            }
             if (!tempBuilds.isEmpty()) {
                 List<TempBuild> toUndo = new ArrayList<>(tempBuilds);
                 tempBuilds.clear();

@@ -110,7 +110,7 @@ public final class Retaliation implements Listener {
             g.warned++;
             boolean last = g.warned == warnings;
             f.sayFight(pick(last ? lastWarning(f.id) : warning(f.id)));
-            p.sendActionBar(Component.text(last
+            Screen.bar(p, Component.text(last
                     ? "One blow more, and " + f.name() + " answers in kind."
                     : f.name() + "'s temper stirs...", NamedTextColor.RED));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
@@ -410,7 +410,7 @@ public final class Retaliation implements Listener {
             p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH, 1f, 1.3f);
             p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0));
             hurt(f, p, 4);
-            p.sendActionBar(Component.text("*your eyes are watering. it's Sauvage. it's a LOT of Sauvage.*", NamedTextColor.LIGHT_PURPLE));
+            Screen.bar(p, Component.text("*your eyes are watering. it's Sauvage. it's a LOT of Sauvage.*", NamedTextColor.LIGHT_PURPLE));
         });
     }
 
@@ -437,7 +437,7 @@ public final class Retaliation implements Listener {
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 1));
             p.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 160, 2));
             hurt(f, p, 3);
-            p.sendActionBar(Component.text("*cough* *cough* *COUGH*", NamedTextColor.GREEN));
+            Screen.bar(p, Component.text("*cough* *cough* *COUGH*", NamedTextColor.GREEN));
         });
     }
 
@@ -522,17 +522,17 @@ public final class Retaliation implements Listener {
             p.setVelocity(p.getVelocity().add(pr.getVelocity().normalize().multiply(0.5).setY(0.3)));
             if ("zyn".equals(fx)) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 120, 0));
-                p.sendActionBar(Component.text("*a 50mg lands directly in your lip*", NamedTextColor.AQUA));
+                Screen.bar(p, Component.text("*a 50mg lands directly in your lip*", NamedTextColor.AQUA));
             } else if ("brownie".equals(fx)) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 1));
                 p.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 160, 2));
             } else if ("honey".equals(fx)) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 80, 1));
-                p.sendActionBar(Component.text("*splat* thick and sticky.", NamedTextColor.GOLD));
+                Screen.bar(p, Component.text("*splat* thick and sticky.", NamedTextColor.GOLD));
             } else if ("plate".equals(fx)) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 60, 0));
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 0));
-                p.sendActionBar(Component.text("*CLANG* 45lb plate to the ribs.", JackedPig.PINK));
+                Screen.bar(p, Component.text("*CLANG* 45lb plate to the ribs.", JackedPig.PINK));
             }
         }
         if (hit != null && hit.getScoreboardTags().contains(NpcBody.ENTITY_TAG)) e.setCancelled(true);

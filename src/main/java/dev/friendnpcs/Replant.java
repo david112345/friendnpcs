@@ -197,7 +197,7 @@ final class Replant implements Listener {
             }
         }
         if (crop == null) {
-            if (!wart) p.sendActionBar(Component.text("No seeds on you to plant.", NamedTextColor.GRAY));
+            if (!wart) Screen.bar(p, Component.text("No seeds on you to plant.", NamedTextColor.GRAY));
             return false;
         }
         Material seed = SEED.get(crop);
@@ -237,6 +237,6 @@ final class Replant implements Listener {
         Location l = at.getLocation().add(0.5, 0.5, 0.5);
         l.getWorld().playSound(l, sound, 1f, 0.9f);
         l.getWorld().playSound(l, Sound.ITEM_BONE_MEAL_USE, 0.7f, 1.2f);
-        p.sendActionBar(Component.text(text, NamedTextColor.GREEN));
+        Screen.bar(p, Component.text(text, NamedTextColor.GREEN));
     }
 }

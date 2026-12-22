@@ -386,7 +386,7 @@ final class Car {
                     set(horse, Attribute.MOVEMENT_SPEED, 0.0);
                     w.playSound(base, Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 1f, 0.5f);
                     w.playSound(base, Sound.ENTITY_IRON_GOLEM_DAMAGE, 0.6f, 0.6f);
-                    driver.sendActionBar(Component.text("You stalled the Civic. It's a manual. Alex does it too.",
+                    Screen.bar(driver, Component.text("You stalled the Civic. It's a manual. Alex does it too.",
                             NamedTextColor.RED));
                 }
             }
@@ -469,7 +469,7 @@ final class Car {
     void tryMount(Player p) {
         if (!isSpawned()) return;
         if (driver() != null) {
-            p.sendActionBar(Component.text("Someone's already driving it.", NamedTextColor.RED));
+            Screen.bar(p, Component.text("Someone's already driving it.", NamedTextColor.RED));
             return;
         }
         if (p.isInsideVehicle()) return;
@@ -478,7 +478,7 @@ final class Car {
             Friend f = friend();
             if (f != null) f.changeFriendship(p, -2);
             horse.getWorld().playSound(horse.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 0.5f);
-            p.sendActionBar(Component.text("Locked. " + keyHint(), NamedTextColor.RED));
+            Screen.bar(p, Component.text("Locked. " + keyHint(), NamedTextColor.RED));
             return;
         }
         for (BlockDisplay d : parts) horse.removePassenger(d);
@@ -489,7 +489,7 @@ final class Car {
         World w = horse.getWorld();
         w.playSound(horse.getLocation(), Sound.ENTITY_RAVAGER_ROAR, 0.6f, spec.friend().equals("cooper") ? 0.9f : 1.6f);
         w.playSound(horse.getLocation(), Sound.BLOCK_PISTON_EXTEND, 0.8f, 0.6f);
-        p.sendActionBar(Component.text("Space honks, sneak gets out.", NamedTextColor.GRAY));
+        Screen.bar(p, Component.text("Space honks, sneak gets out.", NamedTextColor.GRAY));
         if (ThreadLocalRandom.current().nextInt(3) == 0) say(p, CarLines.drive(spec.friend()));
     }
 
@@ -538,12 +538,12 @@ final class Car {
         long cd = plugin.getConfig().getLong("cars.key-cooldown-seconds", 30) * 1000L;
         Long last = keyCooldown.get(p.getUniqueId());
         if (last != null && now - last < cd) {
-            p.sendActionBar(Component.text("It's on its way. (" + (cd - (now - last)) / 1000 + "s)", NamedTextColor.GRAY));
+            Screen.bar(p, Component.text("It's on its way. (" + (cd - (now - last)) / 1000 + "s)", NamedTextColor.GRAY));
             return;
         }
         Player d = driver();
         if (d != null && d != p) {
-            p.sendActionBar(Component.text(d.getName() + " is driving it right now.", NamedTextColor.RED));
+            Screen.bar(p, Component.text(d.getName() + " is driving it right now.", NamedTextColor.RED));
             return;
         }
         keyCooldown.put(p.getUniqueId(), now);
@@ -552,6 +552,6 @@ final class Car {
         spawn(spot);
         honk();
         Bukkit.getScheduler().runTaskLater(plugin, this::honk, 6L);
-        p.sendActionBar(Component.text("*" + spec.name().toLowerCase(Locale.ROOT) + " pulls up*", spec.nameColor()));
+        Screen.bar(p, Component.text("*" + spec.name().toLowerCase(Locale.ROOT) + " pulls up*", spec.nameColor()));
     }
 }

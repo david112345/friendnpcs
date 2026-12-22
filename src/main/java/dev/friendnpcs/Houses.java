@@ -973,7 +973,7 @@ public final class Houses implements Listener {
             return;
         }
         if (b == null || !Tag.DOORS.isTagged(b.getType())) {
-            p.sendActionBar(Component.text("Right-click the front door of the house you built.", NamedTextColor.YELLOW));
+            Screen.bar(p, Component.text("Right-click the front door of the house you built.", NamedTextColor.YELLOW));
             return;
         }
         List<Friend> met = new ArrayList<>();

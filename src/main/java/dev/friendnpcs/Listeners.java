@@ -191,7 +191,7 @@ final class Listeners implements Listener {
         p.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 45 * 20, 0));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 45 * 20, 0));
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.4f, 2f); // tin lid
-        p.sendActionBar(Component.text("*pops one in* the head rush hits", NamedTextColor.AQUA));
+        Screen.bar(p, Component.text("*pops one in* the head rush hits", NamedTextColor.AQUA));
 
         int left = Items.podHits(item) - 1;
         if (left <= 0) {
@@ -206,7 +206,7 @@ final class Listeners implements Listener {
             Player pl = Bukkit.getPlayer(id);
             if (pl == null) return;
             pl.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 10 * 20, 0));
-            pl.sendActionBar(Component.text("withdrawal...", NamedTextColor.GRAY));
+            Screen.bar(pl, Component.text("withdrawal...", NamedTextColor.GRAY));
         }, 45 * 20L);
     }
 
@@ -220,7 +220,7 @@ final class Listeners implements Listener {
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40 * 20, 0));
         p.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, 30 * 20, 1));
         p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 6 * 20, 0));
-        p.sendActionBar(Component.text("you feel... very relaxed. and starving.", NamedTextColor.DARK_GREEN));
+        Screen.bar(p, Component.text("you feel... very relaxed. and starving.", NamedTextColor.DARK_GREEN));
     }
 
     // ---------------------------------------------------------------- The Group Chat totem

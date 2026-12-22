@@ -352,14 +352,14 @@ final class Tips implements Listener {
     /** Over the hotbar, held for about 8 seconds unless something else comes up. */
     private void display(Player p, String text) {
         Component line = Component.text("✦ ", STAR).append(Component.text(text, TEXT));
-        p.sendActionBar(line);
+        Screen.bar(p, line);
         UUID id = p.getUniqueId();
         for (long delay : new long[]{50, 100}) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 Player again = Bukkit.getPlayer(id);
                 State s = states.get(id);
                 if (again == null || s == null || !free(again, s)) return;
-                again.sendActionBar(line);
+                Screen.bar(again, line);
             }, delay);
         }
     }

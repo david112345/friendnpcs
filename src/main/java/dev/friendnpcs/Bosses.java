@@ -253,7 +253,7 @@ public final class Bosses implements Listener {
             f.leave(p, null);
             if (f.players().isEmpty()) f.end(false);
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 6, false, false, false));
-            p.showTitle(net.kyori.adventure.title.Title.title(Component.text("DOWN", NamedTextColor.RED),
+            Screen.title(p, net.kyori.adventure.title.Title.title(Component.text("DOWN", NamedTextColor.RED),
                     Component.text(f.friend.name() + " isn't finished", NamedTextColor.GRAY)));
             later(25, () -> {
                 if (p.isOnline() && !p.isDead() && plugin.retaliation() != null) plugin.retaliation().execute(f.friend, p);
@@ -786,7 +786,7 @@ public final class Bosses implements Listener {
             if (won) {
                 brawlReward(f, p);
                 p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
-                p.showTitle(net.kyori.adventure.title.Title.title(Component.text("VICTORY", NamedTextColor.GOLD),
+                Screen.title(p, net.kyori.adventure.title.Title.title(Component.text("VICTORY", NamedTextColor.GOLD),
                         Component.text(f.friend.name() + " is down", NamedTextColor.GRAY)));
             }
         }
@@ -1078,7 +1078,7 @@ public final class Bosses implements Listener {
             if (f.canJoin(by)) {
                 f.join(by);
             } else {
-                by.sendActionBar(Component.text("Get in the arena to fight.", NamedTextColor.GRAY));
+                Screen.bar(by, Component.text("Get in the arena to fight.", NamedTextColor.GRAY));
                 return;
             }
         }
@@ -1263,7 +1263,7 @@ public final class Bosses implements Listener {
         e.setCancelled(true);
         p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, p.getLocation().add(0, 1, 0), 12, 0.4, 0.6, 0.4);
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1.8f);
-        p.sendActionBar(Component.text("lucky.", NamedTextColor.GREEN));
+        Screen.bar(p, Component.text("lucky.", NamedTextColor.GREEN));
     }
 
     private boolean cooldown(Player p, String what, int seconds) {
@@ -1271,7 +1271,7 @@ public final class Bosses implements Listener {
         long now = System.currentTimeMillis();
         Long until = itemCooldowns.get(k);
         if (until != null && now < until) {
-            p.sendActionBar(Component.text("Ready in " + (until - now + 999) / 1000 + "s", NamedTextColor.GRAY));
+            Screen.bar(p, Component.text("Ready in " + (until - now + 999) / 1000 + "s", NamedTextColor.GRAY));
             return true;
         }
         itemCooldowns.put(k, now + seconds * 1000L);
@@ -1293,7 +1293,7 @@ public final class Bosses implements Listener {
             p.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 20, 4));
             p.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, p.getEyeLocation(), 8, 0.3, 0.2, 0.3, 0.01);
             p.playSound(p.getLocation(), Sound.ENTITY_GENERIC_EAT, 1f, 1f);
-            p.sendActionBar(Component.text("don't ask what's in it.", NamedTextColor.LIGHT_PURPLE));
+            Screen.bar(p, Component.text("don't ask what's in it.", NamedTextColor.LIGHT_PURPLE));
         } else if (Items.is(it, Items.Kind.BLACK_BOOK)) {
             e.setCancelled(true);
             if (cooldown(p, "book", plugin.getConfig().getInt("bosses.black-book-cooldown-seconds", 90))) return;
@@ -1321,7 +1321,7 @@ public final class Bosses implements Listener {
             });
         }
         p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 0.5f);
-        p.sendActionBar(Component.text("You called three of Derek's exes. They hate monsters more than they hate him.", NamedTextColor.LIGHT_PURPLE));
+        Screen.bar(p, Component.text("You called three of Derek's exes. They hate monsters more than they hate him.", NamedTextColor.LIGHT_PURPLE));
         retargetAllies();
     }
 
@@ -1357,7 +1357,7 @@ public final class Bosses implements Listener {
             });
         }
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_BEE_LOOP_AGGRESSIVE, 0.9f, 1.2f);
-        p.sendActionBar(Component.text("The hive answers your call!", NamedTextColor.GOLD));
+        Screen.bar(p, Component.text("The hive answers your call!", NamedTextColor.GOLD));
     }
 
     private void retargetAllies() {

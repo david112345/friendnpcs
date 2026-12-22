@@ -1,5 +1,6 @@
 package dev.friendnpcs.intro;
 
+import dev.friendnpcs.Screen;
 import dev.friendnpcs.DataStore;
 import dev.friendnpcs.FriendNPCsPlugin;
 import dev.friendnpcs.Items;
@@ -469,7 +470,7 @@ public final class Intros implements Listener {
             case COOPER_TOTEM -> {
                 e.setCancelled(true);
                 if (b.getType() != Material.CARVED_PUMPKIN || b.getRelative(BlockFace.DOWN).getType() != Material.HAY_BLOCK) {
-                    p.sendActionBar(Component.text("Right-click a Carved Pumpkin sitting on a Hay Bale.", NamedTextColor.GOLD));
+                    Screen.bar(p, Component.text("Right-click a Carved Pumpkin sitting on a Hay Bale.", NamedTextColor.GOLD));
                     return;
                 }
                 if (alreadyHere(p, "cooper")) return;
@@ -489,7 +490,7 @@ public final class Intros implements Listener {
             case ALEX_IOU -> {
                 e.setCancelled(true);
                 if (b.getType() != Material.EMERALD_BLOCK || !hasAdjacent(b, Material.LEVER)) {
-                    p.sendActionBar(Component.text("Right-click an Emerald Block with a Lever on it.", NamedTextColor.GREEN));
+                    Screen.bar(p, Component.text("Right-click an Emerald Block with a Lever on it.", NamedTextColor.GREEN));
                     return;
                 }
                 if (alreadyHere(p, "alex")) return;
@@ -504,7 +505,7 @@ public final class Intros implements Listener {
             case GAMING_CHAIR -> {
                 e.setCancelled(true);
                 if (!Tag.STAIRS.isTagged(b.getType()) || !hasAdjacent(b, Material.REDSTONE_LAMP)) {
-                    p.sendActionBar(Component.text("Right-click stairs that have a Redstone Lamp next to them.", NamedTextColor.AQUA));
+                    Screen.bar(p, Component.text("Right-click stairs that have a Redstone Lamp next to them.", NamedTextColor.AQUA));
                     return;
                 }
                 hand.setAmount(hand.getAmount() - 1);
@@ -523,7 +524,7 @@ public final class Intros implements Listener {
                 e.setCancelled(true);
                 Block other = Tag.STAIRS.isTagged(b.getType()) ? adjacentStairs(b) : null;
                 if (other == null) {
-                    p.sendActionBar(Component.text("Right-click one of two stairs placed side by side.", NamedTextColor.LIGHT_PURPLE));
+                    Screen.bar(p, Component.text("Right-click one of two stairs placed side by side.", NamedTextColor.LIGHT_PURPLE));
                     return;
                 }
                 if (alreadyHere(p, "landon")) return;
@@ -576,7 +577,7 @@ public final class Intros implements Listener {
         if (dev.friendnpcs.Cars.isCar(clicked)) return;
         e.setCancelled(true);
         if (!(clicked instanceof AbstractHorse h) || h instanceof Llama || !h.isTamed()) {
-            p.sendActionBar(Component.text("Right-click a horse you've tamed.", NamedTextColor.RED));
+            Screen.bar(p, Component.text("Right-click a horse you've tamed.", NamedTextColor.RED));
             return;
         }
         if (alreadyHere(p, "derek")) return;

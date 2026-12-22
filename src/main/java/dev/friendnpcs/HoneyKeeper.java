@@ -685,7 +685,7 @@ public final class HoneyKeeper implements Listener {
     private void showFriendshipBar(Player p, int fr) {
         String next = nextUnlock(fr);
         String capped = fr < 100 && plugin.data().friendshipCappedToday(p.getUniqueId(), ID) ? "  (that's all for today)" : "";
-        p.sendActionBar(Component.text("Friendship with " + name() + ": " + fr + "/100"
+        Screen.bar(p, Component.text("Friendship with " + name() + ": " + fr + "/100"
                 + (next == null ? "  (he'd do anything for you)" : "  \u2022  next: " + next) + capped, GOLD));
     }
 
@@ -849,7 +849,7 @@ public final class HoneyKeeper implements Listener {
             p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.HASTE, 20 * 300, 1));
             p.getWorld().spawnParticle(Particle.WAX_ON, p.getLocation().add(0, 1.2, 0), 25, 0.4, 0.5, 0.4, 0);
             p.playSound(p.getLocation(), Sound.ENTITY_BEE_POLLINATE, 1f, 1.2f);
-            p.sendActionBar(Component.text("You feel... regal.", GOLD));
+            Screen.bar(p, Component.text("You feel... regal.", GOLD));
         }
     }
 
@@ -868,7 +868,7 @@ public final class HoneyKeeper implements Listener {
         if ((b.getType() == Material.BEEHIVE || b.getType() == Material.BEE_NEST)
                 && b.getBlockData() instanceof org.bukkit.block.data.type.Beehive hive) {
             if (hive.getHoneyLevel() < hive.getMaximumHoneyLevel()) {
-                p.sendActionBar(Component.text("That hive isn't full yet.", NamedTextColor.GRAY));
+                Screen.bar(p, Component.text("That hive isn't full yet.", NamedTextColor.GRAY));
                 return;
             }
             hive.setHoneyLevel(0);
@@ -877,12 +877,12 @@ public final class HoneyKeeper implements Listener {
             w.playSound(mid, Sound.BLOCK_HONEY_BLOCK_SLIDE, 1f, 0.8f);
             w.playSound(mid, Sound.BLOCK_BEEHIVE_DRIP, 1f, 1f);
             w.spawnParticle(Particle.FALLING_HONEY, mid, 15, 0.3, 0.2, 0.3, 0);
-            p.sendActionBar(Component.text("Honey Dipper refilled (" + Items.DIPPER_MAX + "/" + Items.DIPPER_MAX + ")", GOLD));
+            Screen.bar(p, Component.text("Honey Dipper refilled (" + Items.DIPPER_MAX + "/" + Items.DIPPER_MAX + ")", GOLD));
             return;
         }
         int honey = Items.dipperHoney(hand);
         if (honey <= 0) {
-            p.sendActionBar(Component.text("It's dry. Right-click a full beehive to refill it.", NamedTextColor.RED));
+            Screen.bar(p, Component.text("It's dry. Right-click a full beehive to refill it.", NamedTextColor.RED));
             return;
         }
         int grown = 0;
@@ -894,7 +894,7 @@ public final class HoneyKeeper implements Listener {
                     if (t.applyBoneMeal(org.bukkit.block.BlockFace.UP)) grown++;
                 }
         if (grown == 0) {
-            p.sendActionBar(Component.text("Nothing here to grow.", NamedTextColor.GRAY));
+            Screen.bar(p, Component.text("Nothing here to grow.", NamedTextColor.GRAY));
             return;
         }
         Items.setDipperHoney(hand, honey - 1);
@@ -902,7 +902,7 @@ public final class HoneyKeeper implements Listener {
         w.spawnParticle(Particle.FALLING_HONEY, mid.clone().add(0, 0.8, 0), 10, 1.5, 0.2, 1.5, 0);
         w.playSound(mid, Sound.ITEM_BONE_MEAL_USE, 1f, 1f);
         w.playSound(mid, Sound.BLOCK_HONEY_BLOCK_STEP, 0.8f, 1.2f);
-        p.sendActionBar(Component.text("Grew " + grown + "  \u2022  Honey: " + (honey - 1) + "/" + Items.DIPPER_MAX, GOLD));
+        Screen.bar(p, Component.text("Grew " + grown + "  \u2022  Honey: " + (honey - 1) + "/" + Items.DIPPER_MAX, GOLD));
     }
 
     /** Crops, saplings, berries and the like: things bone meal grows, not grass and flowers everywhere. */
@@ -1007,7 +1007,7 @@ public final class HoneyKeeper implements Listener {
         }
         if (barViewers.add(p.getUniqueId())) p.showBossBar(healthBar);
         if (!geared) {
-            p.sendActionBar(Component.text("Scarcely a scratch \u2014 only full netherite steel bites deep.",
+            Screen.bar(p, Component.text("Scarcely a scratch \u2014 only full netherite steel bites deep.",
                     NamedTextColor.GRAY));
         }
     }

@@ -46,9 +46,10 @@ final class FinisherEncore {
     private FinisherEncore() {
     }
 
-    /** Never the rank screen twice in a row; about one finisher in eight overall. */
-    static Kind pick(Kind last, Kind forced) {
+    /** Never the rank screen twice in a row; about one finisher in eight overall. Luke's is always the duel: you can win it. */
+    static Kind pick(String friend, Kind last, Kind forced) {
         if (forced != null) return forced;
+        if (friend.equals("luke")) return Kind.OWN;
         int r = ThreadLocalRandom.current().nextInt(100);
         if (last != Kind.RANK && r < 14) return Kind.RANK;
         if (last == Kind.NONE) return Kind.OWN;
@@ -187,42 +188,68 @@ final class FinisherEncore {
             s.suspendAt(home.clone().add(0, lift, 0));
         }
 
-        // ================================================================ Luke: first to three
+        // ================================================================ Luke: best of three, and he's beatable
 
+        /** Three draws, two points to win. At 0-2 the last one's worth two, so it's never over early. */
         void quickDraw() {
-            int round = 60;
-            int[] luke = {0};
-            int[] draw = {0};
+            int round = 56, window = 18;
+            int limit = Math.max(100, s.pluginRef.getConfig().getInt("retaliation.second-life-ms", 350));
+            int[] you = {0}, luke = {0}, draw = {0}, won = {-1};
             boolean[] done = {false};
-            TextDisplay sign = text(at(4, 0, 3), "FIRST TO 3", Finishers.Scene.NEON_CYAN, 2.2f);
+            long[] drawn = {0};
+            TextDisplay sign = text(at(4, 0, 3), "FASTEST WINS", Finishers.Scene.NEON_CYAN, 2.2f);
             TextDisplay score = text(at(4, 0, 2.2), "YOU 0 - 0 LUKE", NamedTextColor.WHITE, 1.3f);
-            s.sayFriend("fine. 1v1. click when it says DRAW.");
+            TextDisplay stakes = text(at(4, 0, 1.6), "beat " + limit + "ms twice = second life", Finishers.Scene.TOXIC_LIME, 1f);
+            s.sayFriend("1v1. click on DRAW. win and you live.");
+            s.look(sign::getLocation, 14);
             run(false, i -> {
                 hang();
-                int a = i % round;
-                if (i >= round * 3) {
-                    if (i == round * 3) s.sayFriend("3-0. that's crazy.");
+                if (won[0] >= 0) {
+                    if (i == won[0] + 24) s.secondLife(pickLine("my game froze. that doesn't count.", "ok so you're cheating. fine.", "that was my little brother playing."));
                     return;
                 }
+                if (i >= round * 3) {
+                    if (i == round * 3) s.sayFriend(you[0] > 0 ? "2-1. ok that was close." : "gg. not even close.");
+                    return;
+                }
+                int a = i % round;
                 if (a == 0) {
-                    draw[0] = 22 + rng().nextInt(18);
+                    draw[0] = 20 + rng().nextInt(17);
                     done[0] = false;
                     s.swings = 0;
                     sign.text(Component.text("wait for it...", NamedTextColor.GRAY));
+                    if (i == round * 2) {
+                        stakes.text(Component.text(luke[0] == 2 ? "LAST ONE. WORTH 2." : "LAST ONE", Finishers.Scene.ACID_YELLOW, TextDecoration.BOLD));
+                        if (luke[0] == 2) s.sayFriend("fine. this one's worth two.");
+                    }
                 }
-                if (!done[0] && a < draw[0] && s.swings > 0) {
-                    lose(sign, score, luke, done, "FALSE START", "too early. my point.");
+                if (done[0]) return;
+                if (a < draw[0]) {
+                    if (s.swings > 0) point(sign, score, you, luke, done, false, 1, "FALSE START", "too early. my point.");
+                    else if (a % 6 == 0) s.sound(home, Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 0.7f);
+                    return;
                 }
-                if (a < draw[0] && a % 6 == 0) s.sound(home, Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 0.7f);
-                if (a == draw[0] && !done[0]) {
+                if (a == draw[0]) {
                     sign.text(Component.text("DRAW!!", Finishers.Scene.ACID_YELLOW, TextDecoration.BOLD));
                     s.impact("button");
                     s.swings = 0;
+                    drawn[0] = System.nanoTime();
+                    return;
                 }
-                if (!done[0] && a > draw[0]) {
-                    if (s.swings > 0) lose(sign, score, luke, done, (a - draw[0]) * 50 + "ms", pickLine("I shot first on my screen", "server says no. sorry", "nice reaction. still my point"));
-                    else if (a > draw[0] + 9) lose(sign, score, luke, done, "AFK?", "hello? are you there");
-                }
+                if (s.swings > 0) {
+                    // their screen heard about it late and we heard back late: neither is their fault
+                    long lag = s.player == null ? 0 : Math.min(300, s.player.getPing());
+                    long ms = Math.max(1, (s.swungAt - drawn[0]) / 1_000_000 - lag);
+                    boolean fast = ms <= limit;
+                    point(sign, score, you, luke, done, fast, fast && luke[0] == 2 ? 2 : 1, ms + "ms",
+                            fast ? pickLine("what. no. lag.", "you're scripting.", "ok lucky.") : pickLine("I shot first on my screen", "too slow. my point", "are you on a laptop"));
+                    if (you[0] >= 2) {
+                        won[0] = i;
+                        sign.text(Component.text(ms + "ms  YOU WIN", Finishers.Scene.TOXIC_LIME, TextDecoration.BOLD));
+                        s.impact("cheer");
+                        s.neonBurst(s.chest(), 3);
+                    }
+                } else if (a > draw[0] + window) point(sign, score, you, luke, done, false, 1, "AFK?", "hello? are you there");
             });
         }
 
@@ -230,14 +257,19 @@ final class FinisherEncore {
             return l[rng().nextInt(l.length)];
         }
 
-        private void lose(TextDisplay sign, TextDisplay score, int[] luke, boolean[] done, String big, String line) {
+        private void point(TextDisplay sign, TextDisplay score, int[] you, int[] luke, boolean[] done, boolean yours, int worth, String big, String line) {
             done[0] = true;
-            luke[0]++;
-            sign.text(Component.text(big, Finishers.Scene.HOT_PINK, TextDecoration.BOLD));
-            score.text(Component.text("YOU 0 - " + luke[0] + " LUKE", NamedTextColor.WHITE, TextDecoration.BOLD));
-            s.beam(at(5, 1, 1.5), s.chest(), Particle.ELECTRIC_SPARK);
-            s.glitchWhip(0, 0);
-            s.impact("air_hit");
+            (yours ? you : luke)[0] += worth;
+            sign.text(Component.text(big, yours ? Finishers.Scene.TOXIC_LIME : Finishers.Scene.HOT_PINK, TextDecoration.BOLD));
+            score.text(Component.text("YOU " + you[0] + " - " + luke[0] + " LUKE", NamedTextColor.WHITE, TextDecoration.BOLD));
+            if (yours) {
+                s.beam(s.chest(), at(5, 1, 1.5), Particle.HAPPY_VILLAGER);
+                s.impact("rankup");
+            } else {
+                s.beam(at(5, 1, 1.5), s.chest(), Particle.ELECTRIC_SPARK);
+                s.glitchWhip(0, 0);
+                s.impact("air_hit");
+            }
             s.sayFriend(line);
         }
 

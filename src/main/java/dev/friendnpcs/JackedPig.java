@@ -449,7 +449,7 @@ public final class JackedPig implements Listener {
         baby.customName(Component.text("...Wait, why is he flexing?", PINK));
         baby.setCustomNameVisible(true);
         if (breeder != null) {
-            breeder.sendActionBar(Component.text("The newborn piglet begins to swell with terrifying gains...", PINK));
+            Screen.bar(breeder, Component.text("The newborn piglet begins to swell with terrifying gains...", PINK));
         }
         double[] scales = {0.8, 1.4, 2.1, 2.6};
         for (int i = 0; i < scales.length; i++) {
@@ -546,7 +546,7 @@ public final class JackedPig implements Listener {
 
     private void showFriendshipBar(Player p, int fr) {
         String capped = fr < 100 && plugin.data().friendshipCappedToday(p.getUniqueId(), ID) ? "  (that's all for today)" : "";
-        p.sendActionBar(Component.text("Friendship with " + name() + ": " + fr + "/100" + capped, PINK));
+        Screen.bar(p, Component.text("Friendship with " + name() + ": " + fr + "/100" + capped, PINK));
     }
 
     Friend.Request errand() {
@@ -771,7 +771,7 @@ public final class JackedPig implements Listener {
         }
         if (barViewers.add(p.getUniqueId())) p.showBossBar(healthBar);
         if (!geared) {
-            p.sendActionBar(Component.text("Scarcely a scratch \u2014 only full netherite steel bites deep.",
+            Screen.bar(p, Component.text("Scarcely a scratch \u2014 only full netherite steel bites deep.",
                     NamedTextColor.GRAY));
         }
     }
