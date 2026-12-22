@@ -168,6 +168,16 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         return data != null && data.getInt("mods-off", 0) == 1;
     }
 
+    /**
+     * True while a player's somewhere they can't just leave, or be dropped in on: fights, finishers, card tables, hell, the example
+     * house. FairTP calls this by name, so keep it public.
+     */
+    public boolean isBusy(Player p) {
+        return TableSafety.playing(p.getUniqueId()) || HousePreview.active(p.getUniqueId())
+                || bosses != null && bosses.inFight(p)
+                || retaliation != null && retaliation.finishers().busy(p.getUniqueId());
+    }
+
     /** True while the friends, cars etc. are running. */
     public boolean running() {
         return running;
@@ -204,6 +214,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(HousePreview.listener(), this);
         for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) TableScene.restoreHands(this, online); // after a reload
         getServer().getPluginManager().registerEvents(new ArmorGuard(this), this);
+        getServer().getPluginManager().registerEvents(new BuildGuard(), this);
         retaliation = new Retaliation(this);
         getServer().getPluginManager().registerEvents(retaliation, this);
         getServer().getPluginManager().registerEvents(retaliation.finishers(), this);

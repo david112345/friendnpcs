@@ -158,12 +158,8 @@ final class HomeCommand implements TabExecutor, Listener {
         };
     }
 
-    /** Fights, finishers, tables, hell, the example house, intros. */
     private boolean busy(Player p) {
-        UUID id = p.getUniqueId();
-        return TableSafety.playing(id) || HousePreview.active(id)
-                || plugin.bosses() != null && plugin.bosses().inFight(p)
-                || plugin.retaliation() != null && plugin.retaliation().finishers().busy(id);
+        return plugin.isBusy(p);
     }
 
     private void stop(Player p, String why) {

@@ -480,4 +480,9 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 
 ### /home (`HomeCommand.java`, 2026-12-22)
 - User: "Add a /home command". One home per player in `state.player-home.<uuid>`, bed as the fallback, works while the mod is voted off. Anything new
-  that moves players somewhere they shouldn't leave needs adding to `HomeCommand.busy`.
+  that moves players somewhere they shouldn't leave needs adding to `FriendNPCsPlugin.isBusy`.
+
+### Teleport structures are invulnerable (`BuildGuard.java`, 2026-12-22)
+- User: "So the structures that people get teleported into arent invulnerable, tf". Guards used to be per feature and per player: hell had none, and arenas
+  only stopped fighters breaking and placing (buckets, beds and explosions got through). Anything built with `TempBuild` is now guarded as a whole box.
+  Build new teleport places with it. Lodestone arenas are the players' own builds and aren't covered.

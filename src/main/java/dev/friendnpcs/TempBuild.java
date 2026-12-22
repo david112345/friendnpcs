@@ -82,6 +82,15 @@ final class TempBuild {
         before.clear();
     }
 
+    /** Part of something that's standing right now, or in the space inside it. */
+    static boolean guards(Block b) {
+        for (TempBuild t : OPEN) {
+            if (t.w.equals(b.getWorld()) && b.getX() >= t.minX && b.getX() <= t.maxX && b.getY() >= t.minY && b.getY() <= t.maxY
+                    && b.getZ() >= t.minZ && b.getZ() <= t.maxZ) return true;
+        }
+        return false;
+    }
+
     static void undoAll() {
         for (TempBuild t : new ArrayList<>(OPEN)) {
             try {
