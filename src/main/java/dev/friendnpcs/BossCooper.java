@@ -91,21 +91,28 @@ final class BossCooper extends BossFight {
                 idle();
                 if (at == 0) say(pick("HYAH", "pitchfork time", "dad lets me use the big one now"));
                 if (at == 10 || at == 30 || (phase == 3 && at == 45)) {
+                    LivingEntity pt = pickTarget(at / 15);
+                    if (pt == null) pt = tg;
                     Location from = eye();
-                    fan(from, aim(from, tg, 0.8, at != 10), phase == 1 ? 3 : 5, 40, 0.8, 8, "trident", 1.0);
+                    fan(from, aim(from, pt, 0.8, at != 10), phase == 1 ? 3 : 5, 40, 0.8, 8, "trident", 1.0);
                     sound(org.bukkit.Sound.ITEM_TRIDENT_THROW, 2f, 0.8f);
                 }
             }
             case "hay" -> hayLanes(at, phase == 1 ? 3 : 5, 0.55);
             case "stampede" -> hayLanes(at, 7, 0.7);
-            case "pound" -> pound(at, true);
-            case "pound2" -> pound(at % 60, at == 0);
+            case "pound" -> pound(tg, at, true);
+            case "pound2" -> {
+                LivingEntity pt = pickTarget(at / 60);
+                pound(pt != null ? pt : tg, at % 60, at == 0);
+            }
             case "eggs" -> {
                 idle();
                 if (at == 0) say(pick("the chickens are ON MY SIDE", "fresh eggs!", "*throws eggs*"));
                 if (at % 8 == 0 && at < 64) {
+                    LivingEntity et = randomTarget();
+                    if (et == null) et = tg;
                     Location from = eye();
-                    Location land = floorAt(tg.getLocation()).add(rng().nextDouble(-3, 3), 0, rng().nextDouble(-3, 3));
+                    Location land = floorAt(et.getLocation()).add(rng().nextDouble(-3, 3), 0, rng().nextDouble(-3, 3));
                     // lob: pick a flight time, solve for the velocity
                     int ticks = 22;
                     double g = 0.06;
@@ -190,8 +197,7 @@ final class BossCooper extends BossFight {
     }
 
     /** Jump, hang, slam, shockwave. */
-    private void pound(int a, boolean talk) {
-        LivingEntity tg = target();
+    private void pound(LivingEntity tg, int a, boolean talk) {
         if (tg == null) return;
         if (a == 0) {
             if (talk) say(pick("BODY SLAM", "watch this", "dad said don't do this indoors"));

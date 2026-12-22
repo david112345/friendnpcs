@@ -95,11 +95,14 @@ final class BossLandon extends BossFight {
                 hoverNear(tg, 7, 3, 0.15);
                 if (at == 0) say(pick("ratio.", "you just got ratioed", "L + ratio + no rizz"));
                 if (at % 8 == 0 && at < 48) {
+                    LivingEntity rt = pickTarget(at / 8);
+                    if (rt == null) rt = tg;
                     Location from = chest();
-                    Vector v = aim(from, tg, 0.45, false).rotateAroundY(Math.toRadians(rng().nextDouble(-60, 60)));
+                    Vector v = aim(from, rt, 0.45, false).rotateAroundY(Math.toRadians(rng().nextDouble(-60, 60)));
                     v.setY(0.2);
                     Shot s = shoot(from, v, 5, "pink_dye", 0.7);
                     s.homing = 0.06;
+                    s.homingTarget = rt.getUniqueId();
                     s.life = 110;
                     sound(Sound.ENTITY_ALLAY_ITEM_THROWN, 1.5f, 1.2f);
                 }
@@ -152,7 +155,7 @@ final class BossLandon extends BossFight {
             bf = null;
             return;
         }
-        LivingEntity tg = target();
+        LivingEntity tg = secondaryTarget();
         if (tg == null) return;
         bfAt++;
         int cycle = phase == 3 ? 55 : 75;

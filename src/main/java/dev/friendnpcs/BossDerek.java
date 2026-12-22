@@ -79,8 +79,10 @@ final class BossDerek extends BossFight {
                 hoverNear(tg, 3.5, 1.2, 0.2);
                 if (at == 0) say(pick("*spray spray spray spray*", "smell that? that's confidence", "this one's called Rizz"));
                 if (at > 8 && at % 3 == 0) {
+                    LivingEntity ct = pickTarget(at / 12);
+                    if (ct == null) ct = tg;
                     Location from = chest();
-                    Vector dir = aim(from, tg, 0.5, false);
+                    Vector dir = aim(from, ct, 0.5, false);
                     for (int i = 0; i < 3; i++) {
                         Vector v = dir.clone().rotateAroundY(Math.toRadians(rng().nextDouble(-28, 28)));
                         v.setY(v.getY() + rng().nextDouble(-0.05, 0.05));
@@ -92,7 +94,10 @@ final class BossDerek extends BossFight {
                 }
             }
             case "mustang" -> charge(tg, at, true);
-            case "mustang3" -> charge(tg, at % 43, at == 0);
+            case "mustang3" -> {
+                LivingEntity dt = pickTarget(at / 43);
+                charge(dt != null ? dt : tg, at % 43, at == 0);
+            }
             case "call" -> {
                 hoverNear(tg, 7, 3, 0.15);
                 if (at == 0) {

@@ -294,6 +294,13 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   `PlayerItemDamageEvent` cancellation for all armor/shield/elytra slots (including 30s/25s post-fight
   grace windows and `BossFight.hurting()` guard), arena vertical ceiling raised to `floorY + 28`,
   `retaliation.armor-wears: false`, and lethal `SONIC_BOOM` damage instead of 1000-damage nukes.
+- Multiplayer boss fights (`BossFight.java`, `Bosses.java`, all 7 `Boss*.java`): threat-weighted
+  rotating aggro (never repeating the same target back-to-back in 2+ player fights, rotating on new
+  moves and high DPS), per-shot `homingTarget` tracking, `spreadAddTarget` load-balancing for adds,
+  target splitting across multi-part attacks/fists/clones/Landon's partner, wider `inArena` bounds
+  (`radius + 4` for arena fights; `radius + 16` / `±28` Y for wild Jacked Pig), auto-join on hit,
+  synchronous `refreshFighters()` in `Bosses.onDeath`, and a configurable `bosses.empty-grace-seconds`
+  (default 20s) empty-arena waiting window instead of instant despawn.
 - Fight dialogue on-screen (never chat): `Friend.showFightLine` / `showFightLineNearby` / `sayFight`
   render via Adventure `Title` subtitles (and `BossFight.sayAt` / `Finishers.Scene.sayOnScreen` fall
   back to `ActionBar` during active title banners). `Retaliation.onHit` returns `boolean spoke` so

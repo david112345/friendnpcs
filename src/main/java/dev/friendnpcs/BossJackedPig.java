@@ -157,7 +157,14 @@ final class BossJackedPig extends BossFight {
         if (!wild) return super.inArena(l);
         if (l.getWorld() != w) return false;
         double dx = l.getX() - center.getX(), dz = l.getZ() - center.getZ();
-        return dx * dx + dz * dz <= (radius + 4) * (radius + 4) && Math.abs(l.getY() - floorY) <= 18;
+        return dx * dx + dz * dz <= (radius + 16) * (radius + 16) && Math.abs(l.getY() - floorY) <= 28;
+    }
+
+    @Override
+    protected void onWaitingTick() {
+        spinning = false;
+        overrideYaw = null;
+        restFists();
     }
 
     @Override
@@ -274,6 +281,8 @@ final class BossJackedPig extends BossFight {
         overrideYaw = null;
         switch (move) {
             case "slap_combo" -> {
+                LivingEntity tg2 = secondaryTarget();
+                if (tg2 == null) tg2 = tg;
                 hoverNear(tg, 7.0, 2.8, 0.18);
                 if (at == 0) say(pick("Watch the left hook — and the right cross!", "Two tickets to the gun show!"));
                 if (fistsAlive() == 0) {
@@ -294,12 +303,12 @@ final class BossJackedPig extends BossFight {
                     if (at == 20 && left != null && left.alive) sound(Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.5f, 0.6f);
                     if (right != null && right.alive) {
                         right.glideTo(sideOffset(1.0, 5.2, 2.5), 0.5);
-                        lineWarn(right.pos, bodyCenter(tg), CRIMSON);
+                        lineWarn(right.pos, bodyCenter(tg2), CRIMSON);
                     }
                 } else if (at < 66) {
                     if (left != null && left.alive) left.glideTo(sideOffset(-1.0, 4.1, 2.2), 0.5);
                     if (right != null && right.alive) {
-                        right.glideTo(bodyCenter(tg).add(0, 0.2, 0), 1.05);
+                        right.glideTo(bodyCenter(tg2).add(0, 0.2, 0), 1.05);
                         fistContact(right, 9);
                     }
                     if (at == 42 && right != null && right.alive) sound(Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.5f, 0.65f);
@@ -310,13 +319,25 @@ final class BossJackedPig extends BossFight {
             case "barbell_slam" -> {
                 hoverNear(tg, 6.5, 3.2, 0.16);
                 if (at == 0) {
-                    slamSpot1 = floorAt(tg.getLocation().clone().add(-2.2, 0, 0));
-                    slamSpot2 = floorAt(tg.getLocation().clone().add(2.2, 0, 0));
+                    if (targets().size() > 1) {
+                        LivingEntity tg2 = secondaryTarget();
+                        slamSpot1 = floorAt(tg.getLocation());
+                        slamSpot2 = floorAt((tg2 != null ? tg2 : tg).getLocation());
+                    } else {
+                        slamSpot1 = floorAt(tg.getLocation().clone().add(-2.2, 0, 0));
+                        slamSpot2 = floorAt(tg.getLocation().clone().add(2.2, 0, 0));
+                    }
                     say(pick("DROP THE BAR!!", "Feel that gravity!"));
                 }
                 if (slamSpot1 == null || slamSpot2 == null) {
-                    slamSpot1 = floorAt(tg.getLocation().clone().add(-2.2, 0, 0));
-                    slamSpot2 = floorAt(tg.getLocation().clone().add(2.2, 0, 0));
+                    if (targets().size() > 1) {
+                        LivingEntity tg2 = secondaryTarget();
+                        slamSpot1 = floorAt(tg.getLocation());
+                        slamSpot2 = floorAt((tg2 != null ? tg2 : tg).getLocation());
+                    } else {
+                        slamSpot1 = floorAt(tg.getLocation().clone().add(-2.2, 0, 0));
+                        slamSpot2 = floorAt(tg.getLocation().clone().add(2.2, 0, 0));
+                    }
                 }
                 Location spot1 = slamSpot1;
                 Location spot2 = slamSpot2;
@@ -386,12 +407,14 @@ final class BossJackedPig extends BossFight {
                 restFists();
                 if (at == 14 || at == 32 || (phase >= 2 && at == 48)) {
                     int n = phase >= 3 ? 7 : 5;
+                    LivingEntity tg2 = secondaryTarget();
+                    if (tg2 == null) tg2 = tg;
                     if (left != null && left.alive) {
                         fan(left.pos, aim(left.pos, tg, 0.56, true), n, 58, 0.56, 7, "iron_block", 0.7);
                         sound(Sound.BLOCK_ANVIL_PLACE, 1.1f, 0.9f);
                     }
                     if (right != null && right.alive) {
-                        fan(right.pos, aim(right.pos, tg, 0.56, true), n, 58, 0.56, 7, "anvil", 0.7);
+                        fan(right.pos, aim(right.pos, tg2, 0.56, true), n, 58, 0.56, 7, "anvil", 0.7);
                         sound(Sound.BLOCK_ANVIL_PLACE, 1.1f, 0.8f);
                     }
                     if (fistsAlive() == 0) {
@@ -415,7 +438,13 @@ final class BossJackedPig extends BossFight {
                     sound(Sound.BLOCK_ANVIL_LAND, 1.7f, 0.5f);
                 }
                 if (at == 20 || at == 50) {
-                    circle(floorAt(tg.getLocation()), 2.8, 22, 9, PINK_DUST, null);
+                    List<LivingEntity> ts = targets();
+                    int hits = Math.min(3, ts.size());
+                    int startIdx = at == 20 ? 0 : 1;
+                    for (int i = 0; i < hits; i++) {
+                        LivingEntity target = ts.get(Math.floorMod(startIdx + i, ts.size()));
+                        circle(floorAt(target.getLocation()), 2.8, 22, 9, PINK_DUST, null);
+                    }
                 }
             }
             case "phantom_barrage" -> {
@@ -454,12 +483,17 @@ final class BossJackedPig extends BossFight {
 
     private void fireSkullBurst(LivingEntity tg, int count) {
         Location from = chest();
+        boolean multi = targets().size() > 1;
         Vector base = aim(from, tg, 0.42, false);
         for (int i = 0; i < count; i++) {
+            LivingEntity st = multi ? pickTarget(i) : tg;
+            if (st == null) st = tg;
             double off = count == 1 ? 0 : -36 + 72.0 * i / (count - 1);
-            Vector v = base.clone().rotateAroundY(Math.toRadians(off));
+            Vector dir = multi ? aim(from, st, 0.42, false) : base;
+            Vector v = dir.clone().rotateAroundY(Math.toRadians(off * (multi ? 0.35 : 1.0)));
             Shot s = shoot(from, v, 8, "piglin_head", 0.85);
             s.homing = 0.055;
+            s.homingTarget = st.getUniqueId();
             s.life = 95;
             s.each = sh -> w.spawnParticle(Particle.DUST, sh.loc(), 1, 0.08, 0.08, 0.08, 0,
                     new Particle.DustOptions(CRIMSON, 1.1f));
@@ -529,6 +563,7 @@ final class BossJackedPig extends BossFight {
         double d = Math.max(1.0, amount);
         f.hp -= d;
         dealt.merge(by.getUniqueId(), d, Double::sum);
+        recordThreat(by, d);
         w.playSound(f.pos, Sound.ENTITY_IRON_GOLEM_HURT, 1.1f, 0.85f);
         w.spawnParticle(Particle.DAMAGE_INDICATOR, f.pos, (int) Math.min(8, d / 2), 0.35, 0.35, 0.35, 0.1);
         if (f.hitbox != null && f.hitbox.isValid()) {

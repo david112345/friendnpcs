@@ -554,6 +554,7 @@ bosses:
   pig-iron-blocks-to-fight: 8 # Jacked Pig's arena rematch cost
   keep-inventory: true       # dying in a boss fight keeps your inventory and XP (nothing drops)
   armor-wears: false         # false: armor takes no durability damage during a boss fight (their hits would shred it)
+  empty-grace-seconds: 20    # seconds a boss waits in an empty arena before ending the fight (0 = end immediately)
   health: 2400               # boss health for one player; +70% for each extra player
   damage-multiplier: 1.0     # scale all boss damage
   unique-chance: 0.33        # chance of the unique drop after your first win (the first win always drops it)

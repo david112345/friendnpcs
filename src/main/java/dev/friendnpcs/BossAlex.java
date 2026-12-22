@@ -86,7 +86,8 @@ final class BossAlex extends BossFight {
                 if (at == 0) say(pick("it's raining Zyn", "free pouches! (they're not free)", "cool mint or nothing"));
                 int every = phase == 3 ? 3 : 5;
                 if (at % every == 0 && at < 70) {
-                    Location spot = rng().nextDouble() < 0.4 ? floorAt(tg.getLocation()) : randomSpot(1);
+                    LivingEntity rt = randomTarget();
+                    Location spot = rng().nextDouble() < 0.45 && rt != null ? floorAt(rt.getLocation()) : randomSpot(1);
                     int warn = 22;
                     circle(spot, 1.8, warn, 9, ORANGE, null);
                     // the tin itself, falling to land just as the circle goes off
@@ -98,14 +99,19 @@ final class BossAlex extends BossFight {
             case "buzz" -> {
                 hoverNear(tg, 6, 2.5, 0.15);
                 if (at == 0) say(pick("*pops a fat snus* the buzz is coming for you", "you ever had a 50mg? you're about to", "head rush. for YOU."));
-                if (at == 10 || at == 30 || (phase >= 2 && at == 50)) buzzCloud(tg);
+                if (at == 10 || at == 30 || (phase >= 2 && at == 50)) {
+                    LivingEntity bt = pickTarget(at / 20);
+                    buzzCloud(bt != null ? bt : tg);
+                }
             }
             case "chips" -> {
                 hoverNear(tg, 6, 2, 0.18);
                 if (at % 20 == 5) {
+                    LivingEntity ct = pickTarget(at / 20);
+                    if (ct == null) ct = tg;
                     Location from = chest();
                     int n = phase == 1 ? 5 : 7;
-                    fan(from, aim(from, tg, 0.55, false), n, 70, 0.55, 6, "emerald", 0.6);
+                    fan(from, aim(from, ct, 0.55, false), n, 70, 0.55, 6, "emerald", 0.6);
                     sound(Sound.ENTITY_ITEM_PICKUP, 1.5f, 0.6f);
                 }
             }
@@ -168,12 +174,15 @@ final class BossAlex extends BossFight {
                     s.life = 200;
                 }
                 if (at >= 40 && at % 3 == 0) {
-                    for (Shot s : deck) {
+                    for (int i = 0; i < deck.size(); i++) {
+                        Shot s = deck.get(i);
                         if (s.dmg > 0) continue;
+                        LivingEntity ct = pickTarget(i);
+                        if (ct == null) ct = tg;
                         s.dmg = 6;
                         s.pierce = false;
                         s.life = 80;
-                        s.v = aim(s.loc(), tg, 0.85, true);
+                        s.v = aim(s.loc(), ct, 0.85, true);
                         sound(Sound.ITEM_BOOK_PAGE_TURN, 1.5f, 1.5f);
                         break;
                     }
@@ -183,9 +192,11 @@ final class BossAlex extends BossFight {
                 int a = at % 37;
                 if (a == 0) {
                     if (at == 0) say("ALL IN.");
-                    Vector d = tg.getLocation().toVector().subtract(pos.toVector()).setY(0);
+                    LivingEntity dt = pickTarget(at / 37);
+                    if (dt == null) dt = tg;
+                    Vector d = dt.getLocation().toVector().subtract(pos.toVector()).setY(0);
                     if (d.lengthSquared() < 0.01) d = new Vector(1, 0, 0);
-                    dashTo = tg.getLocation().clone().add(d.normalize().multiply(5));
+                    dashTo = dt.getLocation().clone().add(d.normalize().multiply(5));
                     dashTo.setY(floorY + 0.3);
                 }
                 if (dashTo == null) return;
@@ -211,6 +222,7 @@ final class BossAlex extends BossFight {
         Shot s = shoot(from, v, 0, null, 0);
         s.life = 160;
         s.homing = 0.03;
+        s.homingTarget = tg.getUniqueId();
         s.each = sh -> {
             w.spawnParticle(Particle.DUST, sh.loc(), 12, 1.0, 0.6, 1.0, 0,
                     new Particle.DustOptions(ORANGE, 2.5f));

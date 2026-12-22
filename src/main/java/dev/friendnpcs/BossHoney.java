@@ -113,9 +113,11 @@ final class BossHoney extends BossFight {
                 hoverNear(tg, 6.5, 2.5, 0.17);
                 if (at == 0) say(pick("Fresh from the comb, baby.", "Catch these. Sticky on purpose.", "Wax on, dodge off."));
                 if (at % 18 == 5) {
+                    LivingEntity ct = pickTarget(at / 18);
+                    if (ct == null) ct = tg;
                     Location from = chest();
                     int n = phase == 1 ? 5 : phase == 2 ? 7 : 9;
-                    fan(from, aim(from, tg, 0.52, phase >= 2), n, 65, 0.52, 6, "honeycomb", 0.65);
+                    fan(from, aim(from, ct, 0.52, phase >= 2), n, 65, 0.52, 6, "honeycomb", 0.65);
                     sound(Sound.BLOCK_BEEHIVE_WORK, 1.4f, 1.0f);
                 }
             }
@@ -124,7 +126,8 @@ final class BossHoney extends BossFight {
                 if (at == 0) say(pick("Dripping slow... watch your step.", "It clings. Like me.", "Don't get stuck now."));
                 int every = phase == 3 ? 10 : 14;
                 if (at % every == 0 && at < 70) {
-                    Location spot = rng().nextDouble() < 0.55 ? floorAt(tg.getLocation()) : randomSpot(1.5);
+                    LivingEntity rt = randomTarget();
+                    Location spot = rng().nextDouble() < 0.55 && rt != null ? floorAt(rt.getLocation()) : randomSpot(1.5);
                     double r = phase == 3 ? 2.6 : 2.2;
                     circle(spot, r, 24, 8, AMBER, () -> {
                         w.spawnParticle(Particle.FALLING_HONEY, spot.clone().add(0, 0.6, 0), 30, r * 0.6, 0.3, r * 0.6, 0);
@@ -197,16 +200,24 @@ final class BossHoney extends BossFight {
                     sound(Sound.BLOCK_BEEHIVE_DRIP, 1.5f, 0.9f + rng().nextFloat() * 0.4f);
                 }
                 if (at % 25 == 10) {
-                    circle(floorAt(tg.getLocation()), 2.3, 22, 9, DARK_HONEY, null);
+                    List<LivingEntity> ts = targets();
+                    int hits = Math.min(3, ts.size());
+                    int startIdx = at / 25;
+                    for (int i = 0; i < hits; i++) {
+                        LivingEntity target = ts.get(Math.floorMod(startIdx + i, ts.size()));
+                        circle(floorAt(target.getLocation()), 2.3, 22, 9, DARK_HONEY, null);
+                    }
                 }
             }
             case "royal_charge" -> {
                 int a = at % 37;
                 if (a == 0) {
                     if (at == 0) say("Coming through! Try not to stick!");
-                    Vector d = tg.getLocation().toVector().subtract(pos.toVector()).setY(0);
+                    LivingEntity dt = pickTarget(at / 37);
+                    if (dt == null) dt = tg;
+                    Vector d = dt.getLocation().toVector().subtract(pos.toVector()).setY(0);
                     if (d.lengthSquared() < 0.01) d = new Vector(1, 0, 0);
-                    chargeTo = tg.getLocation().clone().add(d.normalize().multiply(6));
+                    chargeTo = dt.getLocation().clone().add(d.normalize().multiply(6));
                     chargeTo.setY(floorY + 0.4);
                 }
                 if (chargeTo == null) return;
@@ -233,12 +244,14 @@ final class BossHoney extends BossFight {
             w.spawnParticle(Particle.DRIPPING_HONEY, pos.clone().add(0, scale * 1.4, 0), 3, 0.6, 0.3, 0.6, 0);
         }
         if (t % 20 == 0) {
-            LivingEntity tg = target();
             for (Entity e : adds) {
                 if (e instanceof Bee bee && bee.isValid()) {
                     bee.setHasStung(false);
                     bee.setAnger(200);
-                    if (tg != null && bee.getTarget() == null) bee.setTarget(tg);
+                    if (bee.getTarget() == null || !isFighter(bee.getTarget())) {
+                        LivingEntity bt = spreadAddTarget(bee);
+                        if (bt != null) bee.setTarget(bt);
+                    }
                 }
             }
         }

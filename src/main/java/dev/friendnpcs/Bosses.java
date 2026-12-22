@@ -805,8 +805,12 @@ public final class Bosses implements Listener {
         e.setCancelled(true);
         if (by == null) return;
         if (!f.isFighter(by)) {
-            by.sendActionBar(Component.text("Get in the arena to fight.", NamedTextColor.GRAY));
-            return;
+            if (f.canJoin(by)) {
+                f.join(by);
+            } else {
+                by.sendActionBar(Component.text("Get in the arena to fight.", NamedTextColor.GRAY));
+                return;
+            }
         }
         f.hitBody(by, hit, e.getDamage());
     }
@@ -818,8 +822,10 @@ public final class Bosses implements Listener {
             Entity tg = e.getTarget();
             if (tg == null || !f.isFighter(tg)) {
                 e.setCancelled(true);
-                LivingEntity want = f.target();
-                if (want != null && e.getEntity() instanceof Mob m && want.getWorld() == m.getWorld()) m.setTarget(want);
+                if (e.getEntity() instanceof Mob m) {
+                    LivingEntity want = f.spreadAddTarget(m);
+                    if (want != null && want.getWorld() == m.getWorld()) m.setTarget(want);
+                }
             }
             return;
         }
@@ -886,10 +892,15 @@ public final class Bosses implements Listener {
         String by = lastHitBy.remove(p.getUniqueId());
         boolean bossDeath = by != null || wasRecentFighter(p);
         recentFighters.remove(p.getUniqueId());
+        boolean teammatesRemain = false;
+        int graceSecs = 0;
         for (BossFight f : fights.values()) {
             if (f.isFighter(p) || f.everFought().contains(p.getUniqueId())) {
                 bossDeath = true;
                 f.leave(p, null);
+                f.refreshFighters();
+                if (!f.players().isEmpty()) teammatesRemain = true;
+                else graceSecs = Math.max(graceSecs, f.emptyGraceSeconds());
             }
         }
         if (!bossDeath) return;
@@ -905,8 +916,13 @@ public final class Bosses implements Listener {
             }, 30L);
         }
         if (by != null) e.deathMessage(Component.text(p.getName() + " was destroyed by " + by, NamedTextColor.RED));
+        String castMsg = teammatesRemain
+                ? "You are cast from the ring \u2014 your teammates fight on! Run back in to rejoin."
+                : graceSecs > 0
+                    ? "You are cast from the ring \u2014 return within " + graceSecs + "s to keep the fight alive."
+                    : "You are cast from the ring.";
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (p.isOnline()) p.sendMessage(Component.text("You are cast from the ring.", NamedTextColor.GRAY));
+            if (p.isOnline()) p.sendMessage(Component.text(castMsg, NamedTextColor.GRAY));
         }, 20L);
     }
 

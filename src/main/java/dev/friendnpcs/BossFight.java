@@ -101,6 +101,9 @@ abstract class BossFight {
     private String lastMove;
     private UUID targetId;
     private long retargetAt;
+    private long lastSwitchAt;
+    private final Map<UUID, Double> threat = new HashMap<>();
+    private int emptyTicks;
     protected int startCountdown = 100;
     protected Float overrideYaw = null;
     private long titleHoldUntilMs;
@@ -108,6 +111,18 @@ abstract class BossFight {
 
     static boolean hurting() {
         return hurting;
+    }
+
+    int emptyGraceSeconds() {
+        return Math.max(0, plugin.getConfig().getInt("bosses.empty-grace-seconds", 20));
+    }
+
+    private int emptyGraceTicks() {
+        return emptyGraceSeconds() * 20;
+    }
+
+    /** Called every tick while waiting for challengers to re-enter during the grace window. */
+    protected void onWaitingTick() {
     }
 
     protected BossFight(FriendNPCsPlugin plugin, Bosses bosses, Friend friend, Location center, double radius, UUID starter) {
@@ -277,6 +292,15 @@ abstract class BossFight {
     void tick() {
         if (ended) return;
         if (startCountdown > 0) {
+            refreshFighters();
+            if (fighters.isEmpty() && dummy == null) {
+                handleEmptyArena(true);
+                return;
+            }
+            if (emptyTicks > 0) {
+                emptyTicks = 0;
+                bar.name(title());
+            }
             startCountdown--;
             if (startCountdown % 20 == 0 && startCountdown > 0) {
                 for (Player p : players()) {
@@ -286,8 +310,6 @@ abstract class BossFight {
             }
             w.spawnParticle(Particle.PORTAL, center.clone().add(0, 3, 0), 30, 1, 1.5, 1, 0.3);
             if (startCountdown == 0) spawnBody();
-            refreshFighters();
-            if (fighters.isEmpty() && dummy == null) end(false);
             return;
         }
         if (body == null || !body.isValid()) {
@@ -295,10 +317,31 @@ abstract class BossFight {
             return;
         }
         t++;
-        if (t % 10 == 0) refreshFighters();
+        if (t % 10 == 0 || fighters.isEmpty() || emptyTicks > 0) refreshFighters();
         if (fighters.isEmpty() && (dummy == null || !dummy.isValid())) {
-            end(false);
+            handleEmptyArena(false);
             return;
+        }
+        if (emptyTicks > 0) {
+            emptyTicks = 0;
+            rest = 20;
+            updateBarName();
+            for (Entity e : adds) {
+                if (e instanceof Mob m && m.isValid()) {
+                    LivingEntity want = spreadAddTarget(m);
+                    if (want != null) m.setTarget(want);
+                }
+            }
+            say(pick("Back for more?", "Not done yet?", "Who's next?"));
+        }
+        if (t % 20 == 0) threat.replaceAll((k, v) -> v * 0.85);
+        if (t % 40 == 0) {
+            for (Entity e : adds) {
+                if (e instanceof Mob m && m.isValid() && (m.getTarget() == null || !isFighter(m.getTarget()))) {
+                    LivingEntity want = spreadAddTarget(m);
+                    if (want != null) m.setTarget(want);
+                }
+            }
         }
         if (invuln > 0) invuln--;
 
@@ -361,8 +404,76 @@ abstract class BossFight {
         // bar
         bar.progress((float) Math.max(0, Math.min(1, hp / maxHp)));
         if (t % 20 == 0) {
-            bar.name(title().append(Component.text("  " + (int) Math.ceil(hp) + " / " + (int) maxHp
-                    + (shielded ? "  (shielded)" : ""), NamedTextColor.GRAY).decoration(TextDecoration.BOLD, false)));
+            updateBarName();
+        }
+    }
+
+    private void updateBarName() {
+        bar.name(title().append(Component.text("  " + (int) Math.ceil(hp) + " / " + (int) maxHp
+                + (shielded ? "  (shielded)" : ""), NamedTextColor.GRAY).decoration(TextDecoration.BOLD, false)));
+    }
+
+    private void handleEmptyArena(boolean countdown) {
+        int grace = emptyGraceTicks();
+        if (grace <= 0) {
+            end(false);
+            return;
+        }
+        if (emptyTicks == 0) {
+            for (Hazard h : hazards) h.remove();
+            hazards.clear();
+            for (Hazard h : newHazards) h.remove();
+            newHazards.clear();
+            move = null;
+            dashing = false;
+            rest = 20;
+            overrideYaw = null;
+            targetId = null;
+            for (Entity e : adds) {
+                if (e instanceof Mob m && m.isValid()) m.setTarget(null);
+            }
+        }
+        emptyTicks++;
+        if (!countdown && body != null && body.isValid()) {
+            glide(center.clone().add(0, 3.5 + Math.sin(emptyTicks / 15.0) * 0.4, 0), 0.25);
+            clampPos();
+            Player near = null;
+            double best = Math.pow(radius + 36, 2);
+            for (Player p : w.getPlayers()) {
+                double d = p.getLocation().distanceSquared(center);
+                if (d <= best) {
+                    best = d;
+                    near = p;
+                }
+            }
+            float yaw = near != null ? yawTo(pos, near.getLocation()) : body.getLocation().getYaw();
+            Location to = pos.clone();
+            to.setYaw(yaw);
+            to.setPitch(0);
+            body.teleport(to);
+            onWaitingTick();
+            adds.removeIf(e -> !e.isValid());
+            for (Entity e : adds) {
+                if (e.getLocation().distanceSquared(center) > Math.pow(radius - 2, 2)) e.teleport(center.clone().add(0, 2, 0));
+            }
+        }
+        if (emptyTicks % 20 == 1) {
+            int secs = Math.max(1, (grace - emptyTicks + 19) / 20);
+            bar.name(title().append(Component.text("  Waiting for challengers... " + secs + "s",
+                    NamedTextColor.YELLOW).decoration(TextDecoration.BOLD, false)));
+            double reach = Math.pow(radius + 36, 2);
+            for (Player p : w.getPlayers()) {
+                if (everFought.contains(p.getUniqueId()) || p.getLocation().distanceSquared(center) <= reach) {
+                    p.showBossBar(bar);
+                    if (!p.isDead()) {
+                        p.sendActionBar(Component.text("Re-enter " + friend.name() + "'s arena within "
+                                + secs + "s to continue the fight!", NamedTextColor.YELLOW));
+                    }
+                }
+            }
+        }
+        if (emptyTicks >= grace) {
+            end(false);
         }
     }
 
@@ -384,6 +495,7 @@ abstract class BossFight {
 
     /** Forces a move now (used by scripts and the admin test command). */
     void startMove(Move m) {
+        rotateTarget();
         move = m.name();
         lastMove = m.name();
         moveAt = 0;
@@ -429,7 +541,11 @@ abstract class BossFight {
     boolean inArena(Location l) {
         if (l.getWorld() != w) return false;
         double dx = l.getX() - center.getX(), dz = l.getZ() - center.getZ();
-        return dx * dx + dz * dz <= (radius + 2) * (radius + 2) && l.getY() > floorY - 4 && l.getY() < floorY + 28;
+        return dx * dx + dz * dz <= (radius + 4) * (radius + 4) && l.getY() > floorY - 4 && l.getY() < floorY + 28;
+    }
+
+    boolean canJoin(Player p) {
+        return p != null && !p.isDead() && fightable(p) && inArena(p.getLocation());
     }
 
     void join(Player p) {
@@ -446,6 +562,22 @@ abstract class BossFight {
         everFought.add(p.getUniqueId());
     }
 
+    private void onFighterRemoved(UUID id, Player p) {
+        threat.remove(id);
+        if (p != null) bosses.markRecentFighter(p);
+        if (id.equals(targetId)) {
+            targetId = null;
+            retargetAt = 0;
+        }
+        if (p != null) {
+            for (Entity e : adds) {
+                if (e instanceof Mob m && m.isValid() && p.equals(m.getTarget())) {
+                    m.setTarget(spreadAddTarget(m));
+                }
+            }
+        }
+    }
+
     void leave(Player p, String why) {
         bosses.markRecentFighter(p);
         if (fighters.remove(p.getUniqueId())) {
@@ -453,28 +585,35 @@ abstract class BossFight {
             watchers.remove(p.getUniqueId());
             if (why != null) p.sendMessage(Component.text(why, NamedTextColor.GRAY));
         }
+        onFighterRemoved(p.getUniqueId(), p);
     }
 
-    private void refreshFighters() {
+    void refreshFighters() {
         for (Iterator<UUID> it = fighters.iterator(); it.hasNext(); ) {
-            Player p = Bukkit.getPlayer(it.next());
+            UUID id = it.next();
+            Player p = Bukkit.getPlayer(id);
             if (p == null || p.isDead() || !inArena(p.getLocation())) {
                 it.remove();
                 if (p != null && !p.isDead()) {
                     p.hideBossBar(bar);
                     p.sendMessage(Component.text("Beyond the chalk line, " + friend.name() + " waits.", NamedTextColor.GRAY));
                 }
+                onFighterRemoved(id, p);
             }
         }
         for (Player p : w.getPlayers()) {
             if (!p.isDead() && fightable(p) && inArena(p.getLocation())) join(p);
         }
         // anyone standing in the arena sees the bar, even in creative/spectator where the boss ignores them
+        double graceReach = Math.pow(radius + 36, 2);
         for (Iterator<UUID> it = watchers.iterator(); it.hasNext(); ) {
-            Player p = Bukkit.getPlayer(it.next());
-            if (p == null || !inArena(p.getLocation())) {
+            UUID id = it.next();
+            Player p = Bukkit.getPlayer(id);
+            boolean keepForGrace = emptyTicks > 0 && p != null && p.getWorld() == w
+                    && (everFought.contains(id) || p.getLocation().distanceSquared(center) <= graceReach);
+            if (p == null || (!inArena(p.getLocation()) && !keepForGrace)) {
                 it.remove();
-                if (p != null && !fighters.contains(p.getUniqueId())) p.hideBossBar(bar);
+                if (p != null && !fighters.contains(id)) p.hideBossBar(bar);
             }
         }
         for (Player p : w.getPlayers()) {
@@ -505,18 +644,132 @@ abstract class BossFight {
         return l;
     }
 
-    /** The current target: kept for a few seconds, then picked again. */
+    /** Threat-weighted rotating target: avoids locking onto one player in multiplayer. */
     LivingEntity target() {
         List<LivingEntity> ts = targets();
         if (ts.isEmpty()) return null;
+        if (ts.size() == 1) {
+            LivingEntity only = ts.get(0);
+            targetId = only.getUniqueId();
+            return only;
+        }
         LivingEntity cur = null;
         for (LivingEntity e : ts) if (e.getUniqueId().equals(targetId)) cur = e;
         if (cur == null || t >= retargetAt) {
-            cur = ts.get(ThreadLocalRandom.current().nextInt(ts.size()));
+            cur = pickNextTarget(ts, cur == null ? null : cur.getUniqueId());
             targetId = cur.getUniqueId();
-            retargetAt = t + 120;
+            retargetAt = t + 65;
+            lastSwitchAt = t;
         }
         return cur;
+    }
+
+    private LivingEntity pickNextTarget(List<LivingEntity> ts, UUID exclude) {
+        List<LivingEntity> pool = new ArrayList<>();
+        for (LivingEntity e : ts) {
+            if (exclude == null || !e.getUniqueId().equals(exclude)) pool.add(e);
+        }
+        if (pool.isEmpty()) pool = ts;
+        double total = 0;
+        double[] weights = new double[pool.size()];
+        for (int i = 0; i < pool.size(); i++) {
+            double wgt = 1.0 + Math.min(2.5, threat.getOrDefault(pool.get(i).getUniqueId(), 0.0) / 30.0);
+            weights[i] = wgt;
+            total += wgt;
+        }
+        double roll = ThreadLocalRandom.current().nextDouble(total);
+        for (int i = 0; i < pool.size(); i++) {
+            roll -= weights[i];
+            if (roll <= 0) return pool.get(i);
+        }
+        return pool.get(pool.size() - 1);
+    }
+
+    void rotateTarget() {
+        List<LivingEntity> ts = targets();
+        if (ts.size() <= 1 || t < lastSwitchAt + 35) return;
+        LivingEntity next = pickNextTarget(ts, targetId);
+        targetId = next.getUniqueId();
+        retargetAt = t + 65;
+        lastSwitchAt = t;
+    }
+
+    protected void recordThreat(Player by, double amount) {
+        if (by == null || amount <= 0) return;
+        threat.merge(by.getUniqueId(), amount, Double::sum);
+        if (targets().size() > 1 && !by.getUniqueId().equals(targetId) && t >= lastSwitchAt + 40) {
+            double curThreat = targetId == null ? 0.0 : threat.getOrDefault(targetId, 0.0);
+            if (threat.getOrDefault(by.getUniqueId(), 0.0) >= Math.max(12.0, curThreat * 1.35)) {
+                targetId = by.getUniqueId();
+                retargetAt = t + 70;
+                lastSwitchAt = t;
+                threat.replaceAll((k, v) -> v * 0.45);
+            }
+        }
+    }
+
+    LivingEntity pickTarget(int index) {
+        List<LivingEntity> ts = targets();
+        if (ts.isEmpty()) return null;
+        return ts.get(Math.floorMod(index, ts.size()));
+    }
+
+    LivingEntity randomTarget() {
+        List<LivingEntity> ts = targets();
+        if (ts.isEmpty()) return null;
+        return ts.get(rng().nextInt(ts.size()));
+    }
+
+    LivingEntity secondaryTarget() {
+        List<LivingEntity> ts = targets();
+        if (ts.isEmpty()) return null;
+        if (ts.size() == 1) return target();
+        List<LivingEntity> others = new ArrayList<>();
+        for (LivingEntity e : ts) {
+            if (!e.getUniqueId().equals(targetId)) others.add(e);
+        }
+        if (others.isEmpty()) return target();
+        return others.get(Math.floorMod((int) (t / 60), others.size()));
+    }
+
+    LivingEntity nearestTarget(Location from) {
+        LivingEntity best = null;
+        double bestD = Double.MAX_VALUE;
+        for (LivingEntity e : targets()) {
+            if (e.getWorld() != from.getWorld()) continue;
+            double d = e.getLocation().distanceSquared(from);
+            if (d < bestD) {
+                bestD = d;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    LivingEntity spreadAddTarget(Mob mob) {
+        List<LivingEntity> ts = targets();
+        if (ts.isEmpty()) return null;
+        if (ts.size() == 1) return ts.get(0);
+        Map<UUID, Integer> counts = new HashMap<>();
+        for (Entity e : adds) {
+            if (e == mob || !(e instanceof Mob m) || !m.isValid()) continue;
+            LivingEntity mt = m.getTarget();
+            if (mt != null) counts.merge(mt.getUniqueId(), 1, Integer::sum);
+        }
+        Location from = mob.getLocation();
+        LivingEntity best = null;
+        int bestCount = Integer.MAX_VALUE;
+        double bestDist = Double.MAX_VALUE;
+        for (LivingEntity e : ts) {
+            int c = counts.getOrDefault(e.getUniqueId(), 0);
+            double d = e.getWorld() == from.getWorld() ? e.getLocation().distanceSquared(from) : Double.MAX_VALUE;
+            if (c < bestCount || (c == bestCount && d < bestDist)) {
+                bestCount = c;
+                bestDist = d;
+                best = e;
+            }
+        }
+        return best;
     }
 
     // ================================================================ taking damage
@@ -536,6 +789,7 @@ abstract class BossFight {
         double d = Math.max(1, amount) * damageTaken * (phase == 3 ? 0.85 : 1);
         hp -= d;
         dealt.merge(by.getUniqueId(), d, Double::sum);
+        recordThreat(by, d);
         body.playHurtAnimation(0);
         w.playSound(pos, Sound.ENTITY_PLAYER_HURT, 1f, 0.7f);
         w.spawnParticle(Particle.DAMAGE_INDICATOR, pos.clone().add(0, scale * 1.2, 0), (int) Math.min(10, d / 2), 0.4, 0.4, 0.4, 0.1);
@@ -704,6 +958,7 @@ abstract class BossFight {
     final class Shot implements Hazard {
         Vector p, v;
         double r, dmg, homing, gravity;
+        UUID homingTarget;
         int life;
         boolean pierce;
         ItemDisplay e;
@@ -739,7 +994,19 @@ abstract class BossFight {
         public boolean tick() {
             age++;
             if (homing > 0) {
-                LivingEntity tg = target();
+                LivingEntity tg = null;
+                if (homingTarget != null) {
+                    for (LivingEntity cand : targets()) {
+                        if (cand.getUniqueId().equals(homingTarget)) {
+                            tg = cand;
+                            break;
+                        }
+                    }
+                }
+                if (tg == null) {
+                    tg = nearestTarget(loc());
+                    if (tg != null) homingTarget = tg.getUniqueId();
+                }
                 if (tg != null) {
                     double speed = v.length();
                     Vector want = bodyCenter(tg).toVector().subtract(p).normalize().multiply(speed);
@@ -935,7 +1202,7 @@ abstract class BossFight {
             e.setRemoveWhenFarAway(false);
             if (setup != null) setup.accept(e);
         });
-        LivingEntity tg = target();
+        LivingEntity tg = spreadAddTarget(m);
         if (tg != null) m.setTarget(tg);
         w.spawnParticle(Particle.POOF, at, 15, 0.3, 0.5, 0.3, 0.02);
         adds.add(m);

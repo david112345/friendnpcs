@@ -88,12 +88,15 @@ final class BossLuke extends BossFight {
                 if (at == 0) say(pick("aimbot on.", "headshot.", "don't move. it's easier"));
                 int every = phase == 3 ? 10 : 15;
                 if (at % every == 5) {
+                    LivingEntity bt = pickTarget(at / 4);
+                    if (bt == null) bt = tg;
+                    LivingEntity aimTg = bt;
                     for (int i = 0; i < 3; i++) {
                         int d = i;
                         bosses.later(d * 2L, () -> {
                             if (ended) return;
                             Location from = eye();
-                            shoot(from, aim(from, tg, 1.0, true), 6, "arrow", 0.6);
+                            shoot(from, aim(from, aimTg, 1.0, true), 6, "arrow", 0.6);
                             sound(Sound.ENTITY_ARROW_SHOOT, 1.2f, 1.6f);
                         });
                     }
@@ -111,9 +114,11 @@ final class BossLuke extends BossFight {
                 int hops = phase == 3 ? 2 : 1;
                 int len = 50 / hops, a = at % len;
                 if (a == 0) {
-                    Vector back = tg.getLocation().getDirection().setY(0);
+                    LivingEntity bt = pickTarget(at / Math.max(1, len));
+                    if (bt == null) bt = tg;
+                    Vector back = bt.getLocation().getDirection().setY(0);
                     if (back.lengthSquared() < 0.01) back = new Vector(0, 0, 1);
-                    blink = tg.getLocation().clone().subtract(back.normalize().multiply(3));
+                    blink = bt.getLocation().clone().subtract(back.normalize().multiply(3));
                     blink.setY(floorY);
                     say(pick("*lag spike*", "*teleports*", "packet loss lol"));
                 }
@@ -141,10 +146,12 @@ final class BossLuke extends BossFight {
             case "killstreak" -> {
                 int a = at % 27;
                 if (a == 0) {
+                    LivingEntity dt = pickTarget(at / 27);
+                    if (dt == null) dt = tg;
                     dashFrom = pos.clone();
-                    Vector d = tg.getLocation().toVector().subtract(pos.toVector()).setY(0);
+                    Vector d = dt.getLocation().toVector().subtract(pos.toVector()).setY(0);
                     if (d.lengthSquared() < 0.01) d = new Vector(1, 0, 0);
-                    dashTo = tg.getLocation().clone().add(d.normalize().multiply(4));
+                    dashTo = dt.getLocation().clone().add(d.normalize().multiply(4));
                     dashTo.setY(floorY + 0.5);
                     if (at == 0) say(pick("killstreak.", "triple kill incoming", "I'm cracked"));
                 }
@@ -222,6 +229,7 @@ final class BossLuke extends BossFight {
     void always() {
         if (clones.isEmpty()) return;
         boolean expired = t > clonesUntil;
+        int idx = 0;
         for (var it = clones.iterator(); it.hasNext(); ) {
             Mannequin c = it.next();
             if (!c.isValid() || expired) {
@@ -233,7 +241,8 @@ final class BossLuke extends BossFight {
                 it.remove();
                 continue;
             }
-            LivingEntity tg = target();
+            LivingEntity tg = pickTarget(idx + (int) (t / 60));
+            idx++;
             if (tg == null) continue;
             Location l = c.getLocation();
             l.setYaw(yawTo(l, tg.getLocation()));
