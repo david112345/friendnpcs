@@ -382,3 +382,15 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   and `GhostCurse` translucency (all server-side mechanics verified on live Paper 26.4 test server).
 - The user's server config.yml still has old default text (e.g. Derek's "the boys" line); tell
   them when a change only lands in fresh configs.
+
+### Rule: characters diverge (user, 2026-12-22)
+- "each character needs to diverge significantly from thet last, whether its bossfights, discovery or items." Anything per
+  character gets its own mechanic, pacing and rewards. Never one system with seven colour schemes.
+- `FinisherRide.java`: one ride per friend, played at the start of a finisher or at tick 276 (before the encore; `Scene.gap` =
+  ride + encore ticks). It runs high above the victim in the same world (no loading screen). Scenery is block displays that each
+  get ONE long teleport (`teleportDuration` up to 58) and the client glides them. Set the duration on the spawn tick and teleport a
+  tick later: the server sends a move before changed metadata, so changing both at once uses the old duration.
+- Rewards: `Bosses.friendLoot` (each friend pays in their own stuff), brawls pay per player via `brawlReward`.
+- Boss health stays as is (900 brawl, +70% per extra player): the user said 1500 is fine once they knew why.
+- Cash game bots are "a happy medium" on request: in self-play about half of hands see a flop, ~25 all-ins per 100 hands.
+  `/friends pokertest` prints fold/call/raise rates; compare before and after touching `Style`.

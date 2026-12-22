@@ -35,6 +35,19 @@ final class BossLoot {
         };
     }
 
+    /** What they pay out besides the unique, for the fight offer. */
+    static String signature(String friend) {
+        return switch (friend) {
+            case "luke" -> "tokens, two maxed enchanted books, a stack of XP bottles";
+            case "alex" -> "tokens, emerald and gold blocks (he flips a coin: triple or not)";
+            case "derek" -> "tokens, extra diamonds, cologne";
+            case "cooper" -> "tokens, a stack of golden carrots, golden apples";
+            case "honeykeeper" -> "Golden Nectar, honey blocks, enchanted golden apples";
+            case "jackedpig" -> "steroids, ancient debris, iron blocks";
+            default -> "tokens, totems of undying, brownies";
+        };
+    }
+
     static String epithet(String friend) {
         return switch (friend) {
             case "luke" -> "the Tryhard";

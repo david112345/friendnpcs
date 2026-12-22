@@ -627,9 +627,7 @@ public final class Bosses implements Listener {
         lines.add(Component.text("Everyone standing in the arena fights. More people, more health.", NamedTextColor.GRAY));
         lines.add(Component.text("Die or leave the arena and you're out. Armor helps a little. Dodging helps a lot.", NamedTextColor.GRAY));
         lines.add(Component.text("Drops: " + BossLoot.uniqueName(f.id) + " (always the first win), "
-                + (isHoney ? "Golden Nectar, Honey Blocks"
-                : isPig ? "Anabolic Steroids"
-                : "tokens") + ", diamonds, netherite.", NamedTextColor.GOLD));
+                + BossLoot.signature(f.id) + ", diamonds, netherite ingots, an enchanted golden apple.", NamedTextColor.GOLD));
         int wins = plugin.data().getInt("boss." + f.id + ".wins." + p.getUniqueId(), 0);
         if (wins > 0) lines.add(Component.text("You've beaten " + f.name() + " " + wins + "x.", NamedTextColor.GREEN));
         List<ActionButton> buttons = new ArrayList<>();
@@ -786,7 +784,7 @@ public final class Bosses implements Listener {
                 at = back;
             }
             if (won) {
-                p.giveExp(150);
+                brawlReward(f, p);
                 p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
                 p.showTitle(net.kyori.adventure.title.Title.title(Component.text("VICTORY", NamedTextColor.GOLD),
                         Component.text(f.friend.name() + " is down", NamedTextColor.GRAY)));
@@ -797,9 +795,99 @@ public final class Bosses implements Listener {
         if (won && first != null) f.friend.beaten(first, at);
     }
 
+    /** bosses.reward-multiplier: scales diamonds, netherite, apples, tokens and XP (never the unique). */
+    private int scaled(int n) {
+        return Math.max(1, (int) Math.round(n * Math.max(0, plugin.getConfig().getDouble("bosses.reward-multiplier", 1.0))));
+    }
+
+    /**
+     * What only this one carries, and nobody pays out like anybody else: Luke drops maxed books, Alex flips a coin over
+     * the pile, Derek hands over diamonds, Cooper feeds you, Landon keeps you alive, and so on. {@code big} = an arena win.
+     */
+    private String friendLoot(List<ItemStack> loot, Friend f, boolean big) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        int k = big ? 2 : 1;
+        if (!f.id.equals(HoneyKeeper.ID) && !f.id.equals(JackedPig.ID)) {
+            for (int i = 0, n = scaled(big ? 8 : 3); i < n; i++) loot.add(Items.create(f.tokenItem()));
+        }
+        switch (f.id) {
+            case "luke" -> {
+                for (int i = 0; i < k; i++) loot.add(maxedBook(r));
+                loot.add(new ItemStack(Material.EXPERIENCE_BOTTLE, Math.min(64, scaled(32 * k))));
+                loot.add(Items.create(Items.Kind.GAMER_FUEL, scaled(2 * k)));
+                return k == 1 ? "a maxed enchanted book and 32 bottles of XP" : "two maxed enchanted books and a stack of XP";
+            }
+            case "alex" -> {
+                boolean heads = r.nextBoolean();
+                int n = heads ? 3 : 1;
+                loot.add(new ItemStack(Material.EMERALD_BLOCK, Math.min(64, scaled(6 * k * n))));
+                loot.add(new ItemStack(Material.GOLD_BLOCK, Math.min(64, scaled(4 * k * n))));
+                return heads ? "he flipped you for it and you won. TRIPLE: " + scaled(6 * k * n) + " emerald blocks" : "he flipped you for triple and you lost. "
+                        + scaled(6 * k) + " emerald blocks";
+            }
+            case "derek" -> {
+                loot.add(new ItemStack(Material.DIAMOND, Math.min(64, scaled(14 * k))));
+                loot.add(Items.create(Items.Kind.COLOGNE, scaled(2 * k)));
+                return "the diamonds he was saving for somebody, and his cologne";
+            }
+            case "cooper" -> {
+                loot.add(new ItemStack(Material.GOLDEN_CARROT, Math.min(64, scaled(32 * k))));
+                loot.add(new ItemStack(Material.GOLDEN_APPLE, scaled(6 * k)));
+                loot.add(new ItemStack(Material.BONE_BLOCK, Math.min(64, scaled(16 * k))));
+                return "a golden harvest";
+            }
+            case HoneyKeeper.ID -> {
+                loot.add(Items.create(Items.Kind.GOLDEN_NECTAR, scaled(4 * k)));
+                loot.add(new ItemStack(Material.HONEY_BLOCK, Math.min(64, scaled(12 * k))));
+                loot.add(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, scaled(k)));
+                return "his good jar, and an enchanted golden apple";
+            }
+            case JackedPig.ID -> {
+                loot.add(Items.create(Items.Kind.STEROIDS, scaled(k)));
+                loot.add(new ItemStack(Material.ANCIENT_DEBRIS, scaled(3 * k)));
+                loot.add(new ItemStack(Material.IRON_BLOCK, Math.min(64, scaled(12 * k))));
+                return "his plates: ancient debris and iron";
+            }
+            default -> {
+                for (int i = 0, n = scaled(k); i < n; i++) loot.add(new ItemStack(Material.TOTEM_OF_UNDYING));
+                loot.add(Items.create(Items.Kind.SPECIAL_BROWNIE, scaled(4 * k)));
+                return "a totem of undying and a tray of brownies";
+            }
+        }
+    }
+
+    private static ItemStack maxedBook(ThreadLocalRandom r) {
+        var all = List.of(org.bukkit.enchantments.Enchantment.SHARPNESS, org.bukkit.enchantments.Enchantment.PROTECTION,
+                org.bukkit.enchantments.Enchantment.EFFICIENCY, org.bukkit.enchantments.Enchantment.POWER, org.bukkit.enchantments.Enchantment.MENDING,
+                org.bukkit.enchantments.Enchantment.UNBREAKING, org.bukkit.enchantments.Enchantment.FORTUNE, org.bukkit.enchantments.Enchantment.LOOTING);
+        var e = all.get(r.nextInt(all.size()));
+        ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+        book.editMeta(org.bukkit.inventory.meta.EnchantmentStorageMeta.class, m -> m.addStoredEnchant(e, e.getMaxLevel(), false));
+        return book;
+    }
+
+    /** Winning a brawl: everyone who pulled their weight gets their own share, straight into their inventory. */
+    private void brawlReward(BossFight f, Player p) {
+        if (f.everFought().size() > 1 && f.dealt.getOrDefault(p.getUniqueId(), 0.0) < f.maxHp * 0.03) {
+            p.sendMessage(Component.text("You didn't do enough damage to get any loot.", NamedTextColor.GRAY));
+            return;
+        }
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        List<ItemStack> loot = new ArrayList<>();
+        boolean unique = r.nextDouble() < plugin.getConfig().getDouble("bosses.brawl-unique-chance", 0.1);
+        if (unique) loot.add(BossLoot.unique(f.friend.id));
+        String got = friendLoot(loot, f.friend, false);
+        int diamonds = scaled(r.nextInt(6, 11)), scrap = scaled(r.nextInt(1, 3));
+        loot.add(new ItemStack(Material.DIAMOND, diamonds));
+        loot.add(new ItemStack(Material.NETHERITE_SCRAP, scrap));
+        Friend.give(p, loot.toArray(new ItemStack[0]));
+        p.giveExp(scaled(1500));
+        p.sendMessage(Component.text("You beat " + f.friend.name() + ": " + got + ". Plus " + diamonds + " diamonds and " + scrap + " netherite scrap."
+                + (unique ? " And they dropped " + BossLoot.uniqueName(f.friend.id) + "!" : ""), NamedTextColor.GOLD));
+    }
+
     private void reward(BossFight f) {
         DataStore d = plugin.data();
-        boolean isHoney = f.friend.id.equals(HoneyKeeper.ID);
         boolean isPig = f.friend.id.equals(JackedPig.ID);
         List<String> names = new ArrayList<>();
         double min = f.maxHp * 0.03;
@@ -815,34 +903,20 @@ public final class Bosses implements Listener {
             int wins = d.getInt(key, 0);
             d.set(key, wins + 1);
             ThreadLocalRandom r = ThreadLocalRandom.current();
+            boolean unique = wins == 0 || r.nextDouble() < plugin.getConfig().getDouble("bosses.unique-chance", 0.33);
+            if (isPig && plugin.steroids() != null && !plugin.steroids().hasLearnedRecipe(p)) unique = true;
             List<ItemStack> loot = new ArrayList<>();
-            if (isPig) {
-                if (wins == 0 || (plugin.steroids() != null && !plugin.steroids().hasLearnedRecipe(p))
-                        || r.nextDouble() < plugin.getConfig().getDouble("bosses.unique-chance", 0.33)) {
-                    loot.add(Items.create(Items.Kind.STRENGTH_RECIPE));
-                }
-                loot.add(Items.create(Items.Kind.STEROIDS, 1));
-            } else {
-                if (wins == 0 || r.nextDouble() < plugin.getConfig().getDouble("bosses.unique-chance", 0.33)) {
-                    loot.add(BossLoot.unique(f.friend.id));
-                }
-                if (isHoney) {
-                    loot.add(Items.create(Items.Kind.GOLDEN_NECTAR, 4));
-                    loot.add(new ItemStack(Material.HONEY_BLOCK, 8));
-                } else {
-                    ItemStack tok = Items.create(f.friend.tokenItem());
-                    for (int i = 0; i < 4; i++) loot.add(tok.clone());
-                }
-            }
-            loot.add(new ItemStack(Material.DIAMOND, wins == 0 ? 16 : r.nextInt(6, 13)));
-            loot.add(new ItemStack(Material.NETHERITE_SCRAP, r.nextInt(2, 5)));
-            loot.add(new ItemStack(Material.GOLDEN_APPLE, 3));
+            if (unique) loot.add(BossLoot.unique(f.friend.id));
+            String got = friendLoot(loot, f.friend, true);
+            loot.add(new ItemStack(Material.DIAMOND, scaled(wins == 0 ? 32 : r.nextInt(14, 21))));
+            loot.add(new ItemStack(Material.NETHERITE_INGOT, scaled(wins == 0 ? 4 : r.nextInt(2, 4))));
+            loot.add(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, scaled(wins == 0 ? 2 : 1)));
             Friend.give(p, loot.toArray(new ItemStack[0]));
-            p.giveExp(1500);
+            p.giveExp(scaled(4000));
             if (wins == 0) d.addFriendship(p.getUniqueId(), f.friend.id, plugin.getConfig().getInt("bosses.first-win-friendship", 20));
             p.sendMessage(Component.text("Victory over " + f.friend.name() + "! " + (wins == 0
                     ? "Claimed " + BossLoot.uniqueName(f.friend.id) + " \u2014 their regard deepens."
-                    : "Victory #" + (wins + 1) + "."), NamedTextColor.GOLD));
+                    : "Victory #" + (wins + 1) + ".") + " You got " + got + ".", NamedTextColor.GOLD));
         }
         d.save();
         if (!names.isEmpty()) {

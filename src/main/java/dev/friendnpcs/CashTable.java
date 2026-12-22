@@ -94,12 +94,12 @@ public final class CashTable implements Listener {
      */
     enum Style {
         //       vpip  pfr  sticky bluff passive noise
-        TAG     (0.24, 0.17, 0.00, 1.0, 0.15, 0.00, "plays it straight"),
-        LAG     (0.36, 0.26, 0.03, 1.6, 0.05, 0.02, "aggressive"),
-        STATION (0.46, 0.07, 0.15, 0.35, 0.75, 0.05, "calls everything"),
-        FISH    (0.58, 0.12, 0.09, 0.7, 0.55, 0.08, "plays every hand"),
-        NIT     (0.14, 0.11, -0.05, 0.35, 0.25, 0.00, "only plays aces"),
-        MANIAC  (0.62, 0.40, 0.05, 2.4, 0.00, 0.06, "raises everything"),
+        TAG     (0.22, 0.17, 0.00, 1.0, 0.10, 0.00, "plays it straight"),
+        LAG     (0.29, 0.22, 0.01, 1.35, 0.05, 0.01, "aggressive"),
+        STATION (0.34, 0.09, 0.07, 0.4, 0.60, 0.02, "calls too much"),
+        FISH    (0.40, 0.13, 0.05, 0.7, 0.45, 0.04, "plays too many hands"),
+        NIT     (0.15, 0.12, -0.03, 0.35, 0.25, 0.00, "only plays aces"),
+        MANIAC  (0.42, 0.31, 0.02, 1.8, 0.00, 0.03, "raises too much"),
         SOLVER  (0.28, 0.24, 0.00, 1.0, 0.00, 0.00, "plays GTO");
 
         final double vpip, pfr, sticky, bluff, passive, noise;
@@ -261,16 +261,16 @@ public final class CashTable implements Listener {
         return out;
     }
 
-    /** Every bot gets a way of playing: a couple of calling stations, a maniac, a nit, someone decent. */
+    /** Every bot gets a way of playing: mostly decent players, plus one each of the leaky kinds. */
     private void assignStyles() {
-        List<Style> pool = new ArrayList<>(List.of(Style.STATION, Style.FISH, Style.LAG, Style.NIT, Style.MANIAC,
-                Style.TAG, Style.STATION, Style.FISH, Style.LAG));
+        List<Style> pool = new ArrayList<>(List.of(Style.TAG, Style.TAG, Style.TAG, Style.LAG, Style.LAG,
+                Style.STATION, Style.FISH, Style.NIT, Style.MANIAC));
         java.util.Collections.shuffle(pool);
         int k = 0;
         for (Seat s : seats) {
             if (s.human) continue;
             // Alex gambles. He's good, but he gambles.
-            s.style = s.alex ? (ThreadLocalRandom.current().nextDouble() < 0.7 ? Style.LAG : Style.MANIAC) : pool.get(k++ % pool.size());
+            s.style = s.alex ? (ThreadLocalRandom.current().nextDouble() < 0.75 ? Style.LAG : Style.TAG) : pool.get(k++ % pool.size());
         }
     }
 
@@ -689,7 +689,7 @@ public final class CashTable implements Listener {
         TableScene.SeatLook look = i < girlLooks.size() ? girlLooks.get(i) : null;
         String name = look != null && !look.human() ? look.name() : "Girl " + (i + 1);
         Seat g = new Seat(name, false, false, plugin.getConfig().getDouble("poker.cash.girls-skill", 0.8), startChips);
-        g.style = Style.values()[ThreadLocalRandom.current().nextInt(Style.values().length)];
+        g.style = Style.values()[ThreadLocalRandom.current().nextInt(Style.SOLVER.ordinal())]; // anyone but the solver
         g.committed = s.committed;
         g.bet = s.bet;
         g.folded = true;
@@ -833,6 +833,29 @@ public final class CashTable implements Listener {
 
     private enum Act { FOLD, CHECK, CALL, RAISE }
 
+    /** Self-test only: [vs a preflop raise, vs a postflop bet, vs a river bet] x [fold, call, raise], and calls with nothing. */
+    private final int[][] faced = new int[3][3];
+    private int emptyCalls;
+
+    private void tally(Seat s, Act a, int toCall) {
+        int col = a == Act.FOLD ? 0 : a == Act.RAISE ? 2 : 1;
+        if (street == 0) {
+            if (currentBet > bb) faced[0][col]++;
+            return;
+        }
+        faced[1][col]++;
+        if (street == 3) faced[2][col]++;
+        List<Integer> bl = new ArrayList<>(board);
+        int mine = Poker.best(s.hole, bl), alone = bl.size() >= 5 ? Poker.boardOnly(bl) : boardScore(bl);
+        boolean piece = mine >> 20 > alone >> 20 || usesHole(s.hole, bl);
+        if (col == 1 && !piece && !(street < 3 && drawing(s.hole, bl))) emptyCalls++;
+    }
+
+    private static String split(int[] f) {
+        int t = Math.max(1, f[0] + f[1] + f[2]);
+        return "fold " + 100 * f[0] / t + "% call " + 100 * f[1] / t + "% raise " + 100 * f[2] / t + "% (" + t + ")";
+    }
+
     private void act(int i, Act a, int raiseTo) {
         if (handOver || i != actor) return;
         Seat s = seats.get(i);
@@ -845,6 +868,7 @@ public final class CashTable implements Listener {
             if (raiseTo <= currentBet) a = toCall == 0 ? Act.CHECK : Act.CALL;
         }
         if (s.human) record(s, a, toCall);
+        else if (auto && toCall > 0) tally(s, a, toCall);
         TextColor c = s.human ? NamedTextColor.WHITE : s.alex ? NamedTextColor.GREEN : NamedTextColor.LIGHT_PURPLE;
         switch (a) {
             case FOLD -> {
@@ -1321,6 +1345,8 @@ public final class CashTable implements Listener {
             autoReport.sendMessage("stacks: " + sb2 + "(rebuys " + rebuyChips + ")");
             autoReport.sendMessage("flops " + flops + " (" + multiwayFlops + " three-way or more), all-ins " + allIns
                     + ", bots in " + Math.round(100.0 * botVpip / Math.max(1, botHands)) + "% of hands");
+            autoReport.sendMessage("facing a preflop raise: " + split(faced[0]) + "; a bet after the flop: " + split(faced[1])
+                    + "; a river bet: " + split(faced[2]) + "; calls with nothing " + emptyCalls);
             StringBuilder st = new StringBuilder();
             for (Seat s : seats) if (!s.human) st.append(s.name).append(':').append(s.style).append(' ');
             autoReport.sendMessage("styles: " + st);
@@ -1769,7 +1795,7 @@ public final class CashTable implements Listener {
         // facing a raise: how big is it, in big blinds and as a share of the stack?
         double size = v.curBet() / (double) bb;
         double share = call / (double) stack;
-        double keep = share > 0.6 ? 0.15 : share > 0.3 ? 0.3 : size <= 4 ? 0.7 : size <= 9 ? 0.5 : 0.35;
+        double keep = share > 0.6 ? 0.12 : share > 0.3 ? 0.2 : size <= 4 ? 0.72 : size <= 9 ? 0.48 : 0.3;
         keep = Math.min(1, keep * (1 + st.sticky * 2.5 + tilt * 0.4));
         if (v.raises() >= 2) keep *= 0.7;
         double callFloor = chenFloor(vp * keep);
@@ -1785,7 +1811,7 @@ public final class CashTable implements Listener {
             return raiseTo(v, (int) (v.curBet() * 3));
         if (c >= callFloor) return new int[]{Act.CALL.ordinal(), 0};
         // already put chips in, it's cheap: some people just can't let go
-        if (call <= bb * 2 && r.nextDouble() < 0.2 + st.sticky * 2) return new int[]{Act.CALL.ordinal(), 0};
+        if (call <= bb * 2 && r.nextDouble() < 0.05 + st.sticky) return new int[]{Act.CALL.ordinal(), 0};
         return new int[]{Act.FOLD.ordinal(), 0};
     }
 
@@ -1827,7 +1853,9 @@ public final class CashTable implements Listener {
         boolean draw = v.street() < 3 && drawing(v.hole(), bl);
 
         // Monster: build the pot. The passive ones just call and hope you bet.
-        if ((eq > 0.62 || rel > 2.5) && canRaise) {
+        // Every raise already made on this street means a better hand is needed to put in another.
+        double again = 0.07 * Math.max(0, v.streetRaises() - 1);
+        if ((eq > 0.64 + again || rel > 2.6 && eq > 0.45 + again) && canRaise) {
             if (r.nextDouble() < st.passive * 0.6 || (n == 1 && v.street() < 3 && call == 0 && r.nextDouble() < 0.15))
                 return new int[]{(call == 0 ? Act.CHECK : Act.CALL).ordinal(), 0};
             if (st == Style.MANIAC && r.nextDouble() < 0.15 || tilt > 0.7 && r.nextDouble() < 0.15) return raiseTo(v, v.maxTo());
@@ -1848,7 +1876,9 @@ public final class CashTable implements Listener {
             return new int[]{Act.CHECK.ordinal(), 0};
         }
         // Facing a bet.
-        double margin = v.alex() ? 0.02 : 0.0;
+        double margin = 0.02;
+        if (!piece && !draw) margin += v.street() == 3 ? 0.08 : 0.05;     // no pair, no draw: mostly let it go
+        if (call > stack * 0.5) margin += 0.03;                          // for the whole stack, be sure
         double implied = draw ? (v.street() == 1 ? 0.07 : 0.04) : 0;
         boolean allInCall = call >= stack;
         if (allInCall) implied = 0;

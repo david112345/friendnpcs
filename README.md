@@ -180,11 +180,10 @@ player a turn times out after 45 seconds (check or fold) and the next hand start
 clicks Ready, or after 20 seconds. Cash out and the girl sits back down; the table packs up when
 the last player leaves. Your
 own hand items are put aside while you play and handed back when you leave. Buy in for 50 emeralds
-(`poker.cash.buy-in`) and sit down with 50; cash out whatever's in front of you. It plays like a real home game, not a
-solver: every girl gets her own style when the table opens (a calling station who never folds a
-pair, someone who plays every hand, a maniac who raises everything, a nit who only plays aces, a
-couple who play it straight), so they limp, call raises light, chase draws, bluff each other and
-stack off. Alex plays loose and aggressive. Lose a big pot and they go on tilt for a while (Jynxzi
+(`poker.cash.buy-in`) and sit down with 50; cash out whatever's in front of you. It plays like a decent live game,
+somewhere between a home game and a solver: every girl gets her own style when the table opens. About half play solid or
+aggressive poker, and the rest have a leak (calls too much, plays too many hands, raises too much, waits for aces). They
+fold trash, need a pair or a draw to call you down, and still bluff each other. Alex is one of the good ones. Lose a big pot and they go on tilt for a while (Jynxzi
 will tell you). Alex also keeps notes on how you play (how often you raise, bluff, or fold to a
 bet) from game to game and plays against it. Nobody cheats: no bot ever sees anyone else's cards. There's no face to read at this table, just the betting.
 
@@ -192,7 +191,11 @@ bet) from game to game and plays against it. Nobody cheats: no bot ever sees any
 else who was hitting them) to **their own arena in the sky** for a real boss fight, with the same
 [fight moves](#fight-moves) and attacks as the big bosses but far less health (`bosses.brawl-health`, 900).
 
-- **Win** and you're put back where you were, with their loot and some XP. They stay away for a few minutes.
+- **Win** and you're put back where you were, and everyone who helped gets their own 6-10 diamonds, 1-2 netherite scrap,
+  1,500 XP, a 10% chance at their unique drop, 3 of their tokens, and whatever that friend pays in: Luke a maxed enchanted book and
+  32 XP bottles, Alex 6 emerald blocks and 4 gold blocks (he flips a coin for triple), Derek 14 more diamonds and cologne, Cooper
+  32 golden carrots and 6 golden apples, Landon a totem and brownies, the Honey Keeper nectar, honey and an enchanted golden apple,
+  Jacked Pig steroids, 3 ancient debris and 12 iron blocks. They stay away for a few minutes.
 - **Lose** and you're put back where you were, and their finisher does the killing.
 - **`/friends flee`** gets you out. So does quitting: you're back where you started when you rejoin.
 - Without full netherite only 35% of your damage counts (`bosses.brawl-weak-damage`).
@@ -208,6 +211,10 @@ shatters. Each finisher runs a **1-tick spatial multi-genre sound engine** spann
 psycho-pop, detuned scary piano, hyperpop glitches, copper-brass Marvel fight scores, phonk-metal,
 and void-rift atmospheres — complete with stereo panning, silence breath-holds, risers, impact layers,
 and genre-matched kill drops (`retaliation.finisher-music: false` turns it off, `retaliation.finisher-volume` sets how loud).
+Finishers also throw you somewhere (at the start or halfway), and each of them has their own: Luke's cable at 60 blocks a second,
+which lags; Alex's bottomless shaft; Derek's motorway, the wrong way, at night (WASD dodges); Cooper's corn maze, where the
+scarecrow is closer every time the lightning goes (**loud jumpscare**); Landon's feed; the Honey Keeper's throat, slowly; and five
+walls with Jacked Pig. `retaliation.finisher-rides: false` turns them off.
 Your head is always free: look around, push yourself about with WASD and jump, and hit whoever's doing it (they
 flinch, it won't save you). Endings change too. Sometimes it's straight to the kill, usually it's that friend's own bit,
 which you play along with and lose (a quick draw with Luke, one pull on Alex's slots, blocking Derek's texts, tug of war
@@ -303,7 +310,8 @@ friend's unique item:
 | Honey Keeper, the Sovereign of the Hive | Sovereign's Bee Crown: golden helmet with Protection IV, diamond armor stats; spawns 2 allied bees when you hit something (12s cooldown) |
 | Jacked Pig, the Unstoppable Bulk | Boar's Iron Tonic Blueprint: unlocks the tough shapeless recipe for a permanent +2.0 Attack Damage tonic |
 
-Every win also gives 4 tokens (4 Golden Nectar + 8 honey blocks for the Honey Keeper; the blueprint + steroids for Jacked Pig), diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
+Every win also gives everyone who helped 14-20 diamonds (32 the first time), 2-3 netherite ingots (4),
+an enchanted golden apple (2), 8 tokens, 4,000 XP and double what that friend pays out in a brawl. `bosses.reward-multiplier` scales it. Lose and the
 entry cost is gone. In multiplayer, bosses rotate and split aggro, multi-part attacks, homing projectiles, and adds across all fighters (eligible players auto-join when hitting the boss), and stay alive when one player dies; if the arena empties out completely, the boss waits `bosses.empty-grace-seconds` (default 20s) for challengers to run back in before ending the fight. Your armor and shields don't wear down during boss fights, friend fights, finishers, or Bet Your Life (`bosses.armor-wears`, `retaliation.armor-wears`), and dying keeps your inventory and XP (`bosses.keep-inventory`, `retaliation.keep-inventory`). `/friends` shows hints as your friendship grows (unless hints are turned off with `/friends hints off`), and your first piece of netherite (scrap counts) gets you a message on how boss fights work, plus hotbar tips about them.
 
 **Jacked Pig & Steroids.** Breeding two pigs has a 1/100 chance (`jacked-pig.spawn-chance`) to mutate

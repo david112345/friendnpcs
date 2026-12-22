@@ -125,18 +125,32 @@ final class Finishers implements org.bukkit.event.Listener {
                     variant.style(), variant.dropStyle(), 0.92f);
         }
 
+        boolean rides = s.player != null && plugin.getConfig().getBoolean("retaliation.finisher-rides", true);
+        // always the first time each of them does it, and mostly after that
+        String seen = victim.getUniqueId() + ":" + f.id;
+        if (rides && !ridden.add(seen)) rides = forcedRide || ThreadLocalRandom.current().nextInt(100) < 75;
+        FinisherRide.Kind ride = FinisherRide.of(f.id);
+        // half the time it's how the whole thing starts, half the time it hits you in the middle
+        boolean riding = rides, opener = rides && ThreadLocalRandom.current().nextBoolean();
         s.encore = plugin.getConfig().getBoolean("retaliation.finisher-fever", true)
                 ? FinisherEncore.pick(lastEncore.get(victim.getUniqueId()), forcedEncore) : FinisherEncore.Kind.NONE;
         lastEncore.put(victim.getUniqueId(), s.encore);
-        s.scripting = s.encore != FinisherEncore.Kind.NONE;
-        variant.play().accept(s);
-        if (s.scripting) {
+        boolean encore = s.encore != FinisherEncore.Kind.NONE;
+        Runnable script = () -> {
+            s.gap = s.encore.ticks + (riding && !opener ? ride.ticks : 0);
+            s.scripting = s.gap > 0;
+            variant.play().accept(s);
             s.scripting = false;
-            s.after(FinisherFever.AT, () -> FinisherEncore.play(s));
-        }
-        if (line != null && !line.isBlank()) s.after(42L, () -> s.sayOnScreen(f.nameComponent(), line));
+            if (riding && !opener) s.after(FinisherFever.AT, () -> FinisherRide.play(s, ride, () -> {
+                if (encore) FinisherEncore.play(s);
+            }));
+            else if (encore) s.after(FinisherFever.AT, () -> FinisherEncore.play(s));
+            if (line != null && !line.isBlank()) s.after(42L, () -> s.sayOnScreen(f.nameComponent(), line));
+        };
+        if (opener) FinisherRide.play(s, ride, script);
+        else script.run();
         // Hard safety timeout so no scene or temp build can ever linger
-        s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 24 + FinisherFever.TICKS);
+        s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 24 + FinisherFever.TICKS + 200);
         return variant.id();
     }
 
@@ -234,6 +248,9 @@ final class Finishers implements org.bukkit.event.Listener {
     private final Map<UUID, FinisherEncore.Kind> lastEncore = new HashMap<>();
     /** Set by the admin test command to see one ending. */
     FinisherEncore.Kind forcedEncore;
+    private final java.util.Set<String> ridden = new java.util.HashSet<>();
+    /** Set by the admin test command: always throw them. */
+    boolean forcedRide;
 
     @org.bukkit.event.EventHandler
     public void onSwing(io.papermc.paper.event.player.PlayerArmSwingEvent e) {
@@ -273,6 +290,10 @@ final class Finishers implements org.bukkit.event.Listener {
         /** While a script is being laid out: its final act is pushed back to make room for the fever. */
         boolean scripting;
         FinisherEncore.Kind encore = FinisherEncore.Kind.NONE;
+        /** How far the final act is pushed back: the ride plus the ending. */
+        int gap;
+        /** Extra tidying if the scene is cut short (a ride's scenery and screen effects). */
+        Runnable onEnd;
         /** What the victim rides while they're being held in the air, so the camera stays theirs. */
         private org.bukkit.entity.ArmorStand seat;
         private boolean unseating;
@@ -282,7 +303,7 @@ final class Finishers implements org.bukkit.event.Listener {
         net.kyori.adventure.bossbar.BossBar hype;
 
         private long shifted(long ticks) {
-            return scripting && ticks >= FinisherFever.AT ? ticks + encore.ticks : ticks;
+            return scripting && ticks >= FinisherFever.AT ? ticks + gap : ticks;
         }
 
         Scene(Friend f, LivingEntity victim, int token) {
@@ -345,7 +366,7 @@ final class Finishers implements org.bukkit.event.Listener {
             releaseHold();
             unseat();
             holding = true;
-            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 24 + FinisherFever.TICKS, player == null ? 5 : 1, false, false));
+            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 34 + FinisherFever.TICKS, player == null ? 5 : 1, false, false));
             BukkitRunnable br = new BukkitRunnable() {
                 @Override
                 public void run() {
@@ -507,6 +528,45 @@ final class Finishers implements org.bukkit.event.Listener {
                 return anchor.clone();
             }
             return enterRift(World.Environment.NORMAL, Material.TINTED_GLASS, Material.END_ROD, Particle.GUST);
+        }
+
+        private boolean rideHeld, rideSeated, rideRift;
+
+        /** Lets go of the victim for a ride, remembering how they were being held. */
+        Location leaveFor() {
+            rideHeld = holding;
+            rideSeated = seat != null;
+            rideRift = inRift;
+            releaseHold();
+            Location before = victim.getLocation();
+            if (rideSeated) before.subtract(sway);
+            unseat();
+            return before;
+        }
+
+        /** Far up in the same world. If they quit or the server stops up there, they come back to where it started. */
+        void arrive(Location up) {
+            if (player != null && !inRift) saveReturn(plugin, player.getUniqueId(), origin);
+            inRift = true;
+            victim.setFallDistance(0);
+            victim.setVelocity(new Vector(0, 0, 0));
+            Location to = up.clone();
+            to.setPitch(victim.getLocation().getPitch());
+            victim.teleport(to);
+        }
+
+        void comeBack(Location before) {
+            unseat();
+            Location to = before.clone();
+            to.setYaw(victim.getLocation().getYaw());
+            to.setPitch(victim.getLocation().getPitch());
+            victim.setFallDistance(0);
+            victim.setVelocity(new Vector(0, 0, 0));
+            victim.teleport(to);
+            inRift = rideRift;
+            if (player != null && !inRift) clearReturn(plugin, player.getUniqueId());
+            if (rideHeld) hold();
+            else if (rideSeated) suspendAt(before);
         }
 
         /** Teleports victim back to {@code origin} + {@code yOffset} and schedules stage cleanup. */
@@ -999,6 +1059,8 @@ final class Finishers implements org.bukkit.event.Listener {
             if (ended) return;
             ended = true;
             unseat();
+            if (onEnd != null) onEnd.run();
+            onEnd = null;
             hideHype();
             holding = false;
             if (timeoutTask != null) {

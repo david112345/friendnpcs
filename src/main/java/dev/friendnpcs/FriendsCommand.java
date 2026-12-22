@@ -436,8 +436,10 @@ final class FriendsCommand implements TabExecutor {
                 } catch (IllegalArgumentException ignored) {
                     // whatever comes up
                 }
+                plugin.retaliation().finishers().forcedRide = true;
                 String chosen = plugin.retaliation().execute(f, victim, variant);
                 plugin.retaliation().finishers().forcedEncore = null;
+                plugin.retaliation().finishers().forcedRide = false;
                 if (chosen == null) {
                     msg(sender, victim.getName() + " is already in a finisher.", NamedTextColor.YELLOW);
                 } else {
