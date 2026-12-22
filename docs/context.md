@@ -441,3 +441,6 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
   Keep everything within 10 blocks of the middle and under 30 high.
 - User: "for lukes if you react fast enough you should get a second life". `quickDraw` is best of three against
   `retaliation.second-life-ms` minus ping; at 0-2 the last draw is worth two. Winning calls `Scene.secondLife`. Luke never rolls another ending.
+- Rank screen shelved (2026-12-22). User: "the rank b and points shit often just seems like fluff, lets shelf that for right now unless
+  theres a specific finisher you think it fits really well in". None did, so `FinisherEncore.pick` never returns RANK; `FinisherFever` stays
+  for `/friends finisher ... rank`. Don't bring scores, combos or ranks back into finishers without asking.

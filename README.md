@@ -225,8 +225,8 @@ Your head gets turned to the big moments (whoever's doing it, the truck, the sca
 time (`retaliation.finisher-look: false` leaves it alone): look around, push yourself about with WASD and jump, and hit whoever's doing it (they
 flinch, it won't save you). Endings change too. Sometimes it's straight to the kill, usually it's that friend's own bit,
 which you play along with and lose (a quick draw with Luke, one pull on Alex's slots, blocking Derek's texts, tug of war
-with Cooper's tractor, Landon's live poll, the Honey Keeper's jar, Jacked Pig's last set), and once in a while it's the
-13-second D-to-PSYCHO rank screen, never twice in a row. `retaliation.finisher-fever: false` always goes straight to the kill.
+with Cooper's tractor, Landon's live poll, the Honey Keeper's jar, Jacked Pig's last set). The old D-to-PSYCHO rank screen
+is shelved and only plays if you ask for it (`/friends finisher ... rank`). `retaliation.finisher-fever: false` always goes straight to the kill.
 Dying while you're fighting a friend (to their finisher, their hits, something
 they sent after you, or anything else within 20 seconds of trading hits) keeps your whole inventory
 and your levels (`retaliation.keep-inventory`). Losing Bet Your Life also keeps your items and levels,

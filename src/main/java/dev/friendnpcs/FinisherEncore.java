@@ -26,8 +26,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * What happens between a finisher's last escalation and the kill. Usually the friend's own bit, where you get to
- * play along (and lose); sometimes nothing, straight to the kill; now and then the {@link FinisherFever} rank
- * screen, which is only funny because it's rare.
+ * play along (and usually lose); sometimes nothing, straight to the kill. The {@link FinisherFever} rank screen is
+ * shelved: nothing rolls it, it's only there for /friends finisher ... rank.
  */
 final class FinisherEncore {
 
@@ -46,14 +46,12 @@ final class FinisherEncore {
     private FinisherEncore() {
     }
 
-    /** Never the rank screen twice in a row; about one finisher in eight overall. Luke's is always the duel: you can win it. */
+    /** Never the rank screen: that's shelved, and only plays when it's asked for by name. Luke's is always the duel: you can win it. */
     static Kind pick(String friend, Kind last, Kind forced) {
         if (forced != null) return forced;
         if (friend.equals("luke")) return Kind.OWN;
-        int r = ThreadLocalRandom.current().nextInt(100);
-        if (last != Kind.RANK && r < 14) return Kind.RANK;
         if (last == Kind.NONE) return Kind.OWN;
-        return r < 45 ? Kind.NONE : Kind.OWN;
+        return ThreadLocalRandom.current().nextInt(100) < 35 ? Kind.NONE : Kind.OWN;
     }
 
     static void play(Finishers.Scene s) {
