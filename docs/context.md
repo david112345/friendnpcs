@@ -290,6 +290,8 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   scripts, so they run 556 ticks (27.8 s). `Scene.after`/`every` shift anything a script lays out at
   276+ (top level only; a nested timer must not cross 276). Everyone on stage is put back where they
   stood before the last act. Chorus is `ExecutionMusic.playFever`, voiced per style.
+- `Retaliation.onFlyKick` cancels the vanilla "flying is not enabled" kick (80 ticks afloat with
+  `allow-flight=false`) while a finisher, hell game, preview or boss fight has the player.
 - Finisher loudness: clients never play past full gain, so `loud()` brings layers up to full, ties them to
   the player, doubles the big hits, and uses the MASTER slider (`retaliation.finisher-volume`, 1.7).
 - `Scene.strike` retries for up to 5 s: a player still changing dimension ignores all damage, which

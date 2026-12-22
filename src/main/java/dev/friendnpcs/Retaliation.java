@@ -590,6 +590,17 @@ public final class Retaliation implements Listener {
         }
     }
 
+    /** We're the ones holding them in the air: don't let the server's anti-fly check kick them for it. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFlyKick(org.bukkit.event.player.PlayerKickEvent e) {
+        if (e.getCause() != org.bukkit.event.player.PlayerKickEvent.Cause.FLYING_PLAYER
+                && e.getCause() != org.bukkit.event.player.PlayerKickEvent.Cause.FLYING_VEHICLE) return;
+        Player p = e.getPlayer();
+        UUID id = p.getUniqueId();
+        if (finishers.busy(id) || LifeGame.active(id) || HousePreview.active(id)
+                || (plugin.bosses() != null && plugin.bosses().inFight(p))) e.setCancelled(true);
+    }
+
     /** Prevents fall/lava/mob damage from killing a player mid-aerial or mid-dimension finisher. */
     @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onFinisherProtect(org.bukkit.event.entity.EntityDamageEvent e) {
