@@ -51,6 +51,8 @@ final class SkinPack implements Listener {
     private byte[] zip;
     private String sha1;
     private boolean hooked;
+    /** Who has been offered which pack this session. A rejoin is a new Player, so it starts over by itself. */
+    private static final java.util.Map<Player, String> SENT = new java.util.WeakHashMap<>();
 
     SkinPack(FriendNPCsPlugin plugin) {
         this.plugin = plugin;
@@ -79,6 +81,8 @@ final class SkinPack implements Listener {
             }
         }
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        // Switched back on mid-game: whoever joined while it was off never got the pack, and would see purple.
+        for (Player p : plugin.getServer().getOnlinePlayers()) if (!sha1.equals(SENT.get(p))) send(p);
     }
 
     void stop() {
@@ -157,7 +161,10 @@ final class SkinPack implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
-        Player p = e.getPlayer();
+        send(e.getPlayer());
+    }
+
+    private void send(Player p) {
         try {
             ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(PACK_ID, URI.create(url(p)), sha1);
             p.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
@@ -166,6 +173,7 @@ final class SkinPack implements Listener {
                     .required(plugin.getConfig().getBoolean("skin-pack.required", false))
                     .prompt(Component.text("Skins for your friends. (Without it they look like Steve.)"))
                     .build());
+            SENT.put(p, sha1);
         } catch (RuntimeException ex) {
             plugin.getLogger().warning("Couldn't send the skin pack to " + p.getName() + ": " + ex.getMessage());
         }

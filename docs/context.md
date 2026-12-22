@@ -81,6 +81,8 @@ mechanics are documented in README.md; this file is for whoever builds the plugi
 - **Never tested with real clients** (only load-tested / console-tested): D/SB/BB badges, bet slider,
   mob and hunger safety at poker, multiplayer sit-in, friendship daily cap, Cooper boxes and farm
   rotation, Luke/Landon reseat, hotbar tips, keep-inventory on friend deaths, /friends hint for non-ops.
+- `SkinPack` is offered on join and, when the plugin is switched on mid-game, to anyone online who hasn't had it (missing
+  pack = purple skins and cards).
 - `tools/` has Python generators: cards.py, faces.py, items.py, skins.py (resource-pack art).
 - The fan wiki (danganronpa.fandom.com) is blocked from the cloud sandbox; web search works.
 
