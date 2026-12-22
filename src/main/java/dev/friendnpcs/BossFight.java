@@ -123,6 +123,9 @@ abstract class BossFight {
     protected Float overrideYaw = null;
     private long titleHoldUntilMs;
     private static boolean hurting;
+    /** Set for the last third, by bosses that have one. */
+    LastPhase last;
+    private int lastAt;
 
     static boolean hurting() {
         return hurting;
@@ -177,6 +180,11 @@ abstract class BossFight {
 
     /** Called once when a new phase starts (2 or 3). */
     void onPhase(int phase) {
+    }
+
+    /** What the last third of the fight turns into, or null for ordinary phase 3 moves. Called once, when it starts. */
+    LastPhase lastPhase() {
+        return null;
     }
 
     /** Every tick, whatever the move (passive effects). */
@@ -303,6 +311,10 @@ abstract class BossFight {
     void end(boolean won) {
         if (ended) return;
         ended = true;
+        if (last != null) {
+            for (Player p : players()) last.release(p);
+            last.stop();
+        }
         onEnd(won);
         kit.clear();
         if (music != null) music.stop();
@@ -413,6 +425,8 @@ abstract class BossFight {
         // moves
         if (invuln > 30) {
             pos = pos.clone().add(0, 0.03, 0);
+        } else if (last != null) {
+            if (invuln <= 0) last.tick(lastAt++);
         } else if (move == null) {
             idle();
             if (--rest <= 0) pickMove();
@@ -427,7 +441,7 @@ abstract class BossFight {
                 rest = restTicks();
             }
         }
-        if (!finaleDone && phase == 3 && invuln <= 0 && hp / maxHp <= 0.12) {
+        if (!finaleDone && last == null && phase == 3 && invuln <= 0 && hp / maxHp <= 0.12) {
             finaleDone = true;
             startMove(new Move("finale", 190, 1));
         }
@@ -833,6 +847,7 @@ abstract class BossFight {
 
     private void startPhase(int ph) {
         phase = ph;
+        if (ph == 3) last = lastPhase();
         cycle = 0;
         dashing = false;
         overrideYaw = null;
@@ -850,8 +865,8 @@ abstract class BossFight {
             if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
             e.setVelocity(away.normalize().multiply(1.4).setY(0.5));
             if (e instanceof Player p) {
-                Screen.title(p, Title.title(Component.text(ph == 3 ? "ENRAGED" : "PHASE " + ph, color()),
-                        Component.text(phaseLine(ph), NamedTextColor.GRAY),
+                Screen.title(p, Title.title(Component.text(last != null ? last.title() : ph == 3 ? "ENRAGED" : "PHASE " + ph, color()),
+                        Component.text(last != null ? last.subtitle() : phaseLine(ph), NamedTextColor.GRAY),
                         Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(500))));
             }
         }
@@ -859,6 +874,7 @@ abstract class BossFight {
         if (ph == 3) body.setGlowing(true);
         bar.color(ph == 3 ? BossBar.Color.RED : barColor());
         onPhase(ph);
+        if (last != null) last.start();
     }
 
     // ================================================================ who's fighting
@@ -893,6 +909,7 @@ abstract class BossFight {
         kit.remove(id);
         threat.remove(id);
         if (p != null) bosses.markRecentFighter(p);
+        if (p != null && last != null) last.release(p);
         if (id.equals(targetId)) {
             targetId = null;
             retargetAt = 0;
@@ -1114,8 +1131,13 @@ abstract class BossFight {
             kit.note(by, Component.text(shielded ? shieldHint() : friend.name() + " can't be hurt right now", NamedTextColor.GRAY));
             return;
         }
+        double part = last == null ? 1 : last.dealt(by, hitWhat);
+        if (part <= 0) {
+            kit.note(by, Component.text(last.hint(), NamedTextColor.GRAY));
+            return;
+        }
         double power = kit.power(by);
-        double d = Math.max(1, amount) * damageTaken * (phase == 3 ? 0.85 : 1) * power * gear(by) * plugin.progress().dealing(by, friend.id);
+        double d = Math.max(1, amount) * part * damageTaken * (phase == 3 ? 0.85 : 1) * power * gear(by) * plugin.progress().dealing(by, friend.id);
         hp -= d;
         number(hitWhat != null && hitWhat.isValid() ? hitWhat.getLocation() : pos, d, power > 1);
         heartMeter += d;
