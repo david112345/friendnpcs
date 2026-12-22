@@ -570,6 +570,7 @@ bosses:
   armor-wears: false         # false: armor takes no durability damage during a boss fight (their hits would shred it)
   empty-grace-seconds: 20    # seconds a boss waits in an empty arena before ending the fight (0 = end immediately)
   health: 2400               # boss health for one player; +70% for each extra player
+  health-scale: 0.667        # times every boss health number (arena, brawl, Jacked Pig and his fists)
   damage-multiplier: 1.0     # scale all boss damage
   fight-moves: true          # dash, wings and grappling hook for everyone in a boss fight or brawl
   music-volume: 0.6          # boss fight music (0 = off, up to 2). Follows your Master Volume slider

@@ -189,7 +189,7 @@ bet) from game to game and plays against it. Nobody cheats: no bot ever sees any
 
 **They fight back.** Hit a friend and you get two warnings. Hit them again and they drag you (and anyone
 else who was hitting them) to **their own arena in the sky** for a real boss fight, with the same
-[fight moves](#fight-moves) and attacks as the big bosses but far less health (`bosses.brawl-health`, 900).
+[fight moves](#fight-moves) and attacks as the big bosses but far less health (`bosses.brawl-health`, 900, times `bosses.health-scale`: about 600).
 
 - **Win** and you're put back where you were, and everyone who helped gets their own 6-10 diamonds, 1-2 netherite scrap,
   1,500 XP, a 10% chance at their unique drop, 3 of their tokens, and whatever that friend pays in: Luke a maxed enchanted book and
@@ -301,7 +301,8 @@ No two move alike:
 - **The Honey Keeper** flies straight across at your height, back and forth, then rains honey from above.
 - **Jacked Pig** has fists to break first. Without them he jumps on you.
 
-Everyone standing in the arena joins, and each extra player adds 70% boss health. Bosses fly,
+Everyone standing in the arena joins, and each extra player adds 70% boss health. Every boss has two thirds of
+the health in the config (`bosses.health-scale`). Bosses fly,
 dash, fire bullet patterns, telegraph circles on the floor, send shockwaves you have to jump,
 sweep beams and call adds. Their damage mostly ignores enchantments (armor still halves it at
 best), so dodging is what wins. Nothing they do breaks a block. The first win always drops that

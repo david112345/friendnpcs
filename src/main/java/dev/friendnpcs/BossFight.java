@@ -204,7 +204,12 @@ abstract class BossFight {
 
     /** Health for one player in this kind of fight. */
     final double health() {
-        return brawl != null ? plugin.getConfig().getDouble("bosses.brawl-health", 900) : baseHealth();
+        return (brawl != null ? plugin.getConfig().getDouble("bosses.brawl-health", 900) : baseHealth()) * healthScale();
+    }
+
+    /** On top of the numbers in the config, so servers with an older config.yml get it too. */
+    final double healthScale() {
+        return Math.max(0.05, plugin.getConfig().getDouble("bosses.health-scale", 0.667));
     }
 
     protected void onBodySpawned() {

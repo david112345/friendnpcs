@@ -187,7 +187,7 @@ final class BossJackedPig extends BossFight {
     @Override
     protected void onBodySpawned() {
         int extraPlayers = Math.max(0, players().size() - 1);
-        double fhp = plugin.getConfig().getDouble("jacked-pig.fist-health", 450) * (brawl != null ? 0.4 : 1) * (1.0 + 0.5 * extraPlayers);
+        double fhp = plugin.getConfig().getDouble("jacked-pig.fist-health", 450) * (brawl != null ? 0.4 : 1) * (1.0 + 0.5 * extraPlayers) * healthScale();
         left = new Fist("Left Fist", -1.0, fhp, sideOffset(-1.0, 4.2, 2.2));
         right = new Fist("Right Fist", 1.0, fhp, sideOffset(1.0, 4.2, 2.2));
         w.playSound(pos, Sound.ENTITY_PIGLIN_BRUTE_ANGRY, 1.8f, 0.55f);
