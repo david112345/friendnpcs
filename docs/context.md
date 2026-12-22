@@ -402,3 +402,14 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 - Ride pieces sit at the player and are drawn far away with an interpolated translation (`FinisherRide.move`). Do not teleport them
   in from a distance: anything beyond the server's view distance is never sent, so the road and the cable vanished after the first
   couple of seconds on the user's server (2026-12-22). Test at view-distance 4 or less, from the packets the player gets.
+
+### Rule: music goes beyond note blocks (user, 2026-12-22)
+- "the music has been decent but go beyond the classic hypixel piano style. Take inspiration from dangonropa, terraria calamity
+  mod". Use mob, block, tool and weapon sounds as instruments, a real genre per character. Original riffs only.
+- `Metal.java` is Landon's: SLUDGE / DJENT / THRASH (one per script; the boss fight climbs through them by phase). Chugs are cut with
+  `stopSound`, which is what makes them palm mutes. The DJENT riff is 11/8 against a 4/4 drummer.
+- Rides: `line()` + `extend()` + `lay()` build everything on one curve by distance travelled, and each piece leans along it, so there
+  are no steps or gaps. Luke's cable is 12 lengthwise strands on purpose: hoops showed every join.
+- `/friends finisher`: `Finishers.rehearsal` spares the player at `kill`.
+- `FinisherEncore.makeRoom`/`settle`: endings move anyone standing in the camera and put the player back on their mark (Derek's
+  Mustang used to leave you in his shoes during the phone minigame).

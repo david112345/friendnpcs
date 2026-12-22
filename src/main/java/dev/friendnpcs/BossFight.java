@@ -229,7 +229,7 @@ abstract class BossFight {
             case "alex" -> ExecutionMusic.Style.PSYCHO_POP;
             case "cooper", HoneyKeeper.ID -> ExecutionMusic.Style.MARVEL_CINEMA;
             case "derek", JackedPig.ID -> ExecutionMusic.Style.PHONK_METAL;
-            default -> ExecutionMusic.Style.VOID_RIFT;
+            default -> ExecutionMusic.Style.THRASH;
         };
     }
 

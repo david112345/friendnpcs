@@ -30,7 +30,83 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("hint", "hints", "help", "guide", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "dialogue", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig", "flee", "brawl", "restore");
+    /** /friends finisher [who] [script] [ending] [when the ride comes] [die], in any order. Leave anything out and it's random. */
+    private void finisher(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player p)) {
+            msg(sender, "Only a player can watch their own finisher. For someone else, /friends smitetest.", NamedTextColor.RED);
+            return;
+        }
+        List<Friend> all = new ArrayList<>(plugin.friends().all());
+        for (String id : List.of(HoneyKeeper.ID, JackedPig.ID)) {
+            Friend f = friendOrHoneyArg(sender, new String[]{"finisher", id});
+            if (f != null && !all.contains(f)) all.add(f);
+        }
+        Friend who = null;
+        String script = null;
+        FinisherEncore.Kind ending = null;
+        Finishers.When when = null;
+        boolean die = false;
+        for (int i = 1; i < args.length; i++) {
+            String a = args[i].toLowerCase(Locale.ROOT);
+            String id = normalizeBossId(a);
+            Friend f = all.stream().filter(x -> x.id.equalsIgnoreCase(id) || x.id.equalsIgnoreCase(a)).findFirst().orElse(null);
+            Friend owner = all.stream().filter(x -> Finishers.variantsFor(x.id).contains(a)).findFirst().orElse(null);
+            if (f != null) who = f;
+            else if (owner != null) {
+                script = a;
+                who = owner;
+            } else switch (a) {
+                case "random" -> { }
+                case "minigame" -> ending = FinisherEncore.Kind.OWN;
+                case "rank" -> ending = FinisherEncore.Kind.RANK;
+                case "noending" -> ending = FinisherEncore.Kind.NONE;
+                case "ridefirst" -> when = Finishers.When.START;
+                case "ridemiddle" -> when = Finishers.When.MIDDLE;
+                case "noride" -> when = Finishers.When.NEVER;
+                case "die" -> die = true;
+                default -> {
+                    msg(sender, "Don't know \"" + args[i] + "\". Try /friends finisher derek mustang_launch minigame ridefirst (press tab, any order)", NamedTextColor.RED);
+                    return;
+                }
+            }
+        }
+        if (who == null) who = all.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(all.size()));
+        Finishers fin = plugin.retaliation().finishers();
+        String chosen;
+        fin.forcedEncore = ending;
+        fin.forcedWhen = when;
+        fin.rehearsal = !die;
+        try {
+            chosen = plugin.retaliation().execute(who, p, script);
+        } finally {
+            fin.forcedEncore = null;
+            fin.forcedWhen = null;
+            fin.rehearsal = false;
+        }
+        if (chosen == null) msg(sender, "You're already in one.", NamedTextColor.YELLOW);
+        else msg(sender, who.name() + ": " + chosen + (die ? ". You asked for it." : ". You won't die."), NamedTextColor.YELLOW);
+    }
+
+    private List<String> finisherWords(String[] args) {
+        List<String> out = new ArrayList<>();
+        String id = args.length > 2 ? normalizeBossId(args[1]) : "";
+        List<String> ids = new ArrayList<>();
+        for (Friend f : plugin.friends().all()) ids.add(f.id);
+        ids.add(HoneyKeeper.ID);
+        ids.add(JackedPig.ID);
+        if (args.length == 2) {
+            out.addAll(ids);
+            for (String x : ids) out.addAll(Finishers.variantsFor(x));
+            out.add("random");
+        } else {
+            if (args.length == 3 && ids.contains(id)) out.addAll(Finishers.variantsFor(id));
+            out.addAll(List.of("minigame", "rank", "noending", "ridefirst", "ridemiddle", "noride", "die"));
+            out.removeAll(List.of(args).subList(1, args.length - 1));
+        }
+        return out;
+    }
+
+    private static final List<String> SUBS = List.of("hint", "hints", "help", "guide", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "dialogue", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "finisher", "smitetest", "tabletest", "honey", "pig", "flee", "brawl", "restore");
 
     private final FriendNPCsPlugin plugin;
 
@@ -397,6 +473,7 @@ final class FriendsCommand implements TabExecutor {
                 CashTable.preview(plugin, plugin.friends().get("alex"), at);
                 msg(sender, "Setting up the cash table for a 10-second preview.", NamedTextColor.YELLOW);
             }
+            case "finisher" -> finisher(sender, args);
             case "smitetest" -> {
                 Friend f = friendOrHoneyArg(sender, args);
                 if (f == null) return true;
@@ -684,6 +761,7 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends ghost <player> [seconds|off] - apply or cure the ghost curse", NamedTextColor.GRAY);
         msg(s, "/friends honey [here | world x y z [yaw] | remove] - where the Honey Keeper lives, or move him", NamedTextColor.GRAY);
         msg(s, "/friends pig [here | world x y z | spawn [player] | fight [world x y z] | pct <player> | clear <player> | remove | reset]", NamedTextColor.GRAY);
+        msg(s, "/friends finisher [friend] [script] [minigame|rank|noending] [ridefirst|ridemiddle|noride] [die] - watch any finisher yourself. You live unless you add die", NamedTextColor.GRAY);
         msg(s, "/friends smitetest <id> [variant] [player | world x y z] - preview one of an NPC's 3 finishers (it kills!) or run it on a dummy", NamedTextColor.GRAY);
         msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);
@@ -964,6 +1042,7 @@ final class FriendsCommand implements TabExecutor {
         } else if (!sender.hasPermission("friendnpcs.admin")) {
             if (args.length == 1) out.addAll(List.of("hint", "hints", "help", "guide", "example", "vote", "tips", "dialogue", "chatter", "flee"));
         } else if (args.length == 1) out.addAll(SUBS);
+        else if (args[0].equalsIgnoreCase("finisher")) out.addAll(finisherWords(args));
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
         } else if (args.length == 2 && List.of("checkhouse", "arena", "bosstest", "smitetest", "brawl").contains(args[0].toLowerCase(Locale.ROOT))) {

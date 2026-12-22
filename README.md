@@ -209,9 +209,9 @@ takes over (21 scenes total, anti-repeat rotation) — including cross-dimension
 Nether and End, aerial Marvel-style juggles, car launches, haunted scarecrow fields, and reality
 shatters. Each finisher runs a **1-tick spatial multi-genre sound engine** spanning Danganronpa-style
 psycho-pop, detuned scary piano, hyperpop glitches, copper-brass Marvel fight scores, phonk-metal,
-and void-rift atmospheres — complete with stereo panning, silence breath-holds, risers, impact layers,
+and void-rift atmospheres, while Landon gets heavy metal (sludge, 11/8 djent and thrash, played on ravagers, anvils, iron doors and a grindstone) — complete with stereo panning, silence breath-holds, risers, impact layers,
 and genre-matched kill drops (`retaliation.finisher-music: false` turns it off, `retaliation.finisher-volume` sets how loud).
-Finishers also throw you somewhere (at the start or halfway), and each of them has their own: Luke's cable at 60 blocks a second,
+Finishers also throw you somewhere (at the start or halfway), and each of them has their own: Luke's cable (one long smooth pipe) at 60 blocks a second,
 which lags; Alex's bottomless shaft; Derek's motorway, the wrong way, at night, up to 110 blocks a second (WASD dodges the cars, nothing dodges the truck); Cooper's corn maze, where the
 scarecrow is closer every time the lightning goes (**loud jumpscare**); Landon's feed; the Honey Keeper's throat, slowly; and five
 walls with Jacked Pig. `retaliation.finisher-rides: false` turns them off.
@@ -417,6 +417,7 @@ are all still there when it comes back.
 | `/friends checkhouse <id\|honeykeeper\|jackedpig> [world x y z]` | op | print a house checklist for a door |
 | `/friends arena <id\|honeykeeper\|jackedpig> [world x y z]` | op | sign to the arena at a lodestone, skipping the checks |
 | `/friends bosstest <id\|honeykeeper\|jackedpig> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
+| `/friends finisher [friend] [script] [minigame\|rank\|noending] [ridefirst\|ridemiddle\|noride] [die]` | op | put yourself in any finisher. Words in any order, tab lists them, anything left out is random. You live unless you add `die` |
 | `/friends smitetest <id\|honeykeeper\|jackedpig> [variant] [player \| world x y z]` | op | preview one of an NPC's 3 finishers (it kills!) or run it on a dummy |
 | `/friends brawl <id> [player]` | op | start a fight in that friend's sky arena right now |
 | `/friends flee` | everyone | leave a fight in a friend's sky arena |

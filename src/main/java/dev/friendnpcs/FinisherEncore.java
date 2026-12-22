@@ -89,6 +89,20 @@ final class FinisherEncore {
             right = new Vector(-Math.cos(yaw), 0, -Math.sin(yaw));
             lift = s.clearHeadroom(home, 3) >= 3 ? 0.6 : 0;
             s.swings = 0;
+            makeRoom();
+        }
+
+        /** The act before may have left someone standing on their head. They watch from the side instead. */
+        private void makeRoom() {
+            int n = 0;
+            for (Entity e : s.owned) {
+                if (!(e instanceof org.bukkit.entity.Mannequin) || !e.isValid() || e.getWorld() != home.getWorld()) continue;
+                Location l = e.getLocation();
+                double apart = Math.hypot(l.getX() - home.getX(), l.getZ() - home.getZ()) - e.getWidth() / 2;
+                if (apart > 1.5 || l.getY() > home.getY() + 5 || l.getY() + e.getHeight() < home.getY() - 1) continue;
+                double wide = 3.2 + e.getWidth() / 2 + n / 2 * 1.5;
+                e.teleport(s.facing(at(4.5, n++ % 2 == 0 ? wide : -wide, 0)));
+            }
         }
 
         ThreadLocalRandom rng() {
@@ -153,6 +167,7 @@ final class FinisherEncore {
             for (Entity e : props) e.remove();
             s.owned.removeAll(props);
             props.clear();
+            s.settle(home); // wherever they pushed themselves to, the last act expects them here
             s.hideHype();
             if (s.music != null) s.music.feverOver();
         }

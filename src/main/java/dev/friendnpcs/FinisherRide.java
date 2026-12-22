@@ -82,6 +82,7 @@ final class FinisherRide {
         int dies;
         Location from, to;
         int born, ticks;
+        double line = Double.NaN, end; // where on the bend it was laid, and how far ahead it stops (behind them, so negative)
 
         Piece(Entity e, int dies) {
             this.e = e;
@@ -94,21 +95,40 @@ final class FinisherRide {
      * distance, so anything that started far down the line went unseen. It sits by them and is only drawn far away.
      */
     private static final class Drawn {
-        final Vector3f shape; // the offset that centres it
+        final Vector3f shape; // the offset that centres it, before it's turned
+        final Quaternionf turn;
         Location at;
         int glide;
+        float leanX, leanY; // how far it follows the bend: sideways and up, per block forward
 
-        Drawn(Vector3f shape, Location at) {
+        Drawn(Vector3f shape, Quaternionf turn, Location at) {
             this.shape = shape;
+            this.turn = turn;
             this.at = at;
         }
     }
 
     private final java.util.Map<Entity, Drawn> drawn = new java.util.HashMap<>();
 
-    private Vector3f offset(Vector3f shape, Location l) {
-        Vector v = l.toVector().subtract(at(0, 0, 0).toVector());
-        return new Vector3f((float) v.getX(), (float) v.getY(), (float) v.getZ()).add(shape);
+    private Transformation pose(Drawn d, Vector3f scale) {
+        Quaternionf q = new Quaternionf(d.turn);
+        if (d.leanX != 0 || d.leanY != 0) {
+            Vector v = fwd.clone().add(right.clone().multiply(d.leanX)).add(up.clone().multiply(d.leanY));
+            q = new Quaternionf().rotationTo(vec(fwd), vec(v).normalize()).mul(d.turn);
+        }
+        Vector3f off = vec(d.at.toVector().subtract(at(0, 0, 0).toVector())).add(new Vector3f(d.shape).rotate(q));
+        return new Transformation(off, q, scale, new Quaternionf());
+    }
+
+    private static Vector3f vec(Vector v) {
+        return new Vector3f((float) v.getX(), (float) v.getY(), (float) v.getZ());
+    }
+
+    private void lean(Entity e, double x, double y) {
+        Drawn d = drawn.get(e);
+        if (d == null) return;
+        d.leanX = (float) x;
+        d.leanY = (float) y;
     }
 
     /** How long its next {@link #move} takes. */
@@ -124,10 +144,9 @@ final class FinisherRide {
             return;
         }
         d.at = to;
-        Transformation t = b.getTransformation();
         b.setInterpolationDelay(0);
         b.setInterpolationDuration(d.glide);
-        b.setTransformation(new Transformation(offset(d.shape, to), t.getLeftRotation(), t.getScale(), t.getRightRotation()));
+        b.setTransformation(pose(d, b.getTransformation().getScale()));
     }
 
     private FinisherRide(Finishers.Scene s, Kind kind, Location home) {
@@ -246,18 +265,85 @@ final class FinisherRide {
     }
 
     private BlockDisplay slab(Location l, Material m, double sx, double sy, double sz, double ox, double oy, double roll, int light) {
-        Quaternionf q = turned(roll);
-        Vector3f off = new Vector3f((float) (ox - sx / 2), (float) (oy - sy / 2), (float) (-sz / 2)).rotate(q);
+        return slab(l, m, sx, sy, sz, ox, oy, roll, light, 0, 0);
+    }
+
+    private BlockDisplay slab(Location l, Material m, double sx, double sy, double sz, double ox, double oy, double roll, int light,
+                              double leanX, double leanY) {
+        Drawn at = new Drawn(new Vector3f((float) (ox - sx / 2), (float) (oy - sy / 2), (float) (-sz / 2)), turned(roll), l);
+        at.leanX = (float) leanX;
+        at.leanY = (float) leanY;
         BlockDisplay d = l.getWorld().spawn(at(0, 0, 0), BlockDisplay.class, e -> {
             e.setBlock(m.createBlockData());
             e.setBrightness(new Display.Brightness(light, light));
             e.setViewRange(4f);
             e.setPersistent(false);
-            e.setTransformation(new Transformation(offset(off, l), q, new Vector3f((float) sx, (float) sy, (float) sz), new Quaternionf()));
+            e.setTransformation(pose(at, new Vector3f((float) sx, (float) sy, (float) sz)));
         });
         s.own(d);
-        drawn.put(d, new Drawn(off, l));
+        drawn.put(d, at);
         return d;
+    }
+
+    // ================================================================ the bend
+
+    /**
+     * The line the ride follows, by distance: a piece laid at distance {@code c} sits this far off to the side when it's
+     * {@link #far} away and slides in as it comes. Everything reads the same line, so there's nothing to step or gap, and each
+     * piece leans to point at the next.
+     */
+    private double swayX, swayY, waveX, waveY, straightFrom = Double.MAX_VALUE, straightOver = 1;
+    /** How far they've gone, and how far down the line it's been built. */
+    private double travel, laid;
+
+    private double lineX(double c) {
+        return Math.sin(c * waveX + phase) * swayX * straight(c);
+    }
+
+    private double lineY(double c) {
+        return Math.sin(c * waveY + phase * 2) * swayY * straight(c);
+    }
+
+    private double straight(double c) {
+        double k = Math.max(0, Math.min(1, (c - straightFrom) / straightOver));
+        return 1 - k * k * (3 - 2 * k);
+    }
+
+    private void line(double swayX, double waveX, double swayY, double waveY) {
+        this.swayX = swayX;
+        this.waveX = waveX;
+        this.swayY = swayY;
+        this.waveY = waveY;
+    }
+
+    /** Which way the line points at {@code c} when that spot is {@code d} blocks off. */
+    private double leanX(double c, double d) {
+        return (lineX(c + 0.5) - lineX(c - 0.5)) * d / far + lineX(c) / far;
+    }
+
+    private double leanY(double c, double d) {
+        return (lineY(c + 0.5) - lineY(c - 0.5)) * d / far + lineY(c) / far;
+    }
+
+    /** A piece of the line itself, {@code depth} away now and laid at distance {@code c}. */
+    private void lay(int now, double speed, double c, Material m, double sx, double sy, double sz, double ox, double oy, double roll, int light) {
+        double x = lineX(c) * depth / far, y = lineY(c) * depth / far;
+        BlockDisplay d = slab(at(depth, x, y), m, sx, sy, sz, ox, oy, roll, light, leanX(c, depth), leanY(c, depth));
+        fly(now, d, speed, 0, 0, x, y);
+        Piece p = pieces.getLast();
+        p.line = c;
+        p.end = depth - speed * p.ticks;
+    }
+
+    /** Lays more line until it reaches as far as they can see. */
+    private void extend(double step, java.util.function.DoubleConsumer piece) {
+        if (laid == 0 && travel == 0) laid = -behind + step;
+        while (laid - travel < far) {
+            depth = laid - travel;
+            piece.accept(laid);
+            laid += step;
+        }
+        depth = far;
     }
 
     /**
@@ -277,7 +363,9 @@ final class FinisherRide {
         pieces.add(p);
         // the tick after it appears, or there's nothing on their screen to glide yet
         s.after(1, () -> {
-            if (e.isValid() && !frozen) move(e, p.to);
+            if (!e.isValid() || frozen) return;
+            if (!Double.isNaN(p.line)) lean(e, leanX(p.line, p.end), leanY(p.line, p.end));
+            move(e, p.to);
         });
     }
 
@@ -294,6 +382,10 @@ final class FinisherRide {
                 if (p.to == null) continue;
                 double k = Math.max(0, Math.min(1, (now + 1 - p.born) / (double) p.ticks));
                 p.from = p.from.clone().add(p.to.clone().subtract(p.from).toVector().multiply(k));
+                if (!Double.isNaN(p.line)) {
+                    double d = p.line - travel;
+                    lean(p.e, leanX(p.line, d), leanY(p.line, d));
+                }
                 move(p.e, p.from);
                 p.dies = Integer.MAX_VALUE;
             }
@@ -310,7 +402,11 @@ final class FinisherRide {
         }
         s.after(1, () -> {
             frozen = false;
-            for (Piece p : pieces) if (p.to != null && p.e.isValid()) move(p.e, p.to);
+            for (Piece p : pieces) {
+                if (p.to == null || !p.e.isValid()) continue;
+                if (!Double.isNaN(p.line)) lean(p.e, leanX(p.line, p.end), leanY(p.line, p.end));
+                move(p.e, p.to);
+            }
         });
     }
 
@@ -318,7 +414,10 @@ final class FinisherRide {
         Vector left = p.to.toVector().subtract(p.from.toVector());
         double dist = left.length();
         p.ticks = Math.max(1, Math.min(58, (int) Math.ceil(dist / speed)));
-        if (dist > 0.01) p.to = p.from.clone().add(left.multiply(speed * p.ticks / dist));
+        if (dist > 0.01) {
+            p.to = p.from.clone().add(left.multiply(speed * p.ticks / dist));
+            p.end -= speed * p.ticks - dist;
+        }
         p.born = now + 1;
     }
 
@@ -332,7 +431,9 @@ final class FinisherRide {
             p.dies = now + p.ticks + 2;
             glide(p.e, p.ticks);
             s.after(1, () -> {
-                if (p.e.isValid()) move(p.e, p.to);
+                if (!p.e.isValid()) return;
+                if (!Double.isNaN(p.line)) lean(p.e, leanX(p.line, p.end), leanY(p.line, p.end));
+                move(p.e, p.to);
             });
         }
     }
@@ -370,43 +471,43 @@ final class FinisherRide {
 
     // ================================================================ tubes
 
-    private double nextRing;
     private int rings;
 
-    /** One ring of wall. Far rings sit off to the side, so the tube bends and corkscrews as it comes. */
-    private void ring(int i, double speed, double bend, double twist, int n, int sides, double radius, double length) {
+    /** Alex's shaft and the throat: rings of wall, each leaning into the next. */
+    private void ring(int i, double speed, double c, double twist, int sides, double radius, double length) {
         Material[] m = look();
-        double swing = bend * depth / far;
-        double x = Math.sin(i * 0.055 + phase) * swing, y = Math.sin(i * 0.041 + phase * 2) * swing * 0.8;
+        int n = rings++;
         double width = 2 * radius * Math.tan(Math.PI / sides) + 0.1;
         for (int k = 0; k < sides; k++) {
             boolean lamp = (k + n) % sides == 0 || sides == 8 && (k + n) % 8 == 4;
-            BlockDisplay d = slab(at(depth, x, y), lamp ? m[2] : (k + n) % 2 == 0 ? m[0] : m[1],
-                    width, 0.4, length + (sides == 6 ? 1.4 : 0.2), 0, -radius, k * Math.PI * 2 / sides + i * twist, lamp ? 15 : 9);
-            fly(i, d, speed, 0, 0, x, y);
+            lay(i, speed, c, lamp ? m[2] : (k + n) % 2 == 0 ? m[0] : m[1], width, 0.4, length + (sides == 6 ? 1.4 : 0.7),
+                    0, -radius - n % 2 * 0.03, k * Math.PI * 2 / sides + c * twist, lamp ? 15 : 9);
         }
     }
 
-    private void tube(int i, double speed, double bend, double twist) {
-        if (i == 0) { // they start inside it, not waiting for it
-            for (depth = -behind + 6; depth < far; depth += 5.4) ring(i, speed, bend, twist, rings++, 8, 5.2, 5.4);
-            depth = far;
+    /**
+     * Luke's cable, from the inside: twelve strands running the whole way down, so there's no pattern of hoops to see the joins in.
+     * Short overlapping lengths take the bends, and data goes past as rings of light.
+     */
+    private void cable(int i, double speed, double c) {
+        int n = rings++;
+        double radius = 5.2, step = 4.2;
+        boolean pulse = n % 9 == 0;
+        for (int k = 0; k < 12; k++) {
+            Material m = pulse ? Material.SEA_LANTERN : k % 6 == 0 ? Material.LIGHT_BLUE_CONCRETE : k % 3 == 0 ? Material.CYAN_CONCRETE
+                    : k % 3 == 1 ? Material.BLACK_CONCRETE : Material.GRAY_CONCRETE;
+            lay(i, speed, c, m, 2 * radius * Math.tan(Math.PI / 12) + 0.35, 0.5, step + 1.6,
+                    0, -radius - (pulse ? 0 : 0.05), k * Math.PI / 6, pulse ? 15 : k % 6 == 0 ? 15 : 10);
         }
-        nextRing += speed;
-        while (nextRing >= 5.4) {
-            nextRing -= 5.4;
-            depth = far - nextRing;
-            ring(i, speed, bend, twist, rings++, 8, 5.2, 5.4);
-        }
-        depth = far;
     }
 
     /** Something big coming down the middle that only just misses. */
     private void nearMiss(int i, double speed) {
         double a = rng().nextDouble(Math.PI * 2), r = 2.4;
-        BlockDisplay d = slab(at(far, 0, 0), look()[3], 1.9, 1.9, 1.9, 0, 0, a, 15);
-        fly(i, d, speed * 1.25, Math.cos(a) * r, Math.sin(a) * r, 0, 0);
-        s.after((int) (far / (speed * 1.25)), () -> {
+        double x = lineX(travel + far), y = lineY(travel + far); // down the pipe, not through its wall
+        BlockDisplay d = slab(at(far, x, y), look()[3], 1.9, 1.9, 1.9, 0, 0, a, 15);
+        fly(i, d, speed * 1.12, Math.cos(a) * r, Math.sin(a) * r, x, y);
+        s.after((int) (far / (speed * 1.12)), () -> {
             s.player.playSound(s.player, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.4f, 0.5f);
             s.player.playSound(s.player, Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1f, 0.7f);
             s.glitchWhip(0, 0);
@@ -422,9 +523,12 @@ final class FinisherRide {
             s.sayFriend(line("sending you to my server", "you're a packet now. go", "get in the cable"));
             s.riser(40);
             fov(1.2);
+            line(22, 0.022, 17, 0.017);
             lookAhead(20, 16);
         }
         double speed = i < 50 ? 1.8 : i < 100 ? 2.4 : 3.1; // up to 62 blocks a second
+        // measured to match the pieces: nothing moves from the tick it freezes to the tick it catches up
+        if (i > 0 && !(i > 42 && i <= 56) && !(i > 90 && i <= 104)) travel += speed;
         for (int lag : new int[]{42, 90}) {
             if (i == lag) {
                 freeze(i);
@@ -439,14 +543,13 @@ final class FinisherRide {
                 fov(lag == 42 ? 2.2 : 3.5);
                 s.impact("braaam");
                 s.glitchWhip(0, 0);
-                nextRing = 0;
             }
         }
         if (frozen) {
             if (i % 2 == 0) s.player.playSound(s.player, Sound.BLOCK_NOTE_BLOCK_BIT, 0.8f, 0.5f);
             return;
         }
-        if (i < len - 24) tube(i, speed, 24, i < 45 ? 0.01 : 0.035);
+        if (i < len - 24) extend(4.2, c -> cable(i, speed, c));
         if (i > 20 && i < len - 45 && i % 11 == 0) nearMiss(i, speed);
         wind(i, (float) (0.9 + speed * 0.25));
         rush(i, len - 22, len - 2);
@@ -460,9 +563,11 @@ final class FinisherRide {
             s.impact("glass");
             s.sayFriend(line("that chair had a trapdoor", "we're going to the basement tables", "red or black? think fast"));
             lookAhead(30, 18); // down
+            line(9, 0.022, 7, 0.017);
         }
         double speed = 2.5;
-        if (i < len - 24) tube(i, speed, 9, 0.02);
+        if (i > 0) travel += speed;
+        if (i < len - 24) extend(5.4, c -> ring(i, speed, c, 0.008, 8, 5.2, 5.4));
         if (i % 30 == 1) fov(1.2 + i * 0.018);
         if (i > 14 && i < len - 45 && i % 12 == 0) nearMiss(i, speed);
         wind(i, 0.7f + i * 0.008f);
@@ -497,17 +602,12 @@ final class FinisherRide {
             s.sayFriend(line("shh. just let it take you down.", "slow, baby. it's thick.", "all the way down. nice and slow."));
             s.impact("honey");
             lookAhead(12, 14);
-            for (depth = -behind + 3; depth < far; depth += 3) ring(i, 0.78, 7, 0, rings++, 6, 2.6 + Math.sin(depth * 0.45) * 0.5, 3);
-            depth = far;
-        }
-        nextRing += 0.78;
-        if (nextRing >= 3 && i < len - 20) {
-            nextRing -= 3;
-            depth = far - nextRing;
-            boolean gulp = rings % 7 == 0; // it swallows
-            ring(i, 0.78, 7, 0.006, rings++, 6, gulp ? 1.7 : 2.6 + Math.sin(rings * 0.9) * 0.5, 3);
-            depth = far;
-        }
+            line(7, 0.07, 5.6, 0.053);
+        } else travel += 0.78;
+        if (i < len - 20) extend(3, c -> {
+            boolean gulp = i > 0 && rings % 7 == 0; // it swallows
+            ring(i, 0.78, c, 0.008, 6, gulp ? 1.7 : 2.6 + Math.sin(c * 0.3) * 0.5, 3);
+        });
         if (i % 18 == 0) {
             s.player.playSound(s.player, Sound.BLOCK_HONEY_BLOCK_SLIDE, 2f, 0.5f);
             s.player.playSound(s.player, Sound.ENTITY_WARDEN_HEARTBEAT, 1.6f, 0.7f);
@@ -736,7 +836,10 @@ final class FinisherRide {
             s.impact("car");
             lookAhead(30, 14);
             fov(1.6);
-        }
+            line(26, 0.015, 8, 0.011);
+            straightFrom = 365; // nothing may hide the truck
+            straightOver = 80;
+        } else travel += roadSpeed;
         if (i == 40 || i == 84) { // he finds another gear, twice
             roadSpeed = i == 40 ? 4 : 5.6;
             faster(i, roadSpeed);
@@ -748,19 +851,8 @@ final class FinisherRide {
             s.w.spawnParticle(Particle.FLASH, at(4, 0, 0), 1, Color.fromRGB(0xFFD27F));
         }
         double speed = roadSpeed;
-        double straight = Math.max(0, Math.min(1, 1 - (i - 86) / 14.0)); // nothing may hide the truck
-        double x = Math.sin(i * 0.05 + phase) * 26 * straight, y = Math.sin(i * 0.035) * 8 * straight;
-        if (i == 0) {
-            for (depth = -behind + 6; depth < far; depth += 6) tile(i, speed, x * depth / far, y * depth / far);
-            depth = far;
-        }
-        nextTile += speed;
-        while (nextTile >= 6 && i < len - 6) {
-            nextTile -= 6;
-            depth = far - nextTile;
-            tile(i, speed, x, y);
-        }
-        depth = far;
+        double x = lineX(travel + far), y = lineY(travel + far);
+        if (i < len - 6) extend(6, c -> tile(i, speed, c));
         wind(i, (float) (0.7 + speed * 0.22));
         if (speed > 3) wind(i + 6, (float) (0.7 + speed * 0.22));
         if (i % 4 == 0) s.player.playSound(s.player, Sound.ENTITY_MINECART_INSIDE, 0.7f, (float) Math.min(2, 0.9 + speed * 0.2));
@@ -789,17 +881,17 @@ final class FinisherRide {
                 box(Material.BLACK_CONCRETE, 1.4, 2.4, 2.4, k * 3.8, -0.6, 2.4, 6);
             }
             for (int k = -2; k <= 2; k++) box(Material.SHROOMLIGHT, 0.8, 0.5, 0.5, k * 1.7, 6, 0.2, 15);
-            Location sign = at(far - 1, 0, 11);
+            Drawn sign = new Drawn(new Vector3f(), turned(0), at(far - 1, 0, 11));
             honk = s.w.spawn(at(0, 0, 0), TextDisplay.class, e -> {
                 e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
                 e.setBrightness(new Display.Brightness(15, 15));
                 e.setPersistent(false);
                 e.setViewRange(4f);
-                e.setTransformation(new Transformation(offset(new Vector3f(), sign), turned(0), new Vector3f(9), new Quaternionf()));
+                e.setTransformation(pose(sign, new Vector3f(9)));
                 e.text(Component.text("HOOOONK", net.kyori.adventure.text.format.NamedTextColor.RED, net.kyori.adventure.text.format.TextDecoration.BOLD));
             });
             s.own(honk);
-            drawn.put(honk, new Drawn(new Vector3f(), sign));
+            drawn.put(honk, sign);
             glide(honk, 31);
             pieces.add(new Piece(honk, Integer.MAX_VALUE));
             face = giant(at(far + 3, 0, 5.8), 2.6);
@@ -845,20 +937,20 @@ final class FinisherRide {
         if (honk != null) move(honk, at(ahead - 1, 0, 11));
     }
 
-    private void tile(int i, double speed, double x, double y) {
+    private void tile(int i, double speed, double c) {
         tiles++;
-        fly(i, slab(at(depth, x, y), Material.BLACK_CONCRETE, 13, 0.4, 6.4, 0, -1.6, 0, 7), speed, 0, 0, x, y);
-        fly(i, slab(at(depth, x, y), tiles % 2 == 0 ? Material.WHITE_CONCRETE : Material.BLACK_CONCRETE, 0.3, 0.06, 4, 0, -1.36, 0, 15), speed, 0, 0, x, y);
+        double drop = tiles % 2 * 0.03; // so the overlaps don't flicker
+        lay(i, speed, c, Material.BLACK_CONCRETE, 13, 0.4, 7.4, 0, -1.6 - drop, 0, 7);
+        lay(i, speed, c, tiles % 2 == 0 ? Material.WHITE_CONCRETE : Material.BLACK_CONCRETE, 0.3, 0.06, 4, 0, -1.33, 0, 15);
         for (int side = -1; side <= 1; side += 2) {
-            fly(i, slab(at(depth, x, y), look()[tiles % 2], 0.5, 1, 6.4, side * 6.6, -1, 0, 10), speed, 0, 0, x, y);
+            lay(i, speed, c, look()[tiles % 2], 0.5, 1, 7.4, side * 6.6, -1 - drop, 0, 10);
             if (tiles % 3 == 0) {
-                fly(i, slab(at(depth, x, y), Material.GRAY_CONCRETE, 0.3, 7, 0.3, side * 6.6, 2.4, 0, 8), speed, 0, 0, x, y);
-                fly(i, slab(at(depth, x, y), look()[2], 2.6, 0.3, 0.6, side * 5.4, 5.9, 0, 15), speed, 0, 0, x, y);
+                lay(i, speed, c, Material.GRAY_CONCRETE, 0.3, 7, 0.3, side * 6.6, 2.4, 0, 8);
+                lay(i, speed, c, look()[2], 2.6, 0.3, 0.6, side * 5.4, 5.9, 0, 15);
             }
         }
     }
 
-    /** An oncoming car: body, windscreen, and two very bright headlights. */
     private void traffic(int i, double speed, double lane, double bx, double by) {
         double size = 1.25;
         Material[] paint = {Material.RED_CONCRETE, Material.WHITE_CONCRETE, Material.BLUE_CONCRETE, Material.YELLOW_CONCRETE, look()[1]};

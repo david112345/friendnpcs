@@ -30,7 +30,18 @@ final class ExecutionMusic {
         HYPERPOP,
         MARVEL_CINEMA,
         PHONK_METAL,
-        VOID_RIFT
+        VOID_RIFT,
+        /** Landon: see {@link Metal}. */
+        SLUDGE, DJENT, THRASH;
+
+        Metal.Song metal() {
+            return switch (this) {
+                case SLUDGE -> Metal.Song.SLUDGE;
+                case DJENT -> Metal.Song.DJENT;
+                case THRASH -> Metal.Song.THRASH;
+                default -> null;
+            };
+        }
     }
 
     enum DropStyle {
@@ -38,7 +49,8 @@ final class ExecutionMusic {
         PIANO_SLAM,
         MACE_THUNDER,
         GLITCH_CRASH,
-        PORTAL_IMPLOSION
+        PORTAL_IMPLOSION,
+        BREAKDOWN
     }
 
     static final class Track {
@@ -342,8 +354,18 @@ final class ExecutionMusic {
             }
 
             // Mandatory 40-tick (2.0s) 8-bit GAME OVER psycho-pop arcade intro across every style
+            if (t < 40 && style.metal() != null) {
+                Metal.intro(ps, loc, t, volume, track.direct);
+                return;
+            }
             if (t < 40) {
                 playArcadeIntro(ps, loc, t, volume, track.direct);
+                return;
+            }
+
+            if (style.metal() != null) {
+                if (track.feverAt >= 0) Metal.chorus(ps, loc, t - track.feverAt, volume, track.direct);
+                else Metal.verse(ps, loc, style.metal(), t - 40, volume, track.energy, track.direct);
                 return;
             }
 
@@ -361,6 +383,7 @@ final class ExecutionMusic {
                 case MARVEL_CINEMA -> playMarvelCinema(ps, loc, bt, volume, e, track.direct);
                 case PHONK_METAL -> playPhonkMetal(ps, loc, bt, volume, e, track.direct);
                 case VOID_RIFT -> playVoidRift(ps, loc, bt, volume, e, track.direct);
+                default -> { }
             }
         }), 0L, 1L);
         track.attach(task);
@@ -383,6 +406,11 @@ final class ExecutionMusic {
             int t = tick[0]++, at = t % 256, ph = phase.getAsInt();
             Collection<Player> ps = listeners.get();
             if (ps == null || ps.isEmpty()) return;
+            if (style.metal() != null) { // he works through the whole set list, a heavier song each phase
+                if ((t / 256) % 3 == 2) Metal.chorus(ps, null, at, volume, true);
+                else Metal.verse(ps, null, Metal.Song.values()[Math.max(0, Math.min(2, ph - 1))], at, volume, (t / 256) % 3 + (ph >= 3 ? 1 : 0), true);
+                return;
+            }
             if ((t / 256) % 2 == 1 || ph >= 3) {
                 playFever(ps, null, at, style, volume, true);
                 return;
@@ -395,6 +423,7 @@ final class ExecutionMusic {
                 case MARVEL_CINEMA -> playMarvelCinema(ps, null, at, volume, e, true);
                 case PHONK_METAL -> playPhonkMetal(ps, null, at, volume, e, true);
                 case VOID_RIFT -> playVoidRift(ps, null, at, volume, e, true);
+                default -> { }
             }
         }), 0L, 1L));
         return track;
@@ -832,6 +861,10 @@ final class ExecutionMusic {
                 emitRaw(ps, at, Sound.BLOCK_GLASS_BREAK, 0.7f, 0.8f * vol, direct);
                 emitRaw(ps, at, Sound.AMBIENT_CAVE, 0.8f, 0.85f * vol, direct);
             }
+            case BREAKDOWN -> {
+                float g = loudGain;
+                Metal.drop(plugin, at, ps, vol, direct, (ticks, r) -> Bukkit.getScheduler().runTaskLater(plugin, () -> loud(g, r), ticks));
+            }
             case MACE_THUNDER -> {
                 emitRaw(ps, at, Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 0.85f, 1.0f * vol, direct);
                 emitRaw(ps, at, Sound.ENTITY_WARDEN_SONIC_BOOM, 0.75f, 0.85f * vol, direct);
@@ -990,7 +1023,7 @@ final class ExecutionMusic {
         }
     }
 
-    private static void emitRaw(Collection<Player> ps, Location loc, Sound sound, float p, float vol, boolean direct) {
+    static void emitRaw(Collection<Player> ps, Location loc, Sound sound, float p, float vol, boolean direct) {
         if (vol <= 0.001f) return;
         float clamped = Math.max(0.5f, Math.min(2.0f, p));
         for (Player pl : ps) {
@@ -1013,7 +1046,7 @@ final class ExecutionMusic {
     }
 
     /** Stereo-pans sound by offsetting playback along each listener's right-hand vector (- = left, + = right). */
-    private static void emitPan(Collection<Player> ps, Location loc, Sound sound, float p, float vol, double pan, boolean direct) {
+    static void emitPan(Collection<Player> ps, Location loc, Sound sound, float p, float vol, double pan, boolean direct) {
         if (vol <= 0.001f) return;
         float clamped = Math.max(0.5f, Math.min(2.0f, p));
         for (Player pl : ps) {
@@ -1048,6 +1081,7 @@ final class ExecutionMusic {
             case HYPERPOP -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_BIT, Sound.BLOCK_NOTE_BLOCK_PLING};
             case MARVEL_CINEMA -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_TRUMPET, Sound.BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED};
             case PHONK_METAL -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_COW_BELL, Sound.BLOCK_NOTE_BLOCK_GUITAR};
+            default -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED, Sound.BLOCK_NOTE_BLOCK_GUITAR};
             case VOID_RIFT -> new Sound[]{Sound.BLOCK_NOTE_BLOCK_BELL, Sound.BLOCK_AMETHYST_BLOCK_CHIME};
         };
     }

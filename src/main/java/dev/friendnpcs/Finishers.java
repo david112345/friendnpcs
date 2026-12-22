@@ -118,6 +118,7 @@ final class Finishers implements org.bukkit.event.Listener {
         if (variant == null) return null;
 
         Scene s = new Scene(f, victim, ++nextToken);
+        s.rehearsal = rehearsal;
         active.put(victim.getUniqueId(), s);
 
         if (plugin.getConfig().getBoolean("retaliation.finisher-music", true)) {
@@ -131,7 +132,8 @@ final class Finishers implements org.bukkit.event.Listener {
         if (rides && !ridden.add(seen)) rides = forcedRide || ThreadLocalRandom.current().nextInt(100) < 75;
         FinisherRide.Kind ride = FinisherRide.of(f.id);
         // half the time it's how the whole thing starts, half the time it hits you in the middle
-        boolean riding = rides, opener = rides && ThreadLocalRandom.current().nextBoolean();
+        if (forcedWhen != null) rides = s.player != null && forcedWhen != When.NEVER;
+        boolean riding = rides, opener = rides && (forcedWhen == null ? ThreadLocalRandom.current().nextBoolean() : forcedWhen == When.START);
         s.encore = plugin.getConfig().getBoolean("retaliation.finisher-fever", true)
                 ? FinisherEncore.pick(lastEncore.get(victim.getUniqueId()), forcedEncore) : FinisherEncore.Kind.NONE;
         lastEncore.put(victim.getUniqueId(), s.encore);
@@ -254,6 +256,11 @@ final class Finishers implements org.bukkit.event.Listener {
     private final java.util.Set<String> ridden = new java.util.HashSet<>();
     /** Set by the admin test command: always throw them. */
     boolean forcedRide;
+    /** For /friends finisher: when the ride comes (null = the usual coin toss), and whether they live through it. */
+    When forcedWhen;
+    boolean rehearsal;
+
+    enum When { START, MIDDLE, NEVER }
 
     @org.bukkit.event.EventHandler
     public void onSwing(io.papermc.paper.event.player.PlayerArmSwingEvent e) {
@@ -290,6 +297,8 @@ final class Finishers implements org.bukkit.event.Listener {
         ExecutionMusic.Track music;
         long titleHoldUntilMs;
         boolean ended;
+        /** They asked to see it, so nobody dies. */
+        boolean rehearsal;
         /** While a script is being laid out: its final act is pushed back to make room for the fever. */
         boolean scripting;
         FinisherEncore.Kind encore = FinisherEncore.Kind.NONE;
@@ -755,6 +764,11 @@ final class Finishers implements org.bukkit.event.Listener {
             return seat == null || !seat.isValid() ? null : player.getLocation().subtract(sway).add(offset);
         }
 
+        void settle(Location l) {
+            sway.zero();
+            suspendAt(l);
+        }
+
         /** Off the seat, so they can be teleported or killed. */
         void unseat() {
             unseating = true;
@@ -1083,6 +1097,17 @@ final class Finishers implements org.bukkit.event.Listener {
             if (music != null) {
                 music.drop(victim.getLocation(), musicListeners());
                 music = null;
+            }
+            if (rehearsal) {
+                if (inRift) returnToOrigin(0);
+                end();
+                Location back = origin.clone();
+                back.setYaw(victim.getLocation().getYaw());
+                back.setPitch(victim.getLocation().getPitch());
+                victim.setFallDistance(0);
+                victim.teleport(back);
+                if (player != null) player.sendMessage(Component.text("...and that would have been it. (Rehearsal: you're fine.)", NamedTextColor.GRAY));
+                return;
             }
             strike(how, 0);
         }

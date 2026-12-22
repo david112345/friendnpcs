@@ -71,9 +71,9 @@ final class FinisherCatalog {
             new Variant("nether_barn", Style.SCARY_PIANO, DropStyle.PIANO_SLAM, FinisherCatalog::cooperNetherBarn)
     );
     private static final List<Variant> LANDON = List.of(
-            new Variant("dont_turn_around", Style.SCARY_PIANO, DropStyle.PIANO_SLAM, FinisherCatalog::landonDontTurnAround),
-            new Variant("doomscroll_void", Style.VOID_RIFT, DropStyle.PORTAL_IMPLOSION, FinisherCatalog::landonDoomscrollVoid),
-            new Variant("cloud_nine", Style.HYPERPOP, DropStyle.GLITCH_CRASH, FinisherCatalog::landonCloudNine)
+            new Variant("dont_turn_around", Style.SLUDGE, DropStyle.BREAKDOWN, FinisherCatalog::landonDontTurnAround),
+            new Variant("doomscroll_void", Style.DJENT, DropStyle.BREAKDOWN, FinisherCatalog::landonDoomscrollVoid),
+            new Variant("cloud_nine", Style.THRASH, DropStyle.BREAKDOWN, FinisherCatalog::landonCloudNine)
     );
     private static final List<Variant> HONEY = List.of(
             new Variant("royal_harvest", Style.PSYCHO_POP, DropStyle.HOLLOW_BELL, FinisherCatalog::honeyRoyalHarvest),
@@ -830,7 +830,7 @@ final class FinisherCatalog {
         s.every(208, 1, 66, i -> {
             Location base = baseRef[0] != null ? baseRef[0] : s.anchor;
             s.suspendAt(base.clone().add(0, 16.5 + Math.sin(i * 0.4) * 0.8, 0));
-            if (derek[0] != null) derek[0].teleport(s.facing(base.clone().add(0, 19.5, 0)));
+            if (derek[0] != null) derek[0].teleport(s.facing(base.clone().add(0, 17.6, -3.2)));
             if (i % 3 == 0) s.confettiSpiral(s.chest(), i + 12);
             if (i % 12 == 0) {
                 s.neonBurst(s.chest(), 2.4);
@@ -847,7 +847,7 @@ final class FinisherCatalog {
             Location base = baseRef[0] != null ? baseRef[0] : s.anchor;
             double y = 16.0 * (1.0 - (i + 1) / 14.0);
             s.suspendAt(base.clone().add(0, Math.max(0.2, y), 0));
-            if (derek[0] != null) derek[0].teleport(s.facing(base.clone().add(0, y + 2.4, 0)));
+            if (derek[0] != null) derek[0].teleport(s.facing(base.clone().add(0, y + 1.6, -2.4)));
             s.w.spawnParticle(Particle.FLAME, s.victim.getLocation(), 5, 0.25, 0.25, 0.25, 0.02);
         });
         s.after(300L, () -> {
