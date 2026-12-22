@@ -34,6 +34,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     private Cars cars;
     private Houses houses;
     private Bosses bosses;
+    private Progress progress;
     private Retaliation retaliation;
     private HoneyKeeper honey;
     private JackedPig jackedPig;
@@ -90,6 +91,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
 
     public Houses houses() {
         return houses;
+    }
+
+    Progress progress() {
+        return progress;
     }
 
     public Bosses bosses() {
@@ -200,6 +205,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(houses, this);
         cars = new Cars(this);
         getServer().getPluginManager().registerEvents(cars, this);
+        progress = new Progress(this);
+        getServer().getPluginManager().registerEvents(progress, this);
         bosses = new Bosses(this);
         getServer().getPluginManager().registerEvents(bosses, this);
         guide = new Guide(this);
@@ -227,6 +234,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         tips = new Tips(this);
         getServer().getPluginManager().registerEvents(tips, this);
 
+        progress.start();
         Bukkit.getScheduler().runTaskTimer(this, friends::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, cars::tick, 20L, 1L);
         Bukkit.getScheduler().runTaskTimer(this, bosses::tick, 20L, 1L);

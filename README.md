@@ -328,6 +328,33 @@ It goes on in any anvil for 15 levels and stays when you combine the item later.
 Lose and the
 entry cost is gone. In multiplayer, bosses rotate and split aggro, multi-part attacks, homing projectiles, and adds across all fighters (eligible players auto-join when hitting the boss), and stay alive when one player dies; if the arena empties out completely, the boss waits `bosses.empty-grace-seconds` (default 20s) for challengers to run back in before ending the fight. Your armor and shields don't wear down during boss fights, friend fights, finishers, or Bet Your Life (`bosses.armor-wears`, `retaliation.armor-wears`), and dying keeps your inventory and XP (`bosses.keep-inventory`, `retaliation.keep-inventory`). `/friends` shows hints as your friendship grows (unless hints are turned off with `/friends hints off`), and your first piece of netherite (scrap counts) gets you a message on how boss fights work, plus hotbar tips about them.
 
+**The ladder.** Netherite is where it starts. The first time anybody on the server beats someone (arena or brawl), it changes
+something. `/friends progress` shows where you are. Any order works, but this one hurts least:
+
+| Beat | In | And you get |
+|---|---|---|
+| Cooper | Netherite | **Cooperite** wakes up deep in the overworld (below y 0) |
+| The Honey Keeper | Cooperite | A **Honey Heart** every win: one more heart for good, five at most |
+| Derek | Cooperite | **Chromite** wakes up in the Nether |
+| Jacked Pig | Cooperite | The Iron Tonic: +2 damage for good |
+| Alex | Chromite | Three **Loaded Dice** every win: anvil one onto a sword or axe and gamble on it. It can get worse |
+| Luke | Chromite | **Lagstone** wakes up in the End. It isn't always where you just hit it |
+| Landon | Lagstone | 8 **Algorite**: the last weapon |
+
+Ore shows up in every chunk, explored ones too, the next time it's loaded, and only inside untouched rock. Each needs the pickaxe
+from the tier before. Put it on your gear in an anvil (8 levels) and the piece goes up a tier, keeping its enchantments, name and trim:
+helmet 5, chestplate 8, leggings 7, boots 4, sword 4, pickaxe 4.
+
+| Tier | Sword | Full armor set |
+|---|---|---|
+| Cooperite | *Reaper*, 10 damage: every 5th hit cuts everything around you | Hearts grow back when nobody's hit you for 6 seconds |
+| Chromite | *Burnout*, 12, and quick | Run for 3 seconds: faster, and your next hit is x1.5 |
+| Lagstone | *Desync*, 14: every 3rd hit lands twice | A killing blow puts you back where you were 3 seconds ago (every 2 minutes) |
+| Algorite | *Infinite Scroll*, 17: each hit in a row is harder and jumps to another mob | |
+
+Each piece also adds armor, toughness and half a heart per tier. Nobody's locked: go in a tier short and you deal 25% less and take 20%
+more, per tier. Wins from before this count. `progression.enabled: false` turns it off.
+
 **Jacked Pig & Steroids.** Breeding two pigs has a 1/100 chance (`jacked-pig.spawn-chance`) to mutate
 the piglet into a **2.4×-scale Skeletron-style boss** right where it stood: two independent floating
 fists guard his chest (breaking them drops his armor from 80% down to 55% to 0%), with slap combos,
@@ -424,6 +451,7 @@ are all still there when it comes back.
 | `/friends checkhouse <id\|honeykeeper\|jackedpig> [world x y z]` | op | print a house checklist for a door |
 | `/friends arena <id\|honeykeeper\|jackedpig> [world x y z]` | op | sign to the arena at a lodestone, skipping the checks |
 | `/friends bosstest <id\|honeykeeper\|jackedpig> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
+| `/friends progress` | anyone | the ladder: who's beaten, who's next, what the ores need. Ops: `beat <friend>`, `forget <friend>`, `gear <1-4>` |
 | `/friends finisher [friend] [script] [minigame\|rank\|noending] [ridefirst\|ridemiddle\|noride] [die]` | op | put yourself in any finisher. Words in any order, tab lists them, anything left out is random. You live unless you add `die` |
 | `/friends smitetest <id\|honeykeeper\|jackedpig> [variant] [player \| world x y z]` | op | preview one of an NPC's 3 finishers (it kills!) or run it on a dummy |
 | `/friends brawl <id> [player]` | op | start a fight in that friend's sky arena right now |

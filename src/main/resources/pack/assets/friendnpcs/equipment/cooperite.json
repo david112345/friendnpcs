@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "friendnpcs:cooperite"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "friendnpcs:cooperite"
+      }
+    ]
+  }
+}

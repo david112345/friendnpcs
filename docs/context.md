@@ -454,3 +454,19 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 - User, same day: "every boss fight doesnt need a fucking tunnel, and dereks and alexs use the car in the exact same way essentially. No mechanic
   should repeat itself so exactly." and "cut the bosses health in half and make the finishers actually just the last phase, dont do it yet ...
   propose your ideas". Proposal given; nothing built until they pick.
+
+### Progression (`Progress.java`, 2026-12-22)
+- User: "We need real progression though. Once again model it after terraria, not directly but you catch my drift", "Like ITEMS.", "New ORES once
+  you beat a certain boss", "just model progression after terraria, with our zany dangonropa style death sequences. Thats the core of this."
+- World-wide flags `progress.beat.<id>`, set by arena or brawl wins (`Progress.won`), seeded from old `boss.<id>.wins`. Only Cooper, Derek and Luke
+  wake an ore; the others each do something else on purpose. Losing still means the finisher.
+- Ores are waxed copper bulbs with lit=true (real hardness, no custom block needed), told apart from builders' bulbs by a per-chunk position list in
+  the chunk's PDC (`ores`). The pack re-textures the lit state of waxed weathered/exposed/oxidized bulbs. Bulbs aren't occluding, so `buried` allows
+  the ore itself as a neighbour (veins were one block long without that). About 12 blocks a chunk.
+- Gear stays NETHERITE_* items (so `Friend.maxNetherite` still holds) with `gear_tier`, a model and an equipment asset. `dress` rebuilds attributes
+  from defaults + tier + roll. Boss scaling by tier is in `dealing`/`taking`, called from `BossFight.damage`/`hurt`.
+- In a damage event the attack cooldown is already reset: tell a full swing from the damage, not `getAttackCooldown`.
+- Art: `python3 tools/gear.py`. New item looks go in `SkinPack.LOOKS`.
+- Bosses' final phases as playable finishers: proposed, user said "lets do that later".
+- Honey Keeper wandered off and got teleported back every few seconds (vanilla villager AI heading for beds, job blocks and bells). He's `setAware(false)`
+  now and `HoneyKeeper.step`/`potter` walk him. `lookAt` and the pathfinder's `moveTo` do nothing on an unaware mob; use `face` and `walkTo`.

@@ -558,6 +558,11 @@ retaliation:
 # What everyone was carrying is saved each time they die. /friends restore <player> gives it back.
 death-backups: 20            # deaths kept per player
 
+# The ladder past netherite: beating someone for the first time wakes up an ore or gives you something for good, and that
+# gear is what the next boss expects. /friends progress shows it. false = no new ore, and boss damage ignores gear tiers.
+progression:
+  enabled: true
+
 # Endgame boss fights. Build an arena around a Lodestone, sign a friend to it with a Fight Contract
 # (paper + netherite ingot + nether star), then right-click the Lodestone to fight.
 bosses:

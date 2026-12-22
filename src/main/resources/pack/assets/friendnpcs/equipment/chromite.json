@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "friendnpcs:chromite"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "friendnpcs:chromite"
+      }
+    ]
+  }
+}

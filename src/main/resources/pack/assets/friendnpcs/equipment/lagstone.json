@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "friendnpcs:lagstone"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "friendnpcs:lagstone"
+      }
+    ]
+  }
+}

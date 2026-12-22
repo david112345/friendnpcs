@@ -106,7 +106,7 @@ final class FriendsCommand implements TabExecutor {
         return out;
     }
 
-    private static final List<String> SUBS = List.of("hint", "hints", "help", "guide", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "dialogue", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "finisher", "smitetest", "tabletest", "honey", "pig", "flee", "brawl", "restore");
+    private static final List<String> SUBS = List.of("hint", "hints", "help", "guide", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "dialogue", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "finisher", "smitetest", "tabletest", "honey", "pig", "flee", "brawl", "restore", "progress");
 
     private final FriendNPCsPlugin plugin;
 
@@ -162,6 +162,11 @@ final class FriendsCommand implements TabExecutor {
         }
         if (sub.equals("flee")) {
             if (!(sender instanceof Player p) || !plugin.bosses().flee(p)) msg(sender, "You're not in anyone's arena.", NamedTextColor.GRAY);
+            return true;
+        }
+        if (sub.equals("progress")) {
+            if (args.length > 1 && sender.hasPermission("friendnpcs.admin")) plugin.progress().admin(sender, args);
+            else plugin.progress().show(sender);
             return true;
         }
         if (sub.equals("example")) {
@@ -1040,8 +1045,14 @@ final class FriendsCommand implements TabExecutor {
             out.add(JackedPig.ID);
             if (sender.hasPermission("friendnpcs.admin")) out.add("verify");
         } else if (!sender.hasPermission("friendnpcs.admin")) {
-            if (args.length == 1) out.addAll(List.of("hint", "hints", "help", "guide", "example", "vote", "tips", "dialogue", "chatter", "flee"));
+            if (args.length == 1) out.addAll(List.of("progress", "hint", "hints", "help", "guide", "example", "vote", "tips", "dialogue", "chatter", "flee"));
         } else if (args.length == 1) out.addAll(SUBS);
+        else if (args.length == 2 && args[0].equalsIgnoreCase("progress")) out.addAll(List.of("beat", "forget", "gear"));
+        else if (args.length == 3 && args[0].equalsIgnoreCase("progress") && !args[1].equalsIgnoreCase("gear")) {
+            for (Friend f : plugin.friends().all()) out.add(f.id);
+            out.add(HoneyKeeper.ID);
+            out.add(JackedPig.ID);
+        }
         else if (args[0].equalsIgnoreCase("finisher")) out.addAll(finisherWords(args));
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);

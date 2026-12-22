@@ -189,6 +189,8 @@ final class Tips implements Listener {
         tip("bosscost", 3, this::hadNetherite, p -> "A friend signs at " + cfg("bosses.friendship-needed", 75)
                 + " friendship. Each fight costs " + cfg("bosses.tokens-to-fight", 5) + " of their tokens.");
         tip("bossloot", 2, this::hadNetherite, "Your first win over each boss always drops something you can't get anywhere else.");
+        tip("ladder", 3, this::hadNetherite, "Netherite isn't the end of it. /friends progress shows who to beat next and what wakes up.");
+        tip("oreanvil", 2, p -> plugin.progress().beaten("cooper"), "New ore goes onto your old gear in an anvil. Enchantments and names stay.");
         tip("bosskeep", 2, p -> hadNetherite(p) && plugin.getConfig().getBoolean("bosses.keep-inventory", true),
                 "Dying in a boss fight keeps your items and XP. You only lose the entry cost.");
 

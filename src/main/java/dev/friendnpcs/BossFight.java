@@ -884,6 +884,7 @@ abstract class BossFight {
                 maxHp += add;
                 hp += add;
             }
+            plugin.progress().sizeUp(p, friend.id);
         }
         everFought.add(p.getUniqueId());
     }
@@ -1114,7 +1115,7 @@ abstract class BossFight {
             return;
         }
         double power = kit.power(by);
-        double d = Math.max(1, amount) * damageTaken * (phase == 3 ? 0.85 : 1) * power * gear(by);
+        double d = Math.max(1, amount) * damageTaken * (phase == 3 ? 0.85 : 1) * power * gear(by) * plugin.progress().dealing(by, friend.id);
         hp -= d;
         number(hitWhat != null && hitWhat.isValid() ? hitWhat.getLocation() : pos, d, power > 1);
         heartMeter += d;
@@ -1169,7 +1170,8 @@ abstract class BossFight {
         AttributeInstance a = e.getAttribute(Attribute.ARMOR);
         if (a != null) armor = a.getValue();
         double mult = plugin.getConfig().getDouble("bosses.damage-multiplier", 1.0);
-        double d = dmg * (1 - Math.min(0.5, armor / 40.0)) * mult * (phase == 3 ? 1.2 : 1);
+        double d = dmg * (1 - Math.min(0.5, armor / 40.0)) * mult * (phase == 3 ? 1.2 : 1)
+                * (e instanceof Player up ? plugin.progress().taking(up, friend.id) : 1);
         if (e instanceof Player p) {
             bosses.markRecentFighter(p);
             bosses.lastHitBy.put(p.getUniqueId(), friend.name() + ", " + epithet());

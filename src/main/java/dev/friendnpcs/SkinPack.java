@@ -43,6 +43,18 @@ import java.util.zip.ZipOutputStream;
 final class SkinPack implements Listener {
 
     static final List<String> SKINS = List.of("luke", "alex", "derek", "cooper", "landon", "landon_bf", "girl1", "girl2", "girl3", "dealer", "jackedpig", "pctdemon");
+    /** Items with their own model and texture. */
+    private static final List<String> LOOKS = looks();
+
+    private static List<String> looks() {
+        List<String> l = new java.util.ArrayList<>(List.of("nic_tin", "honey_dipper", "royal_jelly",
+                "cooperite", "chromite", "lagstone", "algorite", "honey_heart", "loaded_die", "algorite_sword"));
+        for (String t : List.of("cooperite", "chromite", "lagstone")) {
+            for (String p : List.of("helmet", "chestplate", "leggings", "boots", "sword", "pickaxe")) l.add(t + "_" + p);
+        }
+        return l;
+    }
+
     private static final UUID PACK_ID = UUID.nameUUIDFromBytes("friendnpcs:skins".getBytes(StandardCharsets.UTF_8));
     private static final Key HOOK = Key.key("friendnpcs", "skin_pack");
     private static final byte[] GET = "GET ".getBytes(StandardCharsets.US_ASCII);
@@ -112,9 +124,23 @@ final class SkinPack implements Listener {
                 add(z, "pack/" + path, path);
             }
             // items with their own look (Alex's tin)
-            for (String item : new String[]{"nic_tin", "honey_dipper", "royal_jelly"}) {
+            for (String item : LOOKS) {
                 for (String path : new String[]{"assets/friendnpcs/items/" + item + ".json",
                         "assets/friendnpcs/models/item/" + item + ".json", "assets/friendnpcs/textures/item/" + item + ".png"}) {
+                    add(z, "pack/" + path, path);
+                }
+            }
+            // the ores in the ground, and what the gear looks like on somebody
+            for (String o : List.of("cooperite", "chromite", "lagstone")) {
+                String block = switch (o) {
+                    case "cooperite" -> "waxed_weathered_copper_bulb";
+                    case "chromite" -> "waxed_exposed_copper_bulb";
+                    default -> "waxed_oxidized_copper_bulb";
+                };
+                for (String path : new String[]{"assets/minecraft/blockstates/" + block + ".json", "assets/friendnpcs/models/block/" + o + "_ore.json",
+                        "assets/friendnpcs/textures/block/" + o + "_ore.png", "assets/friendnpcs/equipment/" + o + ".json",
+                        "assets/friendnpcs/textures/entity/equipment/humanoid/" + o + ".png",
+                        "assets/friendnpcs/textures/entity/equipment/humanoid_leggings/" + o + ".png"}) {
                     add(z, "pack/" + path, path);
                 }
             }

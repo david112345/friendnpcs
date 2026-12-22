@@ -882,6 +882,7 @@ public final class Bosses implements Listener {
         boolean unique = r.nextDouble() < plugin.getConfig().getDouble("bosses.brawl-unique-chance", 0.1);
         if (unique) loot.add(BossLoot.unique(f.friend.id));
         String got = friendLoot(loot, f.friend, false) + overBook(loot, f.friend);
+        plugin.progress().won(f.friend.id, loot);
         int diamonds = scaled(r.nextInt(6, 11)), scrap = scaled(r.nextInt(1, 3));
         loot.add(new ItemStack(Material.DIAMOND, diamonds));
         loot.add(new ItemStack(Material.NETHERITE_SCRAP, scrap));
@@ -913,6 +914,7 @@ public final class Bosses implements Listener {
             List<ItemStack> loot = new ArrayList<>();
             if (unique) loot.add(BossLoot.unique(f.friend.id));
             String got = friendLoot(loot, f.friend, true) + overBook(loot, f.friend);
+            plugin.progress().won(f.friend.id, loot);
             loot.add(new ItemStack(Material.DIAMOND, scaled(wins == 0 ? 32 : r.nextInt(14, 21))));
             loot.add(new ItemStack(Material.NETHERITE_INGOT, scaled(wins == 0 ? 4 : r.nextInt(2, 4))));
             loot.add(new ItemStack(Material.ENCHANTED_GOLDEN_APPLE, scaled(wins == 0 ? 2 : 1)));

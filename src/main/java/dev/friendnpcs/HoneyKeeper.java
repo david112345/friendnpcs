@@ -315,7 +315,105 @@ public final class HoneyKeeper implements Listener {
             v.setRemoveWhenFarAway(false);
             v.setCanPickupItems(false);
             v.setRecipes(List.of());
+            // vanilla villagers wander off to claim beds, job blocks and bells. He has a home: we do his walking
+            v.setAware(false);
         });
+        walk = List.of();
+        nextStrollMs = System.currentTimeMillis() + 4000;
+        Villager v = body;
+        plugin.getServer().getScheduler().runTaskTimer(plugin, t -> {
+            if (body != v || !v.isValid()) t.cancel();
+            else step();
+        }, 1L, 1L);
+    }
+
+    // ================================================================ walking
+
+    private List<Location> walk = List.of();
+    private int walkAt, walkStuck;
+    private double walkBest, walkSpeed;
+    private long nextStrollMs, lookUntilMs;
+
+    /** Sets off for a spot. False when there's no way there. */
+    private boolean walkTo(Location to, double speed) {
+        var path = body.getPathfinder().findPath(to);
+        if (path == null || path.getPoints().size() < 2) return false;
+        walk = List.copyOf(path.getPoints());
+        walkAt = 1;
+        walkStuck = 0;
+        walkBest = Double.MAX_VALUE;
+        walkSpeed = speed;
+        return path.canReachFinalPoint();
+    }
+
+    private void face(Location l) {
+        Location me = body.getLocation();
+        double dx = l.getX() - me.getX(), dz = l.getZ() - me.getZ(), dy = l.getY() - me.getY() - 1.6;
+        body.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), (float) Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz))));
+    }
+
+    /** Turns to someone for a few seconds, stopping for them. */
+    private void face(Player p) {
+        face(p.getEyeLocation());
+        walk = List.of();
+        lookUntilMs = System.currentTimeMillis() + 3000;
+    }
+
+    /** Every tick: the next bit of wherever he's going. */
+    private void step() {
+        if (walkAt >= walk.size()) {
+            walk = List.of();
+            return;
+        }
+        Location me = body.getLocation(), to = walk.get(walkAt);
+        double dx = to.getBlockX() + 0.5 - me.getX(), dz = to.getBlockZ() + 0.5 - me.getZ(), d = Math.hypot(dx, dz);
+        if (d < 0.35 && Math.abs(to.getY() - me.getY()) < 1.2) {
+            walkAt++;
+            walkStuck = 0;
+            walkBest = Double.MAX_VALUE;
+            return;
+        }
+        if (d < walkBest - 0.05) {
+            walkBest = d;
+            walkStuck = 0;
+        } else if (++walkStuck > 30) { // a door, a fence, somebody in the way
+            walk = List.of();
+            return;
+        }
+        double y = body.getVelocity().getY();
+        if (body.isOnGround() && to.getY() - me.getY() > 0.6) y = 0.42;
+        else if (body.isInWater()) y = 0.1;
+        double sp = Math.min(walkSpeed, d);
+        body.setVelocity(new Vector(dx / d * sp, y, dz / d * sp));
+        body.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)), 0);
+    }
+
+    /** Every second: pottering about near home, looking up at whoever's there, and walking back if something moved him. */
+    private void potter(Location home) {
+        long now = System.currentTimeMillis();
+        double d = body.getLocation().distance(home);
+        if (d > 8) {
+            if (walk.isEmpty() && !walkTo(home, 0.13) && d > 12) {
+                body.getWorld().spawnParticle(Particle.FALLING_HONEY, body.getLocation().add(0, 1.2, 0), 20, 0.3, 0.5, 0.3, 0);
+                walk = List.of();
+                body.teleport(home);
+            }
+            return;
+        }
+        if (!walk.isEmpty() || now < lookUntilMs) return;
+        Player near = null;
+        for (Player p : body.getLocation().getNearbyPlayers(5)) {
+            if (near == null || p.getLocation().distanceSquared(body.getLocation()) < near.getLocation().distanceSquared(body.getLocation())) near = p;
+        }
+        if (near != null) {
+            face(near.getEyeLocation());
+            nextStrollMs = Math.max(nextStrollMs, now + 3000);
+            return;
+        }
+        if (now < nextStrollMs) return;
+        nextStrollMs = now + rng().nextLong(6000, 16000);
+        double a = rng().nextDouble(Math.PI * 2), r = rng().nextDouble(1, 5);
+        if (!walkTo(home.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r), 0.1)) walk = List.of();
     }
 
     /** Every second: keep him alive near home, dripping a little, and occasionally talking. */
@@ -357,7 +455,7 @@ public final class HoneyKeeper implements Listener {
                 double dx = here.getX() - gl.getX(), dz = here.getZ() - gl.getZ();
                 double len = Math.hypot(dx, dz);
                 if (len < 0.01) { dx = 1; dz = 0; len = 1; }
-                body.getPathfinder().moveTo(new Location(here.getWorld(), here.getX() + (dx / len) * 6.0, here.getY(), here.getZ() + (dz / len) * 6.0), 0.85);
+if (walk.isEmpty()) walkTo(here.clone().add(dx / len * 6.0, 0, dz / len * 6.0), 0.17);
                 body.shakeHead();
                 here.getWorld().spawnParticle(Particle.SPLASH, here.clone().add(0, 1.9, 0), 5, 0.25, 0.15, 0.25, 0.03);
                 long now = System.currentTimeMillis();
@@ -368,15 +466,7 @@ public final class HoneyKeeper implements Listener {
                 return;
             }
         }
-        double d = body.getLocation().distanceSquared(home);
-        // Villager AI ignores walking orders, so when he wanders too far from his hives he
-        // just pops back in a puff of honey.
-        if (d > 12 * 12) {
-            body.getWorld().spawnParticle(Particle.FALLING_HONEY, body.getLocation().add(0, 1.2, 0), 20, 0.3, 0.5, 0.3, 0);
-            body.teleport(home);
-            body.getWorld().spawnParticle(Particle.FALLING_HONEY, home.clone().add(0, 1.2, 0), 20, 0.3, 0.5, 0.3, 0);
-            return;
-        }
+        potter(home);
 
         Location head = body.getLocation().add(0, 2.1, 0);
         if (rng().nextInt(3) == 0) body.getWorld().spawnParticle(Particle.DRIPPING_HONEY, head, 1, 0.25, 0.05, 0.25, 0);
@@ -532,7 +622,7 @@ public final class HoneyKeeper implements Listener {
         long now = System.currentTimeMillis();
         if (cooldown.getOrDefault(p.getUniqueId(), 0L) > now) return;
         cooldown.put(p.getUniqueId(), now + 800);
-        body.lookAt(p);
+        face(p);
 
         ItemStack mainHand = p.getInventory().getItemInMainHand();
         if ((mainHand.getType() == Material.SUGAR || mainHand.getType() == Material.SUGAR_CANE)
@@ -779,7 +869,7 @@ public final class HoneyKeeper implements Listener {
     /** What he does after you trade: one reaction, the biggest thing that happened. */
     private void react(Player p, Map<String, Integer> done, int before, int after) {
         if (body == null || !body.isValid()) return;
-        body.lookAt(p);
+        face(p);
         Location at = body.getLocation().add(0, 1.2, 0);
         // he likes you enough for something new
         List<String> unlocked = new ArrayList<>();
@@ -976,7 +1066,7 @@ public final class HoneyKeeper implements Listener {
         if (body == null || !body.isValid()) return;
         body.playHurtAnimation(0f);
         body.getWorld().playSound(body.getLocation(), Sound.ENTITY_VILLAGER_HURT, 1f, 1f);
-        body.lookAt(p);
+        face(p);
         updateHealthBar(p, max, geared);
         if (hurt >= max) {
             knockout(p);
@@ -1089,7 +1179,7 @@ public final class HoneyKeeper implements Listener {
             long now = System.currentTimeMillis();
             if (now < nextHarvestLineMs) return;
             nextHarvestLineMs = now + 20_000;
-            body.lookAt(b.getLocation().add(0.5, 0.5, 0.5));
+            face(b.getLocation().add(0.5, 0.5, 0.5));
             String hl = pick(lines("harvest-lines"));
             if (hl != null && dev.friendnpcs.friends.Friend.ambientChatterOn(p)) {
                 p.sendMessage(line(hl));

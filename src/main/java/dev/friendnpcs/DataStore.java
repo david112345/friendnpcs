@@ -146,6 +146,12 @@ public final class DataStore {
         return yaml.getStringList("state." + path);
     }
 
+    /** What's directly under a path. */
+    public java.util.Set<String> keys(String path) {
+        ConfigurationSection s = yaml.getConfigurationSection(path);
+        return s == null ? java.util.Set.of() : s.getKeys(false);
+    }
+
     public boolean has(String path) {
         return yaml.contains("state." + path);
     }

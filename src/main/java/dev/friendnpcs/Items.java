@@ -42,6 +42,8 @@ public final class Items {
         STRENGTH_RECIPE, BOARS_TONIC, STEROIDS, LIFTING_BELT,
         // Sold by Cooper: goes on a hoe in an anvil, does a whole plot at once.
         REPLANT_BOOK,
+        // The ladder past netherite (Progress): ores, extra hearts and weapon rolls.
+        COOPERITE, CHROMITE, LAGSTONE, ALGORITE, HONEY_HEART, LOADED_DIE,
         // Legacy PDC tag kept for stripping old locked slot books; create(GUIDE) returns a normal unlocked book.
         GUIDE
     }
@@ -108,6 +110,12 @@ public final class Items {
             case STEROIDS -> steroids();
             case LIFTING_BELT -> liftingBelt();
             case REPLANT_BOOK -> replantBook();
+            case COOPERITE -> material(kind, "Cooperite", 0xE08A3C, "Warm, and it smells like a barn.", "Anvil it onto netherite gear.");
+            case CHROMITE -> material(kind, "Chromite", 0xF2D43A, "You can see your face in it. Derek does.", "Anvil it onto Cooperite gear.");
+            case LAGSTONE -> material(kind, "Lagstone", 0x35E0E8, "It's here. No, wait. Now it's here.", "Anvil it onto Chromite gear.");
+            case ALGORITE -> material(kind, "Algorite", 0xFF4FA3, "It already knew you'd pick it up.", "Anvil 8 onto a Lagstone sword.");
+            case HONEY_HEART -> material(kind, "Honey Heart", 0xF5A623, "Still beating. Slowly.", "Right-click: one more heart, for good. Five at most.");
+            case LOADED_DIE -> material(kind, "Loaded Die", 0x4CD964, "It lands how he wants it to. Mostly.", "Anvil it onto a sword or axe to reroll it.");
             case SPECIAL_BROWNIE -> brownie();
             case HOODIE_PINK -> hoodie(true);
             case HOODIE_BLUE -> hoodie(false);
@@ -619,6 +627,17 @@ public final class Items {
     }
 
     /** A boss drop: a real item (bow, trident...) or a paper one with a model, tagged and unstackable. */
+    private static ItemStack material(Kind kind, String name, int rgb, String flavor, String use) {
+        ItemStack stack = new ItemStack(Material.ECHO_SHARD);
+        ItemMeta meta = stack.getItemMeta();
+        meta.itemName(Component.text(name, TextColor.color(rgb)));
+        meta.lore(List.of(lore(flavor), plain(use, NamedTextColor.YELLOW)));
+        meta.setItemModel(new NamespacedKey("friendnpcs", kind.name().toLowerCase(Locale.ROOT)));
+        tag(meta, kind);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
     private static ItemStack special(Kind kind, Material mat, String name, TextColor color, String model, List<String> lines) {
         ItemStack stack = new ItemStack(mat);
         ItemMeta meta = stack.getItemMeta();
