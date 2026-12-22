@@ -96,6 +96,18 @@ abstract class BossFight {
     protected final List<Entity> extraBodies = new ArrayList<>();
     LivingEntity dummy; // admin test target
 
+    /** Dashes, wings and hook for everyone in this fight. */
+    final FightKit kit;
+    /** Set when this is a friend you pushed too far (their own sky arena), not a signed arena fight. */
+    Brawl brawl;
+    private ExecutionMusic.Track music;
+    private Vector vel = new Vector();  // carried from tick to tick, so the boss swings around instead of sliding
+    private Location prevPos;
+    private double heartMeter;
+    private boolean finaleDone;
+    private boolean beaten;
+    private Location swoopTo;
+
     private String move;
     private int moveAt, moveLen, rest = 40;
     private String lastMove;
@@ -136,6 +148,7 @@ abstract class BossFight {
         this.starter = starter;
         this.pos = center.clone().add(0, 4, 0);
         this.bar = BossBar.bossBar(title(), 1f, barColor(), BossBar.Overlay.NOTCHED_10);
+        this.kit = new FightKit(plugin, this);
     }
 
     // ---------------------------------------------------------------- per boss
@@ -186,7 +199,39 @@ abstract class BossFight {
         return plugin.getConfig().getDouble("bosses.health", 2400);
     }
 
+    /** Health for one player in this kind of fight. */
+    final double health() {
+        return brawl != null ? plugin.getConfig().getDouble("bosses.brawl-health", 900) : baseHealth();
+    }
+
     protected void onBodySpawned() {
+    }
+
+    /** Something to do with any extra parts while the boss is swooping. */
+    protected void duringSwoop() {
+    }
+
+    /** What this boss throws when it's just throwing something. */
+    private String bullet() {
+        return switch (friend.id) {
+            case "luke" -> "arrow";
+            case "alex" -> "emerald";
+            case "derek" -> "red_dye";
+            case "cooper" -> "wheat";
+            case HoneyKeeper.ID -> "honeycomb";
+            case JackedPig.ID -> "iron_ingot";
+            default -> "pink_dye";
+        };
+    }
+
+    private ExecutionMusic.Style style() {
+        return switch (friend.id) {
+            case "luke" -> ExecutionMusic.Style.HYPERPOP;
+            case "alex" -> ExecutionMusic.Style.PSYCHO_POP;
+            case "cooper", HoneyKeeper.ID -> ExecutionMusic.Style.MARVEL_CINEMA;
+            case "derek", JackedPig.ID -> ExecutionMusic.Style.PHONK_METAL;
+            default -> ExecutionMusic.Style.VOID_RIFT;
+        };
     }
 
     protected void onEnd(boolean won) {
@@ -194,7 +239,7 @@ abstract class BossFight {
 
     void begin(List<Player> players) {
         for (Player p : players) join(p);
-        double base = baseHealth();
+        double base = health();
         maxHp = base * (1 + 0.7 * Math.max(0, fighters.size() - 1));
         hp = maxHp;
         for (Player p : players) {
@@ -212,6 +257,8 @@ abstract class BossFight {
         w.spawnParticle(Particle.EXPLOSION_EMITTER, pos, 2);
         say(pick(openLines()));
         onBodySpawned();
+        double vol = plugin.getConfig().getDouble("bosses.music-volume", 0.6);
+        if (vol > 0) music = ExecutionMusic.fight(plugin, this::players, style(), () -> phase, (float) Math.min(2, vol));
     }
 
     /** Creates the boss's visible body entity. Override for non-mannequin bosses (e.g. giant Villager). */
@@ -250,6 +297,8 @@ abstract class BossFight {
         if (ended) return;
         ended = true;
         onEnd(won);
+        kit.clear();
+        if (music != null) music.stop();
         for (Hazard h : hazards) h.remove();
         hazards.clear();
         for (Hazard h : newHazards) h.remove();
@@ -291,6 +340,10 @@ abstract class BossFight {
 
     void tick() {
         if (ended) return;
+        if (beaten) {
+            end(true);
+            return;
+        }
         if (startCountdown > 0) {
             refreshFighters();
             if (fighters.isEmpty() && dummy == null) {
@@ -357,15 +410,24 @@ abstract class BossFight {
             idle();
             if (--rest <= 0) pickMove();
         } else {
-            step(move, moveAt);
+            if (move.equals("swoop")) swoop(moveAt);
+            else if (move.equals("finale")) finale(moveAt);
+            else step(move, moveAt);
+            pressure();
             moveAt++;
             if (moveAt >= moveLen) {
                 move = null;
                 dashing = false;
-                rest = phase == 1 ? 30 : phase == 2 ? 22 : 14;
+                rest = phase == 1 ? 16 : phase == 2 ? 10 : 6;
             }
         }
+        if (!finaleDone && phase == 3 && invuln <= 0 && hp / maxHp <= 0.12) {
+            finaleDone = true;
+            startMove(new Move("finale", 190, 1));
+        }
         always();
+        kit.tick(color());
+        if (ended) return;
 
         // hazards (ones made while ticking join next tick)
         hazards.addAll(newHazards);
@@ -390,6 +452,11 @@ abstract class BossFight {
 
         // body
         clampPos();
+        if (prevPos != null) {
+            vel = pos.toVector().subtract(prevPos.toVector());
+            if (vel.lengthSquared() > 4) vel = new Vector(); // that was a teleport
+        }
+        prevPos = pos.clone();
         LivingEntity tg = target();
         float yaw = overrideYaw != null ? overrideYaw : (tg != null ? yawTo(pos, tg.getLocation()) : body.getLocation().getYaw());
         Location to = pos.clone();
@@ -414,7 +481,7 @@ abstract class BossFight {
     }
 
     private void handleEmptyArena(boolean countdown) {
-        int grace = emptyGraceTicks();
+        int grace = brawl != null ? 0 : emptyGraceTicks();
         if (grace <= 0) {
             end(false);
             return;
@@ -478,6 +545,10 @@ abstract class BossFight {
     }
 
     private void pickMove() {
+        if (!"swoop".equals(lastMove) && lastMove != null && rng().nextDouble() < 0.5) {
+            startMove(new Move("swoop", (1 + phase) * swoopLength(), 1));
+            return;
+        }
         List<Move> ms = moves();
         int total = 0;
         for (Move m : ms) if (!m.name().equals(lastMove) || ms.size() == 1) total += m.weight();
@@ -491,6 +562,179 @@ abstract class BossFight {
             }
         }
         startMove(ms.get(0));
+    }
+
+    // ---------------------------------------------------------------- what every boss does
+
+    private int swoopLength() {
+        return phase == 1 ? 28 : phase == 2 ? 24 : 20;
+    }
+
+    /** Rears back, then dives straight through you, wherever you are, and again. */
+    private void swoop(int at) {
+        duringSwoop();
+        int len = swoopLength(), a = at % len, wind = len - 13;
+        LivingEntity tg = pickTarget(at / len);
+        if (tg == null) return;
+        if (a < wind) {
+            dashing = false;
+            Location c = bodyCenter(tg).subtract(0, scale, 0);
+            Vector away = pos.toVector().subtract(c.toVector());
+            if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
+            if (a < wind - 6) {
+                Location back = c.clone().add(away.clone().normalize().multiply(9));
+                back.setY(Math.max(floorY + 2, back.getY() + 1.5));
+                drift(back, 0.55);
+            }
+            // locked on a few ticks before the dive: that's the moment to dash
+            if (a <= wind - 5) {
+                Vector lead = kit.motion(tg).setY(0).multiply(5);
+                swoopTo = c.clone().add(lead).subtract(away.normalize().multiply(7));
+            }
+            if (swoopTo != null) lineWarn(chest(), swoopTo.clone().add(0, scale, 0), Color.fromRGB(0xFF3030));
+            if (a == wind - 5) sound(Sound.ENTITY_BREEZE_INHALE, 1.6f, 1.5f);
+        } else if (swoopTo != null) {
+            if (a == wind) sound(Sound.ENTITY_PHANTOM_SWOOP, 1.8f, 0.7f);
+            dashing = true;
+            glide(swoopTo, phase == 3 ? 1.6 : 1.35);
+            w.spawnParticle(Particle.DUST, chest(), 8, 0.4, 0.7, 0.4, 0,
+                    new Particle.DustOptions(Color.fromRGB(color().value()), 1.8f));
+            if (a == len - 1) {
+                dashing = false;
+                if (phase >= 2) ring(chest(), 8, 0.4, 5, bullet(), rng().nextDouble(45));
+            }
+        }
+    }
+
+    /** Something is always coming at you from phase 2 on (from the start in a brawl), whatever the move. */
+    private void pressure() {
+        if (invuln > 0 || move == null || move.equals("finale") || phase == 1 && brawl == null) return;
+        int every = phase == 1 ? 55 : phase == 2 ? 42 : 30;
+        if (t % every != 0) return;
+        LivingEntity tg = randomTarget();
+        if (tg == null) return;
+        Location from = chest();
+        if (tg.getLocation().getY() > floorY + 3) { // hiding up high gets you followed
+            Shot s = shoot(from, aim(from, tg, 0.5, true), 5, bullet(), 0.8);
+            s.homing = 0.05;
+            s.homingTarget = tg.getUniqueId();
+            s.life = 90;
+        } else {
+            fan(from, aim(from, tg, 0.7, true), phase == 3 ? 5 : 3, phase == 3 ? 50 : 30, 0.7, 5, bullet(), 0.6);
+        }
+        sound(Sound.ENTITY_BREEZE_SHOOT, 0.8f, 1.2f);
+    }
+
+    /** Nearly beaten: everything at once from the middle of the arena, and then out of breath. */
+    private void finale(int at) {
+        duringSwoop();
+        if (at == 0) {
+            damageTaken = Math.max(damageTaken, 1);
+            for (Player p : players()) {
+                p.showTitle(Title.title(Component.text("LAST STAND", color()).decorate(TextDecoration.BOLD),
+                        Component.text("survive this", NamedTextColor.GRAY),
+                        Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1400), Duration.ofMillis(400))));
+            }
+            titleHoldUntilMs = System.currentTimeMillis() + 1800L;
+            sound(Sound.ENTITY_WITHER_AMBIENT, 2f, 0.6f);
+        }
+        if (at < 130) {
+            glide(center.clone().add(0, 2.2, 0), 0.6);
+            if (at > 25 && at % 3 == 0) {
+                double turn = at * 7 + (at > 78 ? -at * 14 : 0); // the spiral reverses halfway
+                for (int i = 0; i < 3; i++) {
+                    double a = Math.toRadians(turn + i * 120);
+                    shoot(chest(), new Vector(Math.cos(a), 0, Math.sin(a)).multiply(0.4), 5, bullet(), 0.6);
+                }
+            }
+            if (at > 25 && at % 26 == 0) {
+                for (LivingEntity e : targets()) circle(e.getLocation(), 2.6, 20, 9, Color.fromRGB(color().value()), null);
+            }
+            if (at == 52 || at == 104) shockwave(center, 0.42, radius, 8, Color.fromRGB(color().value()));
+        } else {
+            if (at == 130) say(pick("*out of breath*", "...hold on. one sec.", "okay I need a minute"));
+            damageTaken = Math.max(damageTaken, 1.6);
+            glide(floorAt(pos), 0.25);
+            if (at % 5 == 0) w.spawnParticle(Particle.FALLING_WATER, pos.clone().add(0, scale * 1.9, 0), 6, 0.4, 0.1, 0.4, 0);
+            if (at == 189) damageTaken = 1;
+        }
+    }
+
+    /** A damage number popping off the boss. */
+    private void number(double d, boolean strong) {
+        Location at = pos.clone().add(rng().nextDouble(-0.9, 0.9), scale * 1.5 + rng().nextDouble(-0.4, 0.6), rng().nextDouble(-0.9, 0.9));
+        org.bukkit.entity.TextDisplay e = text(at, Component.text((int) Math.round(d), strong ? NamedTextColor.GOLD : NamedTextColor.RED)
+                .decorate(TextDecoration.BOLD), strong ? 2.6f : 1.8f);
+        add(new Hazard() {
+            int age;
+            double up = 0.24;
+
+            @Override
+            public boolean tick() {
+                at.add(0, up, 0);
+                up -= 0.022;
+                e.teleport(at);
+                return ++age < 16;
+            }
+
+            @Override
+            public void remove() {
+                e.remove();
+            }
+        });
+    }
+
+    private org.bukkit.entity.TextDisplay text(Location at, Component c, float size) {
+        return w.spawn(at, org.bukkit.entity.TextDisplay.class, d -> {
+            NpcBody.markOwned(d, "boss:" + friend.id);
+            d.text(c);
+            d.setBillboard(Display.Billboard.CENTER);
+            d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            d.setShadowed(true);
+            d.setTeleportDuration(1);
+            d.setBrightness(new Display.Brightness(15, 15));
+            d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(size, size, size), new AxisAngle4f()));
+        });
+    }
+
+    /** A heart knocked out of the boss. Falls, then flies to whoever comes near. */
+    private void heart() {
+        Location at = chest();
+        org.bukkit.entity.TextDisplay e = text(at, Component.text("\u2764", NamedTextColor.RED), 2.2f);
+        Vector v = new Vector(rng().nextDouble(-0.22, 0.22), 0.35, rng().nextDouble(-0.22, 0.22));
+        add(new Hazard() {
+            int age;
+
+            @Override
+            public boolean tick() {
+                LivingEntity near = nearestTarget(at);
+                Vector to = near == null ? null : bodyCenter(near).toVector().subtract(at.toVector());
+                double d = to == null ? 99 : to.length();
+                if (age > 8 && d < 1.3) {
+                    var max = near.getAttribute(Attribute.MAX_HEALTH);
+                    near.setHealth(Math.min(max == null ? 20 : max.getValue(), near.getHealth() + 5));
+                    w.spawnParticle(Particle.HEART, bodyCenter(near), 4, 0.3, 0.4, 0.3, 0);
+                    w.playSound(at, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.5f);
+                    return false;
+                }
+                if (age > 8 && d < 6) {
+                    v.multiply(0.6).add(to.multiply(0.32 / d));
+                } else if (at.getY() > floorY + 0.4) {
+                    v.setY(v.getY() - 0.03);
+                } else {
+                    v.zero();
+                }
+                at.add(v);
+                if (at.getY() < floorY + 0.3) at.setY(floorY + 0.3);
+                e.teleport(at);
+                return ++age < 260;
+            }
+
+            @Override
+            public void remove() {
+                e.remove();
+            }
+        });
     }
 
     /** Forces a move now (used by scripts and the admin test command). */
@@ -550,11 +794,12 @@ abstract class BossFight {
 
     void join(Player p) {
         bosses.markRecentFighter(p);
+        kit.add(p);
         if (fighters.add(p.getUniqueId())) {
             p.showBossBar(bar);
             if (everFought.add(p.getUniqueId()) && maxHp > 0) {
                 // someone joined late: the boss gets tougher, never weaker
-                double add = baseHealth() * 0.7;
+                double add = health() * 0.7;
                 maxHp += add;
                 hp += add;
             }
@@ -563,6 +808,7 @@ abstract class BossFight {
     }
 
     private void onFighterRemoved(UUID id, Player p) {
+        kit.remove(id);
         threat.remove(id);
         if (p != null) bosses.markRecentFighter(p);
         if (id.equals(targetId)) {
@@ -596,7 +842,7 @@ abstract class BossFight {
                 it.remove();
                 if (p != null && !p.isDead()) {
                     p.hideBossBar(bar);
-                    p.sendMessage(Component.text("Beyond the chalk line, " + friend.name() + " waits.", NamedTextColor.GRAY));
+                    if (brawl == null) p.sendMessage(Component.text("Beyond the chalk line, " + friend.name() + " waits.", NamedTextColor.GRAY));
                 }
                 onFighterRemoved(id, p);
             }
@@ -776,18 +1022,26 @@ abstract class BossFight {
 
     /** A fighter hit the boss for {@code amount}. */
     void damage(Player by, double amount, Entity hitWhat) {
-        if (ended || body == null) return;
+        if (ended || beaten || body == null) return;
         long now = t;
         Long cd = hitCd.get(by.getUniqueId());
         if (cd != null && now < cd) return;
         hitCd.put(by.getUniqueId(), now + 4);
         if (invuln > 0 || shielded) {
             w.playSound(pos, Sound.BLOCK_ANVIL_LAND, 0.6f, 1.8f);
-            by.sendActionBar(Component.text(shielded ? shieldHint() : friend.name() + " can't be hurt right now", NamedTextColor.GRAY));
+            kit.note(by, Component.text(shielded ? shieldHint() : friend.name() + " can't be hurt right now", NamedTextColor.GRAY));
             return;
         }
-        double d = Math.max(1, amount) * damageTaken * (phase == 3 ? 0.85 : 1);
+        double power = kit.power(by);
+        double d = Math.max(1, amount) * damageTaken * (phase == 3 ? 0.85 : 1) * power * gear(by);
         hp -= d;
+        number(d, power > 1);
+        heartMeter += d;
+        double per = maxHp * 0.07;
+        while (heartMeter >= per && hp > 0) {
+            heartMeter -= per;
+            heart();
+        }
         dealt.merge(by.getUniqueId(), d, Double::sum);
         recordThreat(by, d);
         body.playHurtAnimation(0);
@@ -795,8 +1049,20 @@ abstract class BossFight {
         w.spawnParticle(Particle.DAMAGE_INDICATOR, pos.clone().add(0, scale * 1.2, 0), (int) Math.min(10, d / 2), 0.4, 0.4, 0.4, 0.1);
         if (hp <= 0) {
             hp = 0;
-            end(true);
+            if (brawl != null) beaten = true; // winning teleports people: not from inside the hit itself
+            else end(true);
         }
+    }
+
+    private final Set<UUID> toldWeak = new java.util.HashSet<>();
+
+    /** In a brawl, anything short of full netherite does only part of its damage. */
+    double gear(Player by) {
+        if (brawl == null || Friend.maxNetherite(by)) return 1;
+        if (toldWeak.add(by.getUniqueId())) {
+            kit.note(by, Component.text("Full netherite steel would bite far deeper.", NamedTextColor.GRAY));
+        }
+        return plugin.getConfig().getDouble("bosses.brawl-weak-damage", 0.35);
     }
 
     /** Something of the boss's got hit (its body, or a clone / partner). */
@@ -811,9 +1077,13 @@ abstract class BossFight {
     // ================================================================ hurting players
 
     /** Mostly true damage: armor points cut it by up to half; protection enchantments don't. */
-    void hurt(LivingEntity e, double dmg) {
-        if (e instanceof Player p && !fightable(p)) return;
-        if (dmg <= 0 || e.isDead()) return;
+    boolean hurt(LivingEntity e, double dmg) {
+        if (e instanceof Player p && !fightable(p)) return false;
+        if (dmg <= 0 || e.isDead()) return false;
+        if (kit.safe(e)) {
+            kit.missed(e);
+            return false;
+        }
         double armor = 0;
         AttributeInstance a = e.getAttribute(Attribute.ARMOR);
         if (a != null) armor = a.getValue();
@@ -831,6 +1101,8 @@ abstract class BossFight {
         } finally {
             hurting = false;
         }
+        kit.gotHit(e);
+        return true;
     }
 
     private void contact() {
@@ -844,7 +1116,7 @@ abstract class BossFight {
             Long cd = contactCd.get(e.getUniqueId());
             if (cd != null && t < cd) continue;
             contactCd.put(e.getUniqueId(), t + 15);
-            hurt(e, contactDamage * (dashing ? 1.5 : 1));
+            if (!hurt(e, contactDamage * (dashing ? 1.5 : 1))) continue;
             Vector away = new Vector(dx, 0, dz);
             if (away.lengthSquared() < 0.01) away = new Vector(0, 0, 1);
             e.setVelocity(away.normalize().multiply(dashing ? 1.3 : 0.8).setY(0.45));
@@ -861,7 +1133,7 @@ abstract class BossFight {
             pos.setZ(center.getZ() + dz / d * max);
         }
         if (pos.getY() < floorY) pos.setY(floorY);
-        if (pos.getY() > floorY + 9) pos.setY(floorY + 9);
+        if (pos.getY() > floorY + 14) pos.setY(floorY + 14);
     }
 
     /** Moves toward a point at most {@code speed} blocks this tick. Returns true when there. */
@@ -886,8 +1158,17 @@ abstract class BossFight {
         double x = from.getX() * Math.cos(ang) - from.getZ() * Math.sin(ang);
         double z = from.getX() * Math.sin(ang) + from.getZ() * Math.cos(ang);
         Location dest = tl.clone().add(x * dist, 0, z * dist);
-        dest.setY(floorY + height + Math.sin(t / 15.0) * 0.4);
-        glide(dest, speed);
+        // follows you up onto platforms and into the air
+        dest.setY(floorY + height + Math.max(0, tl.getY() - floorY) * 0.7 + Math.sin(t / 15.0) * 0.4);
+        drift(dest, speed * (phase == 3 ? 2.1 : 1.7));
+    }
+
+    /** Like {@link #glide}, but with weight: speeds up, overshoots a little, swings round. */
+    void drift(Location dest, double top) {
+        Vector want = dest.toVector().subtract(pos.toVector()).multiply(0.25);
+        double l = want.length();
+        if (l > top) want.multiply(top / l);
+        pos = pos.clone().add(vel.clone().add(want.subtract(vel).multiply(0.22)));
     }
 
     Location eye() {
@@ -925,7 +1206,7 @@ abstract class BossFight {
         Location at = bodyCenter(tg);
         if (lead) {
             double time = at.distance(from) / speed;
-            Vector v = tg.getVelocity().clone().setY(0);
+            Vector v = kit.motion(tg).setY(0);
             at.add(v.multiply(Math.min(time, 25)));
         }
         Vector d = at.toVector().subtract(from.toVector());
@@ -1086,8 +1367,7 @@ abstract class BossFight {
                     Location l = e.getLocation();
                     double dx = l.getX() - at.getX(), dz = l.getZ() - at.getZ();
                     if (dx * dx + dz * dz <= r * r && l.getY() < floorY + 3.5) {
-                        hurt(e, dmg);
-                        e.setVelocity(e.getVelocity().setY(0.6));
+                        if (hurt(e, dmg)) e.setVelocity(e.getVelocity().setY(0.6));
                     }
                 }
                 if (after != null) after.run();
@@ -1123,7 +1403,7 @@ abstract class BossFight {
                     double d = Math.hypot(l.getX() - at.getX(), l.getZ() - at.getZ());
                     if (Math.abs(d - r) < 0.7 && l.getY() < floorY + 0.7) {
                         hit.add(e.getUniqueId());
-                        hurt(e, dmg);
+                        if (!hurt(e, dmg)) continue;
                         Vector away = new Vector(l.getX() - at.getX(), 0, l.getZ() - at.getZ());
                         if (away.lengthSquared() > 0.01) e.setVelocity(away.normalize().multiply(0.9).setY(0.5));
                     }

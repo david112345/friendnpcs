@@ -77,6 +77,12 @@ public final class Retaliation implements Listener {
         return plugin.getConfig().getBoolean("retaliation.enabled", true);
     }
 
+    /** Hit this friend in the last half minute. */
+    boolean fighting(Friend f, Player p) {
+        Grudge g = grudges.get(f.id + ":" + p.getUniqueId());
+        return g != null && g.rage > 0 && System.currentTimeMillis() - g.lastMs < 30_000 && !finishers.busy(p.getUniqueId());
+    }
+
     private Grudge grudge(Friend f, Player p) {
         Grudge g = grudges.computeIfAbsent(f.id + ":" + p.getUniqueId(), k -> new Grudge());
         long now = System.currentTimeMillis();
@@ -110,6 +116,11 @@ public final class Retaliation implements Listener {
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
             return true;
         }
+        if (plugin.bosses() != null && !finishers.busy(p.getUniqueId()) && plugin.bosses().startBrawl(f, p)) {
+            g.rage = 0; // settled up there
+            g.warned = 0;
+            return true;
+        }
         long now = System.currentTimeMillis();
         if (g.rage >= smiteAt) {
             g.rage = 0;
@@ -135,6 +146,7 @@ public final class Retaliation implements Listener {
         smitten.remove(p.getUniqueId());
         fighting.remove(p.getUniqueId());
         finishers.cancel(p.getUniqueId());
+        if (plugin.bosses() != null) plugin.bosses().flee(p);
         int removed = 0;
         for (World w : Bukkit.getWorlds()) {
             for (Entity e : w.getEntities()) {

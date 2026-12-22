@@ -160,6 +160,10 @@ public final class Bosses implements Listener {
         for (BossFight f : new ArrayList<>(fights.values())) {
             try {
                 f.tick();
+                if (f.brawl != null && !f.ended && f.t > 20 * 60 * 6) {
+                    f.say("okay I'm bored. we're done here.");
+                    f.end(false);
+                }
             } catch (Throwable ex) {
                 plugin.getLogger().log(java.util.logging.Level.WARNING, "Boss fight " + f.friend.id + " crashed, ending it", ex);
                 f.end(false);
@@ -169,6 +173,161 @@ public final class Bosses implements Listener {
         if (tick % 20 == 0) {
             retargetAllies();
             growCrops();
+        }
+    }
+
+    // ================================================================ brawls
+
+    /**
+     * A friend has had enough of this player: both go up to that friend's sky arena for a real fight.
+     * False when it can't happen right now (then they just hit back the old way).
+     */
+    boolean startBrawl(Friend f, Player p) {
+        if (!plugin.getConfig().getBoolean("retaliation.brawl", true)) return false;
+        if (busy(f.id) || !canBrawl(p)) return false;
+        Location near = p.getLocation();
+        int slot = 0;
+        while (slotTaken(slot)) slot++;
+        if (slot >= Brawl.SLOTS) return false;
+        Brawl b = new Brawl(slot, f.id);
+        BossFight fight = create(f, b.center, p.getUniqueId(), Brawl.RADIUS);
+        fight.brawl = b;
+        fight.startCountdown = 60;
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 0.6f);
+        p.getWorld().spawnParticle(Particle.REVERSE_PORTAL, p.getLocation().add(0, 1, 0), 60, 0.4, 0.8, 0.4, 0.1);
+        b.bring(plugin, p);
+        // whoever else was hitting them comes along
+        for (Player o : near.getWorld().getPlayers()) {
+            if (o != p && plugin.retaliation() != null && plugin.retaliation().fighting(f, o) && canBrawl(o)
+                    && o.getLocation().distanceSquared(near) < 16 * 16) b.bring(plugin, o);
+        }
+        launch(f, fight);
+        for (UUID id : b.returns.keySet()) {
+            Player o = Bukkit.getPlayer(id);
+            if (o != null) o.sendMessage(Component.text(f.name() + " drags you somewhere private. Win, or /friends flee.", NamedTextColor.GRAY));
+        }
+        return true;
+    }
+
+    private boolean canBrawl(Player p) {
+        return !inFight(p) && !p.isDead() && !LifeGame.active(p.getUniqueId()) && !HousePreview.active(p.getUniqueId())
+                && (p.getGameMode() == org.bukkit.GameMode.SURVIVAL || p.getGameMode() == org.bukkit.GameMode.ADVENTURE);
+    }
+
+    private boolean slotTaken(int slot) {
+        for (BossFight f : fights.values()) if (f.brawl != null && f.brawl.slot == slot) return true;
+        return false;
+    }
+
+    private BossFight brawlOf(Player p) {
+        for (BossFight f : fights.values()) {
+            if (f.brawl != null && f.brawl.returns.containsKey(p.getUniqueId())) return f;
+        }
+        return null;
+    }
+
+    /** Walks out of a brawl. Returns false if they weren't in one. */
+    boolean flee(Player p) {
+        BossFight f = brawlOf(p);
+        if (f == null) return false;
+        f.leave(p, null);
+        f.brawl.release(plugin, p);
+        p.sendMessage(Component.text("You flee. " + f.friend.name() + " will tell everyone.", NamedTextColor.GRAY));
+        if (f.players().isEmpty()) f.end(false);
+        return true;
+    }
+
+    /** The hit that would kill you in a brawl: back where it started, and the friend's finisher does it instead. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBrawlLethal(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p) || e.getFinalDamage() < p.getHealth()
+                || e.getCause() == EntityDamageEvent.DamageCause.KILL) return;
+        BossFight f = brawlOf(p);
+        if (f == null) return;
+        e.setCancelled(true);
+        p.setHealth(1);
+        p.setNoDamageTicks(100);
+        // out of the damage event first: this teleports
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline() || p.isDead() || f.brawl.release(plugin, p) == null) return;
+            f.leave(p, null);
+            if (f.players().isEmpty()) f.end(false);
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 6, false, false, false));
+            p.showTitle(net.kyori.adventure.title.Title.title(Component.text("DOWN", NamedTextColor.RED),
+                    Component.text(f.friend.name() + " isn't finished", NamedTextColor.GRAY)));
+            later(25, () -> {
+                if (p.isOnline() && !p.isDead() && plugin.retaliation() != null) plugin.retaliation().execute(f.friend, p);
+            });
+        });
+    }
+
+    @EventHandler
+    public void onBrawlJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        later(5, () -> {
+            if (p.isOnline() && brawlOf(p) == null) Brawl.restoreOnJoin(plugin, p);
+        });
+    }
+
+    @EventHandler
+    public void onBrawlQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        for (BossFight f : fights.values()) f.kit.remove(e.getPlayer().getUniqueId());
+        BossFight f = brawlOf(e.getPlayer());
+        if (f != null) f.brawl.returns.remove(e.getPlayer().getUniqueId()); // the saved spot brings them back on join
+    }
+
+    /** No endermen gatecrashing. */
+    @EventHandler(ignoreCancelled = true)
+    public void onBrawlSpawn(org.bukkit.event.entity.CreatureSpawnEvent e) {
+        if (e.getSpawnReason() != org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.NATURAL) return;
+        for (BossFight f : fights.values()) {
+            if (f.brawl != null && f.w == e.getLocation().getWorld()
+                    && e.getLocation().distanceSquared(f.center) < 50 * 50) e.setCancelled(true);
+        }
+    }
+
+    /** The arena is scenery: no digging it up, no building in it. */
+    @EventHandler(ignoreCancelled = true)
+    public void onBrawlBreak(org.bukkit.event.block.BlockBreakEvent e) {
+        if (brawlOf(e.getPlayer()) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBrawlPlace(org.bukkit.event.block.BlockPlaceEvent e) {
+        if (brawlOf(e.getPlayer()) != null) e.setCancelled(true);
+    }
+
+    // ================================================================ fight moves
+
+    private FightKit kitOf(Player p) {
+        for (BossFight f : fights.values()) if (f.kit.has(p)) return f.kit;
+        return null;
+    }
+
+    @EventHandler
+    public void onMoveInput(org.bukkit.event.player.PlayerInputEvent e) {
+        FightKit k = kitOf(e.getPlayer());
+        if (k != null) k.input(e.getPlayer(), e.getInput());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onHook(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
+        FightKit k = kitOf(e.getPlayer());
+        if (k == null) return;
+        e.setCancelled(true);
+        k.hook(e.getPlayer());
+    }
+
+    /** Falls never hurt in a fight, and the boss's helpers can't hit you mid-dash either. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onKitDamage(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p) || BossFight.hurting()) return;
+        FightKit k = kitOf(p);
+        if (k == null) return;
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL) e.setCancelled(true);
+        else if (e instanceof EntityDamageByEntityEvent && k.safe(p)) {
+            k.missed(p);
+            e.setCancelled(true);
         }
     }
 
@@ -552,7 +711,10 @@ public final class Bosses implements Listener {
     }
 
     BossFight create(Friend f, Location center, UUID starter) {
-        double r = radius();
+        return create(f, center, starter, radius());
+    }
+
+    private BossFight create(Friend f, Location center, UUID starter, double r) {
         return switch (f.id) {
             case "luke" -> new BossLuke(plugin, this, f, center, r, starter);
             case "alex" -> new BossAlex(plugin, this, f, center, r, starter);
@@ -582,6 +744,10 @@ public final class Bosses implements Listener {
         }
         fights.remove(f.friend.id);
         paid.remove(f.friend.id);
+        if (f.brawl != null) {
+            brawlEnded(f, won);
+            return;
+        }
         if (won) {
             reward(f);
             if (f.friend.id.equals(JackedPig.ID) && plugin.jackedPig() != null) {
@@ -606,6 +772,29 @@ public final class Bosses implements Listener {
                 }
             }
         }
+    }
+
+    private void brawlEnded(BossFight f, boolean won) {
+        Player first = null;
+        Location at = null;
+        for (UUID id : new ArrayList<>(f.brawl.returns.keySet())) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || p.isDead()) continue;
+            Location back = f.brawl.release(plugin, p);
+            if (first == null) {
+                first = p;
+                at = back;
+            }
+            if (won) {
+                p.giveExp(150);
+                p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+                p.showTitle(net.kyori.adventure.title.Title.title(Component.text("VICTORY", NamedTextColor.GOLD),
+                        Component.text(f.friend.name() + " is down", NamedTextColor.GRAY)));
+            }
+        }
+        f.brawl.returns.clear();
+        f.brawl.demolish();
+        if (won && first != null) f.friend.beaten(first, at);
     }
 
     private void reward(BossFight f) {
@@ -696,7 +885,7 @@ public final class Bosses implements Listener {
             h.setHealth(1024);
         });
         launch(f, fight);
-        fight.maxHp = fight.hp = fight.baseHealth();
+        fight.maxHp = fight.hp = fight.health();
         if (phase > 1 || move != null) {
             later(110, () -> {
                 if (fight.ended) return;
@@ -889,6 +1078,11 @@ public final class Bosses implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getPlayer();
+        BossFight br = brawlOf(p);
+        if (br != null) { // died for good up there (/kill): they respawn at home as usual
+            br.brawl.returns.remove(p.getUniqueId());
+            Brawl.forget(plugin, p.getUniqueId());
+        }
         String by = lastHitBy.remove(p.getUniqueId());
         boolean bossDeath = by != null || wasRecentFighter(p);
         recentFighters.remove(p.getUniqueId());

@@ -119,6 +119,11 @@ public final class HoneyKeeper implements Listener {
         }
 
         @Override
+        public void beaten(Player p, Location at) {
+            HoneyKeeper.this.beaten(p, at);
+        }
+
+        @Override
         public void despawn() {
             HoneyKeeper.this.despawn();
         }
@@ -1018,7 +1023,10 @@ public final class HoneyKeeper implements Listener {
     }
 
     private void knockout(Player p) {
-        Location l = body.getLocation();
+        beaten(p, body.getLocation());
+    }
+
+    private void beaten(Player p, Location l) {
         List<String> ko = lines("knockout-lines");
         String kl = pick(ko.isEmpty() ? DEFAULT_KNOCKOUT_LINES : ko);
         if (kl != null) {

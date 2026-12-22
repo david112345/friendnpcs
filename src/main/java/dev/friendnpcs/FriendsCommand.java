@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("hint", "hints", "help", "guide", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "dialogue", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig");
+    private static final List<String> SUBS = List.of("hint", "hints", "help", "guide", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "dialogue", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig", "flee", "brawl", "restore");
 
     private final FriendNPCsPlugin plugin;
 
@@ -61,6 +61,11 @@ final class FriendsCommand implements TabExecutor {
             hintsToggle(sender, args);
             return true;
         }
+        if (sub.equals("restore")) { // works while the plugin is voted off too
+            if (sender.hasPermission("friendnpcs.admin")) plugin.deaths().command(sender, args);
+            else msg(sender, "That one's for ops.", NamedTextColor.RED);
+            return true;
+        }
         if (!plugin.running() && !List.of("enable", "disable", "help").contains(sub)) {
             plugin.vote().status(sender);
             return true;
@@ -77,6 +82,10 @@ final class FriendsCommand implements TabExecutor {
             } else {
                 plugin.guide().open(p);
             }
+            return true;
+        }
+        if (sub.equals("flee")) {
+            if (!(sender instanceof Player p) || !plugin.bosses().flee(p)) msg(sender, "You're not in anyone's arena.", NamedTextColor.GRAY);
             return true;
         }
         if (sub.equals("example")) {
@@ -134,6 +143,13 @@ final class FriendsCommand implements TabExecutor {
                     return true;
                 }
                 plugin.bosses().adminAssign(sender, f, lode);
+            }
+            case "brawl" -> {
+                Friend f = friendOrHoneyArg(sender, args);
+                if (f == null) return true;
+                Player p = args.length >= 3 ? Bukkit.getPlayerExact(args[2]) : sender instanceof Player self ? self : null;
+                if (p == null) msg(sender, "/friends brawl <id> [player]", NamedTextColor.RED);
+                else if (!plugin.bosses().startBrawl(f, p)) msg(sender, "Can't right now (survival mode only, and they can't be busy).", NamedTextColor.RED);
             }
             case "bosstest" -> {
                 Friend f = friendOrHoneyArg(sender, args);
@@ -670,6 +686,9 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends arena <id|honeykeeper|jackedpig> [world x y z] - sign to the arena at a lodestone (no checks)", NamedTextColor.GRAY);
         msg(s, "/friends bosstest <id|honeykeeper|jackedpig> [phase] [move] - run a boss fight against a test dummy", NamedTextColor.GRAY);
         msg(s, "/friends boss [status|stop|hit <id> <amount>|move <id> <move>|loot <id>] - boss fight controls", NamedTextColor.GRAY);
+        msg(s, "/friends brawl <id> [player] - start a fight in their sky arena right now", NamedTextColor.GRAY);
+        msg(s, "/friends flee - leave a fight in a friend's sky arena (anyone can use it)", NamedTextColor.GRAY);
+        msg(s, "/friends restore <player> [number] [view] - give back what someone had when they died", NamedTextColor.GRAY);
         msg(s, "/friends reload", NamedTextColor.GRAY);
         msg(s, "/friends tips on|off|now - the little tips over your hotbar (anyone can use it)", NamedTextColor.GRAY);
         msg(s, "/friends vote off|on|status - everyone can vote the whole plugin off or back on", NamedTextColor.GRAY);
@@ -934,15 +953,23 @@ final class FriendsCommand implements TabExecutor {
             out.add(JackedPig.ID);
             if (sender.hasPermission("friendnpcs.admin")) out.add("verify");
         } else if (!sender.hasPermission("friendnpcs.admin")) {
-            if (args.length == 1) out.addAll(List.of("hint", "hints", "help", "guide", "example", "vote", "tips", "dialogue", "chatter"));
+            if (args.length == 1) out.addAll(List.of("hint", "hints", "help", "guide", "example", "vote", "tips", "dialogue", "chatter", "flee"));
         } else if (args.length == 1) out.addAll(SUBS);
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
-        } else if (args.length == 2 && List.of("checkhouse", "arena", "bosstest", "smitetest").contains(args[0].toLowerCase(Locale.ROOT))) {
+        } else if (args.length == 2 && List.of("checkhouse", "arena", "bosstest", "smitetest", "brawl").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
             out.add(HoneyKeeper.ID);
             out.add(JackedPig.ID);
         } else if (args.length == 2 && List.of("give", "calm", "helltest", "ghost").contains(args[0].toLowerCase(Locale.ROOT))) {
+            for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("restore")) {
+            out.addAll(plugin.deaths().names());
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("restore")) {
+            out.addAll(List.of("1", "2", "3"));
+        } else if (args.length == 4 && args[0].equalsIgnoreCase("restore")) {
+            out.addAll(List.of("view", "again"));
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("brawl")) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         } else if (args.length == 2 && args[0].equalsIgnoreCase("honey")) {
             out.addAll(List.of("here", "remove"));

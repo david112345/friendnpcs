@@ -151,6 +151,11 @@ public final class JackedPig implements Listener {
         }
 
         @Override
+        public void beaten(Player p, Location at) {
+            JackedPig.this.beaten(p, at);
+        }
+
+        @Override
         public void despawn() {
             JackedPig.this.despawn();
         }
@@ -782,7 +787,10 @@ public final class JackedPig implements Listener {
     }
 
     private void knockout(Player p) {
-        Location l = body.location();
+        beaten(p, body.location());
+    }
+
+    private void beaten(Player p, Location l) {
         String kl = pick(lines("knockout-lines", DEFAULT_KNOCKOUT_LINES));
         if (kl != null) Friend.showFightLineNearby(Component.text(name(), PINK), l, 20, kl);
         l.getWorld().spawnParticle(Particle.POOF, l.clone().add(0, 1.8, 0), 35, 0.6, 0.9, 0.6, 0.03);

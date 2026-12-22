@@ -185,7 +185,16 @@ stack off. Alex plays loose and aggressive. Lose a big pot and they go on tilt f
 will tell you). Alex also keeps notes on how you play (how often you raise, bluff, or fold to a
 bet) from game to game and plays against it. Nobody cheats: no bot ever sees anyone else's cards. There's no face to read at this table, just the betting.
 
-**They fight back.** Hit a friend and you get two warnings. Keep going and they hit back, each in
+**They fight back.** Hit a friend and you get two warnings. Hit them again and they drag you (and anyone
+else who was hitting them) to **their own arena in the sky** for a real boss fight, with the same
+[fight moves](#fight-moves) and attacks as the big bosses but far less health (`bosses.brawl-health`, 900).
+
+- **Win** and you're put back where you were, with their loot and some XP. They stay away for a few minutes.
+- **Lose** and you're put back where you were, and their finisher does the killing.
+- **`/friends flee`** gets you out. So does quitting: you're back where you started when you rejoin.
+- Without full netherite only 35% of your damage counts (`bosses.brawl-weak-damage`).
+
+With `retaliation.brawl: false`, or when they can't start one, they hit back on the spot instead, each in
 their own way: Luke throws his controller and then aimbots you with arrows, Alex flicks a Zyn tin
 at your face and then makes it rain tins, Derek sprays a stream of cologne in your eyes and calls
 his girlfriends on you, Cooper throws his pitchfork and yells for his dad, Landon boxes you in with
@@ -247,6 +256,21 @@ or nests and 4+ honey blocks; Jacked Pig: 4+ iron blocks and 2+ anvils). Craft a
 the arena (75 friendship). Then right-click the Lodestone and pay 5 of their tokens (16 honey
 blocks for the Honey Keeper, `bosses.honey-blocks-to-fight`; 8 iron blocks for Jacked Pig,
 `bosses.pig-iron-blocks-to-fight`) to fight.
+<a id="fight-moves"></a>
+**Fight moves.** During any boss fight, and only then, everyone in it can:
+
+| Key | Move |
+|---|---|
+| **Sneak** | Dash the way you're moving. Nothing can hit you mid-dash, and dashing into the boss hurts it |
+| **Jump in the air** | Double jump. Keep holding to fly for 2 seconds, then glide |
+| **F** (swap hands) | Grapple to the boss, or to the block you're looking at |
+
+Dash *through* an attack for a **perfect dodge**: the dash comes straight back and your hits do x1.75 for
+2 seconds. You also run and swing faster, reach further, can't be hit twice in quick succession and take no
+fall damage. Hearts fly out of the boss as you hurt it. Every boss swoops at you, keeps shooting while it does
+other things, and makes a last stand near the end that leaves it wide open. Each fight has its own music
+(`bosses.music-volume`, 0 turns it off). `bosses.fight-moves: false` turns the moves off.
+
 Everyone standing in the arena joins, and each extra player adds 70% boss health. Bosses fly,
 dash, fire bullet patterns, telegraph circles on the floor, send shockwaves you have to jump,
 sweep beams and call adds. Their damage mostly ignores enchantments (armor still halves it at
@@ -363,6 +387,10 @@ are all still there when it comes back.
 | `/friends arena <id\|honeykeeper\|jackedpig> [world x y z]` | op | sign to the arena at a lodestone, skipping the checks |
 | `/friends bosstest <id\|honeykeeper\|jackedpig> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
 | `/friends smitetest <id\|honeykeeper\|jackedpig> [variant] [player \| world x y z]` | op | preview one of an NPC's 3 finishers (it kills!) or run it on a dummy |
+| `/friends brawl <id> [player]` | op | start a fight in that friend's sky arena right now |
+| `/friends flee` | everyone | leave a fight in a friend's sky arena |
+| `/friends restore <player>` | op | list what they were carrying at their last 20 deaths, any cause (`death-backups`) |
+| `/friends restore <player> <number>` | op | give it back, levels too (1 = latest). Never replaces what they have now; if they're offline they get it when they join. Add `view` to look first |
 | `/friends boss status\|stop\|hit\|move\|loot` | op | boss fight controls (`loot` drops all the unique items) |
 | `/friends sethome\|spawn\|despawn\|intro\|give\|reset\|reload` | op | admin (`/friends help`) |
 | `/webconsole` | op | the web console's address |

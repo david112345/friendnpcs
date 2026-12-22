@@ -148,7 +148,7 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   after 20 s with nothing to do; teleports if > 40 blocks with `tractor-lines`.
 
 ### Fight-back, finishers, deaths
-- Retaliation: 2 warnings, then attacks; `smite-at` 10 hits → finisher. 96 hp; only full netherite +
+- Retaliation: 2 warnings, then a brawl (see Bosses). With `retaliation.brawl: false`: attacks; `smite-at` 10 hits → finisher. 96 hp; only full netherite +
   netherite sword/axe does real damage. `/friends calm`.
 - Keep inventory (commit 69870e2): `Retaliation.onDeath` keeps items + levels when the death came
   from a finisher, `finishers.busy`, or within 20 s of trading hits with a friend (`fought()` marks
@@ -182,6 +182,25 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 - Arena: Lodestone centre, round floor `arena-radius` 14, 10 open above, wall 4+ high, lit, themed
   decor (`theme()`). Fight Contract (paper + netherite ingot + nether star) signs a friend (75
   friendship); 5 tokens to fight. `Bosses.inFight(Player)` added for tips.
+
+- **Fight overhaul (2026-12-22, user: "make it terraria bossfight like without being clunky, even if that
+  means adding movement abilities only available during bossfights").**
+  - `FightKit` (one per `BossFight`): `PlayerInputEvent` drives dash (sneak, 8 safe ticks, 20 cooldown),
+    double jump + wings (LEVITATION 7, 40 ticks of fuel, then SLOW_FALLING), F = hook. One velocity change
+    per move, never per-tick corrections. Transient attribute modifiers under one key, removed on leave/end/quit.
+    `motion()` = position delta, because `Player.getVelocity()` is mostly zero; `aim(lead)` uses it.
+    `note()` for action bars, otherwise the ability readout overwrites them.
+  - `BossFight.hurt` returns false when dodged: only knock back when it's true. `drift()` = inertia
+    movement (hoverNear), `swoop` and `finale` are universal moves, `pressure()` is background fire,
+    `number()`/`heart()` are TextDisplay hazards. Music: `ExecutionMusic.fight`.
+  - `Brawl`: sky arena per friend you push past the warnings (`Retaliation.onHit` -> `Bosses.startBrawl`).
+    End, x 500, y 140, z 100 per slot; overworld near the build limit without an End. `fight.brawl != null`
+    marks one: own health, no grace period, 6 minute limit, no arena rewards. Lethal damage there is
+    cancelled, the player is returned and the finisher runs. Return spots are `brawl.return.<uuid>` in data.
+    Brawls end from `tick()`, never inside the hit event (it teleports).
+- **DeathVault** (user: "add something where i can restore peoples inventories after they die"): one yml per
+  death in `plugins/FriendNPCs/deaths/<uuid>/`, `/friends restore`. Registered even when voted off.
+- Friends' knockout is `Friend.beaten(p, where)`; Honey Keeper and Jacked Pig override it in their identities.
 
 ### Honey Keeper (HoneyKeeper.java, BossHoney.java)
 - Villager `ID = "honeykeeper"`, home in `data.home("honeykeeper")`, appears on first full-hive

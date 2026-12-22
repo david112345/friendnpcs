@@ -178,8 +178,7 @@ final class BossLandon extends BossFight {
             bfPos = moveTowards(bfPos, bfDash, 1.2);
             for (LivingEntity e : targets()) {
                 if (e.getLocation().distanceSquared(bfPos) < 2.2 && a % 4 == 0) {
-                    hurt(e, 12);
-                    e.setVelocity(e.getLocation().toVector().subtract(bfPos.toVector()).setY(0).normalize().multiply(1.1).setY(0.4));
+                    if (hurt(e, 12)) e.setVelocity(e.getLocation().toVector().subtract(bfPos.toVector()).setY(0).normalize().multiply(1.1).setY(0.4));
                 }
             }
         }
@@ -229,7 +228,7 @@ final class BossLandon extends BossFight {
                 Location l = e.getLocation();
                 if (Math.hypot(l.getX() - clean.getX(), l.getZ() - clean.getZ()) > 4.5) {
                     hurt(e, 3);
-                    if (e instanceof Player p) p.sendActionBar(Component.text("Get to the clean air!", NamedTextColor.GREEN));
+                    if (e instanceof Player p) kit.note(p, Component.text("Get to the clean air!", NamedTextColor.GREEN));
                 }
             }
         }

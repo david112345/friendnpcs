@@ -187,7 +187,7 @@ final class BossJackedPig extends BossFight {
     @Override
     protected void onBodySpawned() {
         int extraPlayers = Math.max(0, players().size() - 1);
-        double fhp = plugin.getConfig().getDouble("jacked-pig.fist-health", 450) * (1.0 + 0.5 * extraPlayers);
+        double fhp = plugin.getConfig().getDouble("jacked-pig.fist-health", 450) * (brawl != null ? 0.4 : 1) * (1.0 + 0.5 * extraPlayers);
         left = new Fist("Left Fist", -1.0, fhp, sideOffset(-1.0, 4.2, 2.2));
         right = new Fist("Right Fist", 1.0, fhp, sideOffset(1.0, 4.2, 2.2));
         w.playSound(pos, Sound.ENTITY_PIGLIN_BRUTE_ANGRY, 1.8f, 0.55f);
@@ -256,6 +256,13 @@ final class BossJackedPig extends BossFight {
             m.add(new Move("phantom_barrage", 100, 3));
         }
         return m;
+    }
+
+    @Override
+    protected void duringSwoop() {
+        spinning = false;
+        overrideYaw = null;
+        restFists();
     }
 
     @Override
@@ -508,7 +515,7 @@ final class BossJackedPig extends BossFight {
             Long cd = fistHitCd.get(e.getUniqueId());
             if (cd != null && t < cd) continue;
             fistHitCd.put(e.getUniqueId(), t + 14);
-            hurt(e, dmg);
+            if (!hurt(e, dmg)) continue;
             Vector away = e.getLocation().toVector().subtract(f.pos.toVector()).setY(0);
             if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
             e.setVelocity(away.normalize().multiply(1.0).setY(0.35));
@@ -544,7 +551,7 @@ final class BossJackedPig extends BossFight {
         else mult = spinning ? 1.2 : 1.0;
         damageTaken = mult;
         if (alive > 0 && !spinning) {
-            by.sendActionBar(Component.text("Guard unbroken (" + alive + " fist" + (alive == 1 ? "" : "s")
+            kit.note(by, Component.text("Guard unbroken (" + alive + " fist" + (alive == 1 ? "" : "s")
                     + " left) \u2014 smash the fists!", JackedPig.PINK));
         }
         super.hitBody(by, what, amount);
@@ -557,10 +564,10 @@ final class BossJackedPig extends BossFight {
         fistDmgCd.put(by.getUniqueId(), t + 4);
         if (invuln > 0) {
             w.playSound(f.pos, Sound.BLOCK_ANVIL_LAND, 0.6f, 1.8f);
-            by.sendActionBar(Component.text(friend.name() + " can't be hurt right now", NamedTextColor.GRAY));
+            kit.note(by, Component.text(friend.name() + " can't be hurt right now", NamedTextColor.GRAY));
             return;
         }
-        double d = Math.max(1.0, amount);
+        double d = Math.max(1.0, amount) * kit.power(by) * gear(by);
         f.hp -= d;
         dealt.merge(by.getUniqueId(), d, Double::sum);
         recordThreat(by, d);

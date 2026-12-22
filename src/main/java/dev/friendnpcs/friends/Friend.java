@@ -739,8 +739,12 @@ public abstract class Friend {
     }
 
     private void knockout(Player p) {
-        Location l = body.location();
-        sayFight(pick(lines("knockout-lines")));
+        beaten(p, body.location());
+    }
+
+    /** Knocked out by this player: drops the loot at {@code l} and stays away for a while. */
+    public void beaten(Player p, Location l) {
+        showFightLineNearby(nameComponent(), l, plugin.getConfig().getInt("chat-radius", 20), pick(lines("knockout-lines")));
         l.getWorld().spawnParticle(Particle.POOF, l.clone().add(0, 1, 0), 30, 0.4, 0.6, 0.4, 0.02);
         l.getWorld().playSound(l, Sound.ENTITY_PLAYER_DEATH, 1f, 1f);
         for (ItemStack drop : knockoutLoot()) {

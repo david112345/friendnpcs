@@ -58,6 +58,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         return intros;
     }
 
+    private DeathVault deaths;
+
     public Retaliation retaliation() {
         return retaliation;
     }
@@ -112,6 +114,8 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         // These stay on even while the plugin is voted off, so it can be voted back on.
         vote = new ModVote(this);
         getServer().getPluginManager().registerEvents(vote, this);
+        deaths = new DeathVault(this);
+        getServer().getPluginManager().registerEvents(deaths, this);
         FriendsCommand cmd = new FriendsCommand(this);
         var pc = getCommand("friends");
         if (pc != null) {
@@ -135,6 +139,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
     }
 
     // ---------------------------------------------------------------- on / off
+
+    DeathVault deaths() {
+        return deaths;
+    }
 
     public ModVote vote() {
         return vote;
@@ -250,7 +258,10 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         data.save();
         Bukkit.getScheduler().cancelTasks(this);
         HandlerList.unregisterAll(this);
-        if (isEnabled()) getServer().getPluginManager().registerEvents(vote, this); // not while shutting down
+        if (isEnabled()) { // not while shutting down
+            getServer().getPluginManager().registerEvents(vote, this);
+            getServer().getPluginManager().registerEvents(deaths, this);
+        }
         Bukkit.removeRecipe(new NamespacedKey(this, "gamer_fuel"));
         Bukkit.removeRecipe(new NamespacedKey(this, "group_chat"));
         Bukkit.removeRecipe(new NamespacedKey(this, "lease"));

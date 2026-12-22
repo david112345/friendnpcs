@@ -541,10 +541,14 @@ retaliation:
   finisher-volume: 1.7       # how hard finisher music is pushed (1 = as written, up to 3). Follows your Master Volume slider
   finisher-fever: true       # the 13-second rank-up chorus before the kill (false = short finishers, about 15 seconds)
   finisher-music: true       # play each friend's psycho-pop execution track during their finisher
+  brawl: true                # past the warnings, they drag you to their sky arena for a real fight (false = they just hit back)
   warnings: 2
-  smite-at: 10
+  smite-at: 10               # hits until their finisher, only when brawl is false
   knockout-rage: 4
   cool-off-minutes-per-point: 2
+
+# What everyone was carrying is saved each time they die. /friends restore <player> gives it back.
+death-backups: 20            # deaths kept per player
 
 # Endgame boss fights. Build an arena around a Lodestone, sign a friend to it with a Fight Contract
 # (paper + netherite ingot + nether star), then right-click the Lodestone to fight.
@@ -559,6 +563,10 @@ bosses:
   empty-grace-seconds: 20    # seconds a boss waits in an empty arena before ending the fight (0 = end immediately)
   health: 2400               # boss health for one player; +70% for each extra player
   damage-multiplier: 1.0     # scale all boss damage
+  fight-moves: true          # dash, wings and grappling hook for everyone in a boss fight or brawl
+  music-volume: 0.6          # boss fight music (0 = off, up to 2). Follows your Master Volume slider
+  brawl-health: 900          # a friend's health when you push them too far (see retaliation.brawl)
+  brawl-weak-damage: 0.35    # how much of your damage counts in a brawl without full netherite
   unique-chance: 0.33        # chance of the unique drop after your first win (the first win always drops it)
   first-win-friendship: 20
   lucky-pod-dodge: 0.2       # Alex's Lucky Snus Tin: chance a hit misses

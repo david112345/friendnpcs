@@ -367,6 +367,39 @@ final class ExecutionMusic {
         return track;
     }
 
+    /**
+     * Boss fight music: goes round and round for as long as the fight does, eight bars of the boss's own
+     * style and then the chorus, and gets busier with every phase.
+     */
+    static Track fight(FriendNPCsPlugin plugin, Supplier<? extends Collection<Player>> listeners, Style style,
+                       java.util.function.IntSupplier phase, float volume) {
+        Track track = new Track(plugin, DropStyle.HOLLOW_BELL, volume, true);
+        final int[] tick = {0};
+        track.attach(Bukkit.getScheduler().runTaskTimer(plugin, () -> loud(1f, () -> {
+            if (!track.running() || !plugin.isEnabled()) {
+                track.stop();
+                return;
+            }
+            int t = tick[0]++, at = t % 256, ph = phase.getAsInt();
+            Collection<Player> ps = listeners.get();
+            if (ps == null || ps.isEmpty()) return;
+            if ((t / 256) % 2 == 1 || ph >= 3) {
+                playFever(ps, null, at, style, volume, true);
+                return;
+            }
+            int e = ph - 1;
+            switch (style) {
+                case PSYCHO_POP -> playPsychoPop(ps, null, at, volume, e, true);
+                case SCARY_PIANO -> playScaryPiano(ps, null, at, volume, e, true);
+                case HYPERPOP -> playHyperpop(ps, null, at, volume, e, true);
+                case MARVEL_CINEMA -> playMarvelCinema(ps, null, at, volume, e, true);
+                case PHONK_METAL -> playPhonkMetal(ps, null, at, volume, e, true);
+                case VOID_RIFT -> playVoidRift(ps, null, at, volume, e, true);
+            }
+        }), 0L, 1L));
+        return track;
+    }
+
     // ================================================================ 40-tick arcade intro
 
     private static void playArcadeIntro(Collection<Player> ps, Location loc, int t, float vol, boolean direct) {

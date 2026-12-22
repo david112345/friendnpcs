@@ -176,7 +176,9 @@ final class Tips implements Listener {
         tip("boss", 2, p -> anyFr(p, cfg("bosses.friendship-needed", 75)),
                 "You're close enough to fight someone as a boss. The book says how.");
         tip("dodge", 1, p -> anyFr(p, cfg("bosses.friendship-needed", 75)),
-                "Boss hits mostly ignore enchantments. Dodging is what wins.");
+                "Boss hits mostly ignore enchantments. Dash through them: a perfect dodge makes your hits land harder.");
+        tip("fightmoves", 2, p -> anyFr(p, 20), "In a boss fight: sneak dashes, jump in mid-air flies, F grapples you to the boss.");
+        tip("brawl", 1, p -> anyFr(p, 20), "Keep hitting a friend and they drag you to their arena in the sky. /friends flee gets you out.");
 
         // your first netherite opens these up, whatever your friendship
         tip("bosscontract", 3, this::hadNetherite, "Fight Contract: paper + netherite ingot + nether star. Use it on a Lodestone.");
