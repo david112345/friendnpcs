@@ -279,6 +279,8 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   (op `all|global on|off`). Gates join nudges (`Listeners.onJoin`), Luke's `[Discord]` broadcasts
   (`LukeBasement`), hotbar tips (`Tips.enabled`), friendship milestone hints (`Friend`, `HoneyKeeper`,
   `JackedPig`), and `/friends` spoilers (`FriendsCommand.status`).
+- First netherite (`Tips.checkNetherite`, every 2 s): one-time chat hint about boss fights, flag
+  `hinted.netherite.<uuid>`, which also unlocks the `boss*` hotbar tips. Skipped while hints are off.
 - Ambient (non-player-initiated) dialogue toggle: defaults to **OFF** (`ambient-chat: false`),
   persisted `chatter.global` and per-player `chatter.player.<uuid>` (`"on"`/`"off"`, with legacy
   `chatter.off.<uuid>` fallback) so players can opt in even when server default is off. Toggled via

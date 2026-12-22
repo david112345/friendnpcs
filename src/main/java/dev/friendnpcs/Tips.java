@@ -2,10 +2,13 @@ package dev.friendnpcs;
 
 import dev.friendnpcs.friends.Friend;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -14,6 +17,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -174,6 +178,17 @@ final class Tips implements Listener {
         tip("dodge", 1, p -> anyFr(p, cfg("bosses.friendship-needed", 75)),
                 "Boss hits mostly ignore enchantments. Dodging is what wins.");
 
+        // your first netherite opens these up, whatever your friendship
+        tip("bosscontract", 3, this::hadNetherite, "Fight Contract: paper + netherite ingot + nether star. Use it on a Lodestone.");
+        tip("bossarena", 3, this::hadNetherite, p -> "Boss arena: round floor " + arenaWidth()
+                + " wide, Lodestone in the middle, wall 4 high, 10 open above, lit.");
+        tip("bosscheck", 3, this::hadNetherite, "A Fight Contract on the Lodestone lists what the arena's missing. Checking is free.");
+        tip("bosscost", 3, this::hadNetherite, p -> "A friend signs at " + cfg("bosses.friendship-needed", 75)
+                + " friendship. Each fight costs " + cfg("bosses.tokens-to-fight", 5) + " of their tokens.");
+        tip("bossloot", 2, this::hadNetherite, "Your first win over each boss always drops something you can't get anywhere else.");
+        tip("bosskeep", 2, p -> hadNetherite(p) && plugin.getConfig().getBoolean("bosses.keep-inventory", true),
+                "Dying in a boss fight keeps your items and XP. You only lose the entry cost.");
+
         tip("honey", 1, p -> honeyKeeper(), "Sell the Honey Keeper honey and his private stock opens up.");
         tip("honeyhouse", 2, p -> honeyKeeper() && fr(p, HoneyKeeper.ID) >= 20 && !livesInHouse(HoneyKeeper.ID),
                 "The Honey Keeper wants a house too. Try /friends example honeykeeper.");
@@ -186,6 +201,40 @@ final class Tips implements Listener {
         tip("pighouse", 2, p -> plugin.jackedPig() != null && plugin.jackedPig().unlocked()
                 && fr(p, JackedPig.ID) >= 20 && !livesInHouse(JackedPig.ID),
                 "Jacked Pig wants a gym to live in. Try /friends example jackedpig.");
+    }
+
+    // ================================================================ first netherite
+
+    private int arenaWidth() {
+        return (int) Math.max(10, Math.min(24, plugin.getConfig().getDouble("bosses.arena-radius", 14))) * 2 + 1;
+    }
+
+    private boolean hadNetherite(Player p) {
+        return plugin.data().getInt("hinted.netherite." + p.getUniqueId(), 0) == 1;
+    }
+
+    private static boolean hasNetherite(Player p) {
+        for (ItemStack it : p.getInventory().getContents()) { // armor and offhand included
+            if (it == null) continue;
+            Material m = it.getType();
+            if (m.name().startsWith("NETHERITE_") && m != Material.NETHERITE_UPGRADE_SMITHING_TEMPLATE) return true;
+        }
+        return false;
+    }
+
+    /** Your first piece of netherite (scrap counts): one message on boss fights, and their tips start showing. */
+    void checkNetherite() {
+        if (!plugin.running()) return;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (hadNetherite(p) || !Friend.hintsOn(p) || !hasNetherite(p) || !free(p, state(p))) continue;
+            plugin.data().set("hinted.netherite." + p.getUniqueId(), 1);
+            p.playSound(p.getLocation(), Sound.ENTITY_WITHER_AMBIENT, 0.4f, 1.4f);
+            p.sendMessage(Component.text("\u2726 ", STAR).append(Component.text(
+                    "Netherite. Your friends can be fought for real now, as bosses.", NamedTextColor.GOLD)));
+            p.sendMessage(Component.text("An ingot, a nether star and paper make a Fight Contract. Use it on a Lodestone in the middle of"
+                    + " a big round arena, and it tells you what's missing. They won't sign until they respect you ("
+                    + cfg("bosses.friendship-needed", 75) + " friendship).", TEXT));
+        }
     }
 
     // ================================================================ when
