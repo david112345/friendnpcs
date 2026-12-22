@@ -444,3 +444,10 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 - Rank screen shelved (2026-12-22). User: "the rank b and points shit often just seems like fluff, lets shelf that for right now unless
   theres a specific finisher you think it fits really well in". None did, so `FinisherEncore.pick` never returns RANK; `FinisherFever` stays
   for `/friends finisher ... rank`. Don't bring scores, combos or ranks back into finishers without asking.
+- No overworld between the fight, the finisher and the death screen (2026-12-22). User: "i still land in the overworld for like a sec tho, breaks
+  immersion". `Bosses.onBrawlLethal` releases and calls `Retaliation.executeFrom(friend, p, 45)` in one tick (lead ticks = room for the loading
+  screen). With `keep-inventory` on you die in the hall and `Finishers.tombs` keeps it standing until respawn, quit or 3 minutes; with it off you
+  still go home first so drops land there.
+- User, same day: "every boss fight doesnt need a fucking tunnel, and dereks and alexs use the car in the exact same way essentially. No mechanic
+  should repeat itself so exactly." and "cut the bosses health in half and make the finishers actually just the last phase, dont do it yet ...
+  propose your ideas". Proposal given; nothing built until they pick.

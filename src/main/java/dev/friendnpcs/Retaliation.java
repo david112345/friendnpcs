@@ -288,6 +288,11 @@ public final class Retaliation implements Listener {
         return finishers.run(f, victim, pick(smiteLine(f.id)), variant);
     }
 
+    /** Straight from a lost fight: no stop in the overworld on the way. */
+    void executeFrom(Friend f, Player p, int lead) {
+        finishers.run(f, p, pick(smiteLine(f.id)), null, lead);
+    }
+
     Finishers finishers() {
         return finishers;
     }

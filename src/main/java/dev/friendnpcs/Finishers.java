@@ -113,6 +113,11 @@ final class Finishers implements org.bukkit.event.Listener {
     }
 
     String run(Friend f, LivingEntity victim, String line, String forcedVariant) {
+        return run(f, victim, line, forcedVariant, 0);
+    }
+
+    /** With {@code lead}, they're taken straight there but it doesn't start for that many ticks: time to work out where they are. */
+    String run(Friend f, LivingEntity victim, String line, String forcedVariant, int lead) {
         if (active.containsKey(victim.getUniqueId())) return null;
         FinisherCatalog.Variant variant = chooseVariant(f.id, victim.getUniqueId(), forcedVariant);
         if (variant == null) return null;
@@ -121,10 +126,12 @@ final class Finishers implements org.bukkit.event.Listener {
         s.rehearsal = rehearsal;
         active.put(victim.getUniqueId(), s);
 
-        if (plugin.getConfig().getBoolean("retaliation.finisher-music", true)) {
-            s.music = ExecutionMusic.start(plugin, s::musicAnchor, s::musicListeners,
-                    variant.style(), variant.dropStyle(), 0.92f);
-        }
+        Runnable band = () -> {
+            if (plugin.getConfig().getBoolean("retaliation.finisher-music", true)) {
+                s.music = ExecutionMusic.start(plugin, s::musicAnchor, s::musicListeners,
+                        variant.style(), variant.dropStyle(), 0.92f);
+            }
+        };
 
         boolean rides = s.player != null && plugin.getConfig().getBoolean("retaliation.finisher-rides", true);
         // always the first time each of them does it, and mostly after that
@@ -154,10 +161,15 @@ final class Finishers implements org.bukkit.event.Listener {
             if (line != null && !line.isBlank()) s.after(42L, () -> s.sayOnScreen(f.nameComponent(), line));
         };
         s.takeToStage();
-        if (opener) FinisherRide.play(s, ride, script);
-        else script.run();
+        Runnable begin = () -> {
+            band.run();
+            if (opener) FinisherRide.play(s, ride, script);
+            else script.run();
+        };
+        if (lead > 0) s.after(lead, begin);
+        else begin.run();
         // Hard safety timeout so no scene or temp build can ever linger
-        s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 24 + FinisherFever.TICKS + 200);
+        s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 24 + FinisherFever.TICKS + 200 + lead);
         return variant.id();
     }
 
@@ -283,8 +295,23 @@ final class Finishers implements org.bukkit.event.Listener {
         }
     }
 
+    /** Halls with somebody lying dead in them, looking at the death screen. */
+    private final Map<UUID, FinisherStage> tombs = new HashMap<>();
+
+    private void bury(UUID id) {
+        FinisherStage t = tombs.remove(id);
+        if (t != null) t.undo();
+    }
+
+    @org.bukkit.event.EventHandler
+    public void onRespawn(org.bukkit.event.player.PlayerRespawnEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        if (tombs.containsKey(id)) Bukkit.getScheduler().runTaskLater(plugin, () -> bury(id), 2L);
+    }
+
     @org.bukkit.event.EventHandler
     public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        bury(e.getPlayer().getUniqueId());
         Screen.forget(e.getPlayer().getUniqueId());
     }
 
@@ -1218,7 +1245,8 @@ final class Finishers implements org.bukkit.event.Listener {
                 if (player != null) player.sendMessage(Component.text("...and that would have been it. (Rehearsal: you're fine.)", NamedTextColor.GRAY));
                 return;
             }
-            goHome(); // whatever they drop, they drop where they were
+            // they die in the hall, so the death screen has it behind them. Unless they'd drop their things: those go where they were
+            if (stage == null || w != origin.getWorld() || !plugin.getConfig().getBoolean("retaliation.keep-inventory", true)) goHome();
             strike(how, 0);
         }
 
@@ -1253,7 +1281,7 @@ final class Finishers implements org.bukkit.event.Listener {
             if (!victim.isDead() && !ignored) {
                 Friend.showFightLineNearby(f.nameComponent(), victim.getLocation(), 20, "...a totem? fine. you live. this time.");
             }
-            if (restoreAfter && !victim.isDead() && victim.isValid()) returnToOrigin(0.1);
+            if (restoreAfter && !victim.isDead() && victim.isValid()) goHome();
             end();
         }
 
@@ -1314,8 +1342,15 @@ final class Finishers implements org.bukkit.event.Listener {
             if (stage != null) {
                 FinisherStage old = stage;
                 stage = null;
-                if (plugin.isEnabled()) Bukkit.getScheduler().runTaskLater(plugin, old::undo, 2L);
-                else old.undo();
+                if (!plugin.isEnabled()) old.undo();
+                else if (inRift && player != null && player.isOnline() && player.isDead()) {
+                    UUID id = player.getUniqueId();
+                    bury(id);
+                    tombs.put(id, old);
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                        if (tombs.get(id) == old) bury(id);
+                    }, 20L * 180);
+                } else Bukkit.getScheduler().runTaskLater(plugin, old::undo, 2L);
             }
             if (!tempBuilds.isEmpty()) {
                 List<TempBuild> toUndo = new ArrayList<>(tempBuilds);

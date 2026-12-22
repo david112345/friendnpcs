@@ -252,12 +252,10 @@ public final class Bosses implements Listener {
             if (!p.isOnline() || p.isDead() || f.brawl.release(plugin, p) == null) return;
             f.leave(p, null);
             if (f.players().isEmpty()) f.end(false);
-            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 30, 6, false, false, false));
+            // the same tick, so they never see the place they were let go to. The loading screen eats some of the wait
+            if (plugin.retaliation() != null) Friend.privately(p, () -> plugin.retaliation().executeFrom(f.friend, p, 45));
             Screen.title(p, net.kyori.adventure.title.Title.title(Component.text("DOWN", NamedTextColor.RED),
                     Component.text(f.friend.name() + " isn't finished", NamedTextColor.GRAY)));
-            later(25, () -> {
-                if (p.isOnline() && !p.isDead() && plugin.retaliation() != null) plugin.retaliation().execute(f.friend, p);
-            });
         });
     }
 
