@@ -294,6 +294,11 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   `PlayerItemDamageEvent` cancellation for all armor/shield/elytra slots (including 30s/25s post-fight
   grace windows and `BossFight.hurting()` guard), arena vertical ceiling raised to `floorY + 28`,
   `retaliation.armor-wears: false`, and lethal `SONIC_BOOM` damage instead of 1000-damage nukes.
+- `ArmorGuard.java`: the catch-all on top of the above. Any hit from an owned entity (`markOwned`), a
+  friend's projectile, or damage run inside `ArmorGuard.ours(...)` never wears armor, per hit and with no
+  time window. New features that hurt players must tag the entity or use `ours`. Tested with fake
+  netherite players: it closed bystander finisher props, other owned mobs, allies, and blasts from a
+  friend who isn't loaded. Plain mobs still wear armor outside fights.
 - Multiplayer boss fights (`BossFight.java`, `Bosses.java`, all 7 `Boss*.java`): threat-weighted
   rotating aggro (never repeating the same target back-to-back in 2+ player fights, rotating on new
   moves and high DPS), per-shot `homingTarget` tracking, `spreadAddTarget` load-balancing for adds,

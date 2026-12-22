@@ -180,6 +180,7 @@ public final class FriendNPCsPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(LifeGame.listener(), this);
         getServer().getPluginManager().registerEvents(HousePreview.listener(), this);
         for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) TableScene.restoreHands(this, online); // after a reload
+        getServer().getPluginManager().registerEvents(new ArmorGuard(this), this);
         retaliation = new Retaliation(this);
         getServer().getPluginManager().registerEvents(retaliation, this);
         ghost = new GhostCurse(this);

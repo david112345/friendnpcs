@@ -437,12 +437,12 @@ public final class Retaliation implements Listener {
             Friend.privately(p, () -> execute(f, p));
             return;
         }
-        p.damage(amount, f.isSpawned() ? f.damageSource() : null);
+        ArmorGuard.ours(() -> p.damage(amount, f.isSpawned() ? f.damageSource() : null));
     }
 
     /** A blast that hurts but never breaks or burns anything. */
     private void boom(Friend f, Location at, float power) {
-        at.getWorld().createExplosion(at, power, false, false, f.isSpawned() ? f.damageSource() : null);
+        ArmorGuard.ours(() -> at.getWorld().createExplosion(at, power, false, false, f.isSpawned() ? f.damageSource() : null));
     }
 
     private <T extends Mob> void summon(Friend f, Player p, Location from, Class<T> type, String name, int seconds) {
@@ -502,7 +502,7 @@ public final class Retaliation implements Listener {
         }
         if (hit instanceof Player p && dmg > 0) {
             if (f != null) hurt(f, p, dmg);
-            else p.damage(dmg);
+            else ArmorGuard.ours(() -> p.damage(dmg));
             p.setVelocity(p.getVelocity().add(pr.getVelocity().normalize().multiply(0.5).setY(0.3)));
             if ("zyn".equals(fx)) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 120, 0));
