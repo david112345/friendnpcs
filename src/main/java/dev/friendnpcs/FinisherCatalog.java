@@ -51,24 +51,24 @@ final class FinisherCatalog {
     record Variant(String id, Style style, DropStyle dropStyle, Consumer<Finishers.Scene> play) {}
 
     private static final List<Variant> LUKE = List.of(
-            new Variant("lag_switch", Style.PSYCHO_POP, DropStyle.GLITCH_CRASH, FinisherCatalog::lukeLagSwitch),
-            new Variant("server_crash", Style.HYPERPOP, DropStyle.GLITCH_CRASH, FinisherCatalog::lukeServerCrash),
-            new Variant("aerial_clip", Style.MARVEL_CINEMA, DropStyle.MACE_THUNDER, FinisherCatalog::lukeAerialClip)
+            new Variant("lag_switch", Style.PACKET_LOSS, DropStyle.GLITCH_CRASH, FinisherCatalog::lukeLagSwitch),
+            new Variant("server_crash", Style.CRASH_DUMP, DropStyle.GLITCH_CRASH, FinisherCatalog::lukeServerCrash),
+            new Variant("aerial_clip", Style.NO_CLIP, DropStyle.MACE_THUNDER, FinisherCatalog::lukeAerialClip)
     );
     private static final List<Variant> ALEX = List.of(
-            new Variant("jackpot", Style.PSYCHO_POP, DropStyle.HOLLOW_BELL, FinisherCatalog::alexJackpot),
-            new Variant("hell_express", Style.VOID_RIFT, DropStyle.PORTAL_IMPLOSION, FinisherCatalog::alexHellExpress),
-            new Variant("civic_airstrike", Style.HYPERPOP, DropStyle.MACE_THUNDER, FinisherCatalog::alexCivicAirstrike)
+            new Variant("jackpot", Style.HOUSE_EDGE, DropStyle.HOLLOW_BELL, FinisherCatalog::alexJackpot),
+            new Variant("hell_express", Style.HELL_EXPRESS, DropStyle.PORTAL_IMPLOSION, FinisherCatalog::alexHellExpress),
+            new Variant("civic_airstrike", Style.REPO_MAN, DropStyle.MACE_THUNDER, FinisherCatalog::alexCivicAirstrike)
     );
     private static final List<Variant> DEREK = List.of(
-            new Variant("exes_swarm", Style.PSYCHO_POP, DropStyle.HOLLOW_BELL, FinisherCatalog::derekExesSwarm),
-            new Variant("mustang_launch", Style.PHONK_METAL, DropStyle.MACE_THUNDER, FinisherCatalog::derekMustangLaunch),
-            new Variant("heartbreak_rift", Style.HYPERPOP, DropStyle.GLITCH_CRASH, FinisherCatalog::derekHeartbreakRift)
+            new Variant("exes_swarm", Style.GROUP_CHAT, DropStyle.HOLLOW_BELL, FinisherCatalog::derekExesSwarm),
+            new Variant("mustang_launch", Style.REDLINE, DropStyle.MACE_THUNDER, FinisherCatalog::derekMustangLaunch),
+            new Variant("heartbreak_rift", Style.LEFT_ON_READ, DropStyle.GLITCH_CRASH, FinisherCatalog::derekHeartbreakRift)
     );
     private static final List<Variant> COOPER = List.of(
-            new Variant("tornado", Style.PSYCHO_POP, DropStyle.HOLLOW_BELL, FinisherCatalog::cooperTornado),
-            new Variant("tractor_orbit", Style.MARVEL_CINEMA, DropStyle.MACE_THUNDER, FinisherCatalog::cooperTractorOrbit),
-            new Variant("nether_barn", Style.SCARY_PIANO, DropStyle.PIANO_SLAM, FinisherCatalog::cooperNetherBarn)
+            new Variant("tornado", Style.TWISTER, DropStyle.HOLLOW_BELL, FinisherCatalog::cooperTornado),
+            new Variant("tractor_orbit", Style.TRACTOR_STOMP, DropStyle.MACE_THUNDER, FinisherCatalog::cooperTractorOrbit),
+            new Variant("nether_barn", Style.BARN_WALTZ, DropStyle.PIANO_SLAM, FinisherCatalog::cooperNetherBarn)
     );
     private static final List<Variant> LANDON = List.of(
             new Variant("dont_turn_around", Style.SLUDGE, DropStyle.BREAKDOWN, FinisherCatalog::landonDontTurnAround),
@@ -76,14 +76,14 @@ final class FinisherCatalog {
             new Variant("cloud_nine", Style.THRASH, DropStyle.BREAKDOWN, FinisherCatalog::landonCloudNine)
     );
     private static final List<Variant> HONEY = List.of(
-            new Variant("royal_harvest", Style.PSYCHO_POP, DropStyle.HOLLOW_BELL, FinisherCatalog::honeyRoyalHarvest),
-            new Variant("hive_ascension", Style.SCARY_PIANO, DropStyle.PIANO_SLAM, FinisherCatalog::honeyHiveAscension),
-            new Variant("nether_nectar", Style.HYPERPOP, DropStyle.PORTAL_IMPLOSION, FinisherCatalog::honeyNetherNectar)
+            new Variant("royal_harvest", Style.ROYAL_JELLY, DropStyle.HOLLOW_BELL, FinisherCatalog::honeyRoyalHarvest),
+            new Variant("hive_ascension", Style.QUEEN_BEE, DropStyle.PIANO_SLAM, FinisherCatalog::honeyHiveAscension),
+            new Variant("nether_nectar", Style.SLOW_NECTAR, DropStyle.PORTAL_IMPLOSION, FinisherCatalog::honeyNetherNectar)
     );
     private static final List<Variant> PIG = List.of(
-            new Variant("one_rep_max", Style.PHONK_METAL, DropStyle.MACE_THUNDER, FinisherCatalog::pigOneRepMax),
-            new Variant("sky_superset", Style.PSYCHO_POP, DropStyle.MACE_THUNDER, FinisherCatalog::pigSkySuperset),
-            new Variant("multiverse_bench", Style.HYPERPOP, DropStyle.MACE_THUNDER, FinisherCatalog::pigMultiverseBench)
+            new Variant("one_rep_max", Style.ONE_REP_MAX, DropStyle.MACE_THUNDER, FinisherCatalog::pigOneRepMax),
+            new Variant("sky_superset", Style.SKY_SUPERSET, DropStyle.MACE_THUNDER, FinisherCatalog::pigSkySuperset),
+            new Variant("multiverse_bench", Style.DROP_SET, DropStyle.MACE_THUNDER, FinisherCatalog::pigMultiverseBench)
     );
 
     private FinisherCatalog() {}

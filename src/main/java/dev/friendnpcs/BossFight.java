@@ -225,10 +225,12 @@ abstract class BossFight {
 
     private ExecutionMusic.Style style() {
         return switch (friend.id) {
-            case "luke" -> ExecutionMusic.Style.HYPERPOP;
-            case "alex" -> ExecutionMusic.Style.PSYCHO_POP;
-            case "cooper", HoneyKeeper.ID -> ExecutionMusic.Style.MARVEL_CINEMA;
-            case "derek", JackedPig.ID -> ExecutionMusic.Style.PHONK_METAL;
+            case "luke" -> ExecutionMusic.Style.PACKET_LOSS;
+            case "alex" -> ExecutionMusic.Style.HOUSE_EDGE;
+            case "derek" -> ExecutionMusic.Style.GROUP_CHAT;
+            case "cooper" -> ExecutionMusic.Style.TWISTER;
+            case HoneyKeeper.ID -> ExecutionMusic.Style.ROYAL_JELLY;
+            case JackedPig.ID -> ExecutionMusic.Style.ONE_REP_MAX;
             default -> ExecutionMusic.Style.THRASH;
         };
     }

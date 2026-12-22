@@ -207,10 +207,11 @@ his girlfriends on you, Cooper throws his pitchfork and yells for his dad, Lando
 smoke columns and sends ??? after you. Their hits never kill you outright: the blow that would is where one of their **3 distinct finishers**
 takes over (21 scenes total, anti-repeat rotation) — including cross-dimension rift throws into the
 Nether and End, aerial Marvel-style juggles, car launches, haunted scarecrow fields, and reality
-shatters. Each finisher runs a **1-tick spatial multi-genre sound engine** spanning Danganronpa-style
-psycho-pop, detuned scary piano, hyperpop glitches, copper-brass Marvel fight scores, phonk-metal,
-and void-rift atmospheres, while Landon gets heavy metal (sludge, 11/8 djent and thrash, played on ravagers, anvils, iron doors and a grindstone) — complete with stereo panning, silence breath-holds, risers, impact layers,
-and genre-matched kill drops (`retaliation.finisher-music: false` turns it off, `retaliation.finisher-volume` sets how loud).
+shatters. Everyone has their own genre, with a song per finisher and all of it played on game sounds: Alex is psycho-pop
+(a casino big band losing its mind), Luke is breakcore with real packet loss, Derek is drift phonk, Cooper is a hoedown sung by
+cows, sheep and goats, the Honey Keeper is reggaeton with bees holding the chords, the Jacked Pig is hardstyle, and Landon is
+heavy metal. The boss fights use the same bands and change song with each phase
+(`retaliation.finisher-music: false` turns it off, `retaliation.finisher-volume` sets how loud).
 Finishers also throw you somewhere (at the start or halfway), and each of them has their own: Luke's cable (one long smooth pipe) at 60 blocks a second,
 which lags; Alex's bottomless shaft; Derek's motorway, the wrong way, at night, up to 110 blocks a second (WASD dodges the cars, nothing dodges the truck); Cooper's corn maze, where the
 scarecrow is closer every time the lightning goes (**loud jumpscare**); Landon's feed; the Honey Keeper's throat, slowly; and five

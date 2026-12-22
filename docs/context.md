@@ -419,3 +419,13 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 note-block bass and basedrum swamp everything, so keep bass around 0.3-0.45 and carry riffs with bit/guitar/brass an octave up;
 amethyst and bell_resonate are not tuned to the note-block scale, so use bell/chime/pling for melody; `loud()` pushes most
 sounds to the volume ceiling, so scale down first or the balance is lost.
+
+**Songs.java: a genre each (2026-12-22).** The user asked for a better psycho-pop "as well as other songs". Before this, six of
+seven characters shared one psycho-pop track. Now each has a genre (Songs.Genre), a tempo and three songs in different keys;
+the old Style engines, fever chorus and Theme code are gone. Alex psycho-pop (swung sixes), Luke breakcore, Derek phonk, Cooper
+hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Metal.java. Psycho-pop belongs to Alex only.
+- Tuned mobs: `playSound(..., seed)` decides which recording the client plays, so a seed pins the one take that holds a pitch.
+  `Songs.V` lists sound, seed, measured pitch and trim. Seeds must be re-measured if a Minecraft update adds takes to a sound.
+- A sound bends one octave each way; `play()` folds notes that don't fit, so keep leads within 12-36 (mid voices) or 24-48 (flute).
+- Levels were set by rendering against the real samples: about 0.3 rms, 1% over full scale. Nobody has judged it by ear yet
+  except the user.

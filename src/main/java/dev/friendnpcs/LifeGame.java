@@ -217,8 +217,8 @@ final class LifeGame implements Listener {
                     Component.text("G A M E   O V E R", MAGENTA).decorate(TextDecoration.BOLD),
                     Component.text(p.getName() + " bet their life. Time to collect.", NamedTextColor.WHITE),
                     Title.Times.times(Duration.ofMillis(50), Duration.ofMillis(1400), Duration.ofMillis(200))));
-            introMusic = ExecutionMusic.start(plugin, p::getLocation, () -> p.isOnline() ? List.of(p) : List.of(),
-                    ExecutionMusic.Theme.HELL_INTRO, 0.9f);
+            introMusic = ExecutionMusic.loop(plugin, () -> p.isOnline() ? List.of(p) : List.of(),
+                    ExecutionMusic.Style.HELL_EXPRESS, 2, 0.9f);
         });
 
         // Beat 3: Collar/chain snaps on and drags player backwards at speed down the hell tunnel
@@ -294,8 +294,8 @@ final class LifeGame implements Listener {
 
     private void startLoopMusic(Player p) {
         if (loopMusic != null) loopMusic.stop();
-        loopMusic = ExecutionMusic.start(plugin, p::getLocation, () -> p.isOnline() ? List.of(p) : List.of(),
-                ExecutionMusic.Theme.HELL_LOOP, 0.30f);
+        loopMusic = ExecutionMusic.loop(plugin, () -> p.isOnline() ? List.of(p) : List.of(),
+                ExecutionMusic.Style.HOUSE_EDGE, 0, 0.18f);
     }
 
     private void toggleMusic(Player p) {
