@@ -244,6 +244,19 @@ public final class HoneyKeeper implements Listener {
         voice(text);
     }
 
+    private void sayAmbientAloud(String text) {
+        if (text == null || !dev.friendnpcs.friends.Friend.ambientChatterGlobalOn()) return;
+        if (body == null || !body.isValid()) return;
+        int r = plugin.getConfig().getInt("honey-keeper.chat-radius", 12);
+        boolean heard = false;
+        for (Player p : body.getLocation().getNearbyPlayers(r)) {
+            if (!dev.friendnpcs.friends.Friend.ambientChatterOn(p)) continue;
+            p.sendMessage(line(text));
+            heard = true;
+        }
+        if (heard) voice(text);
+    }
+
     /** A line from the list that isn't the one this player heard last time. */
     private String freshLine(Player p, String key) {
         List<String> l = lines(key);
@@ -370,7 +383,7 @@ public final class HoneyKeeper implements Listener {
             nextIdleMs = now + rng().nextLong(45_000, 100_000);
             if (!body.getLocation().getNearbyPlayers(10).isEmpty()) {
                 boolean bees = !body.getLocation().getNearbyEntitiesByType(Bee.class, 10).isEmpty() || hiveNear(body.getLocation(), 6);
-                sayAloud(pick(lines(bees && rng().nextBoolean() ? "bee-lines" : "idle-lines")));
+                sayAmbientAloud(pick(lines(bees && rng().nextBoolean() ? "bee-lines" : "idle-lines")));
             }
         }
     }
@@ -953,7 +966,7 @@ public final class HoneyKeeper implements Listener {
         boolean geared = dev.friendnpcs.friends.Friend.maxNetherite(p);
         double dealt = Math.max(0, rawDamage) * (geared ? 1.0 : plugin.getConfig().getDouble("knockout.weak-damage", 0.03));
         hurt += dealt;
-        if (plugin.retaliation() != null) plugin.retaliation().onHit(identity, p);
+        boolean spoke = plugin.retaliation() != null && plugin.retaliation().onHit(identity, p);
         if (body == null || !body.isValid()) return;
         body.playHurtAnimation(0f);
         body.getWorld().playSound(body.getLocation(), Sound.ENTITY_VILLAGER_HURT, 1f, 1f);
@@ -965,7 +978,13 @@ public final class HoneyKeeper implements Listener {
         }
         if (now - lastHitLineMs > 2500) {
             lastHitLineMs = now;
-            sayAloud(freshLine(p, "hit-lines"));
+            if (!spoke) {
+                String hl = freshLine(p, "hit-lines");
+                if (hl != null) {
+                    dev.friendnpcs.friends.Friend.showFightLineNearby(Component.text(name(), GOLD), body.getLocation(), 12, hl);
+                    voice(hl);
+                }
+            }
         }
     }
 
@@ -1000,7 +1019,11 @@ public final class HoneyKeeper implements Listener {
     private void knockout(Player p) {
         Location l = body.getLocation();
         List<String> ko = lines("knockout-lines");
-        sayAloud(pick(ko.isEmpty() ? DEFAULT_KNOCKOUT_LINES : ko));
+        String kl = pick(ko.isEmpty() ? DEFAULT_KNOCKOUT_LINES : ko);
+        if (kl != null) {
+            dev.friendnpcs.friends.Friend.showFightLineNearby(Component.text(name(), GOLD), l, 12, kl);
+            voice(kl);
+        }
         l.getWorld().spawnParticle(Particle.FALLING_HONEY, l.clone().add(0, 1.2, 0), 30, 0.4, 0.6, 0.4, 0);
         l.getWorld().spawnParticle(Particle.POOF, l.clone().add(0, 1, 0), 25, 0.4, 0.6, 0.4, 0.02);
         l.getWorld().playSound(l, Sound.ENTITY_VILLAGER_DEATH, 1f, 1f);
@@ -1059,7 +1082,7 @@ public final class HoneyKeeper implements Listener {
             nextHarvestLineMs = now + 20_000;
             body.lookAt(b.getLocation().add(0.5, 0.5, 0.5));
             String hl = pick(lines("harvest-lines"));
-            if (hl != null) {
+            if (hl != null && dev.friendnpcs.friends.Friend.ambientChatterOn(p)) {
                 p.sendMessage(line(hl));
                 mood(Mood.OOH, 0);
             }

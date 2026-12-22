@@ -277,6 +277,19 @@ public final class JackedPig implements Listener {
         for (Player p : body.location().getNearbyPlayers(r)) p.sendMessage(line(text));
     }
 
+    private boolean sayAmbientAloud(String text) {
+        if (text == null || !Friend.ambientChatterGlobalOn()) return false;
+        if (body == null || !body.isValid()) return false;
+        int r = plugin.getConfig().getInt("chat-radius", 20);
+        boolean heard = false;
+        for (Player p : body.location().getNearbyPlayers(r)) {
+            if (!Friend.ambientChatterOn(p)) continue;
+            p.sendMessage(line(text));
+            heard = true;
+        }
+        return heard;
+    }
+
     private String freshLine(Player p, String key, List<String> fallback) {
         List<String> l = lines(key, fallback);
         if (l.isEmpty()) return null;
@@ -398,8 +411,7 @@ public final class JackedPig implements Listener {
         if (now >= nextIdleMs) {
             nextIdleMs = now + rng().nextLong(40_000, 85_000);
             if (!here.getNearbyPlayers(12).isEmpty()) {
-                body.swingArm();
-                sayAloud(pick(lines("idle-lines", DEFAULT_IDLE_LINES)));
+                if (sayAmbientAloud(pick(lines("idle-lines", DEFAULT_IDLE_LINES)))) body.swingArm();
             }
         }
     }
@@ -433,7 +445,7 @@ public final class JackedPig implements Listener {
         baby.customName(Component.text("...Wait, why is he flexing?", PINK));
         baby.setCustomNameVisible(true);
         if (breeder != null) {
-            breeder.sendMessage(Component.text("The newborn piglet begins to swell with terrifying gains...", PINK));
+            breeder.sendActionBar(Component.text("The newborn piglet begins to swell with terrifying gains...", PINK));
         }
         double[] scales = {0.8, 1.4, 2.1, 2.6};
         for (int i = 0; i < scales.length; i++) {
@@ -458,10 +470,7 @@ public final class JackedPig implements Listener {
                 baby.remove();
             }
             for (Player p : finalSpot.getNearbyPlayers(32)) {
-                p.sendMessage(Component.text("<", NamedTextColor.GRAY)
-                        .append(Component.text(name(), PINK))
-                        .append(Component.text("> ", NamedTextColor.GRAY))
-                        .append(Component.text("OINK. WHO DARED DISTURB MY BULK?!", NamedTextColor.WHITE)));
+                Friend.showFightLine(p, Component.text(name(), PINK), "OINK. WHO DARED DISTURB MY BULK?!");
             }
             if (plugin.bosses() != null) plugin.bosses().startWildPig(finalSpot, breeder);
         }, 50L);
@@ -724,7 +733,7 @@ public final class JackedPig implements Listener {
         boolean geared = Friend.maxNetherite(p);
         double dealt = Math.max(0, rawDamage) * (geared ? 1.0 : plugin.getConfig().getDouble("knockout.weak-damage", 0.03));
         hurt += dealt;
-        if (plugin.retaliation() != null) plugin.retaliation().onHit(identity, p);
+        boolean spoke = plugin.retaliation() != null && plugin.retaliation().onHit(identity, p);
         if (body == null || !body.isValid()) return;
         body.hurtAnimation();
         body.location().getWorld().playSound(body.location(), Sound.ENTITY_PIGLIN_BRUTE_HURT, 1f, 0.7f);
@@ -736,7 +745,10 @@ public final class JackedPig implements Listener {
         }
         if (now - lastHitLineMs > 2500) {
             lastHitLineMs = now;
-            sayAloud(freshLine(p, "hit-lines", DEFAULT_HIT_LINES));
+            if (!spoke) {
+                String hl = freshLine(p, "hit-lines", DEFAULT_HIT_LINES);
+                if (hl != null) Friend.showFightLineNearby(Component.text(name(), PINK), body.location(), 20, hl);
+            }
         }
     }
 
@@ -770,7 +782,8 @@ public final class JackedPig implements Listener {
 
     private void knockout(Player p) {
         Location l = body.location();
-        sayAloud(pick(lines("knockout-lines", DEFAULT_KNOCKOUT_LINES)));
+        String kl = pick(lines("knockout-lines", DEFAULT_KNOCKOUT_LINES));
+        if (kl != null) Friend.showFightLineNearby(Component.text(name(), PINK), l, 20, kl);
         l.getWorld().spawnParticle(Particle.POOF, l.clone().add(0, 1.8, 0), 35, 0.6, 0.9, 0.6, 0.03);
         l.getWorld().playSound(l, Sound.ENTITY_PIGLIN_BRUTE_DEATH, 1f, 0.6f);
         l.getWorld().dropItemNaturally(l, new ItemStack(Material.COOKED_PORKCHOP, rng().nextInt(4, 9)));

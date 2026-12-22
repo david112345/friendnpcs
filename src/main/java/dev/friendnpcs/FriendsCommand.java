@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("hint", "help", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig");
+    private static final List<String> SUBS = List.of("hint", "help", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig");
 
     private final FriendNPCsPlugin plugin;
 
@@ -51,6 +51,10 @@ final class FriendsCommand implements TabExecutor {
         }
         if (sub.equals("tips") && plugin.running()) {
             tips(sender, args);
+            return true;
+        }
+        if ((sub.equals("chatter") || sub.equals("chat")) && plugin.running()) {
+            chatter(sender, args);
             return true;
         }
         if (!plugin.running() && !List.of("enable", "disable", "help").contains(sub)) {
@@ -618,6 +622,7 @@ final class FriendsCommand implements TabExecutor {
 
     private void help(CommandSender s) {
         msg(s, "/friends (or /friends hint) - friendship, hints and what's next with each friend", NamedTextColor.GRAY);
+        msg(s, "/friends chatter [off|on|status] - toggle non-player-initiated NPC chatter (ops: all on|off)", NamedTextColor.GRAY);
         msg(s, "/friends example <luke|alex|derek|cooper|landon|honeykeeper|jackedpig> - preview an example house in the sky", NamedTextColor.GRAY);
         msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
         msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
@@ -725,6 +730,53 @@ final class FriendsCommand implements TabExecutor {
         }
     }
 
+    private void chatter(CommandSender sender, String[] args) {
+        String first = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if (first.equals("all") || first.equals("global")) {
+            if (!sender.hasPermission("friendnpcs.admin")) {
+                msg(sender, "That one's for ops. Use /friends chatter off|on for yourself.", NamedTextColor.RED);
+                return;
+            }
+            String mode = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+            switch (mode) {
+                case "off" -> {
+                    Friend.setAmbientChatterGlobal(false);
+                    msg(sender, "Ambient NPC chatter is now OFF server-wide.", NamedTextColor.GREEN);
+                }
+                case "on" -> {
+                    Friend.setAmbientChatterGlobal(true);
+                    msg(sender, "Ambient NPC chatter is now ON server-wide.", NamedTextColor.GREEN);
+                }
+                default -> msg(sender, "Ambient NPC chatter is " + (Friend.ambientChatterGlobalOn() ? "on" : "off")
+                        + " server-wide. /friends chatter all on|off", NamedTextColor.GRAY);
+            }
+            return;
+        }
+        if (!(sender instanceof Player p)) {
+            msg(sender, "Ambient NPC chatter is " + (Friend.ambientChatterGlobalOn() ? "on" : "off")
+                    + " server-wide. /friends chatter all on|off", NamedTextColor.GRAY);
+            return;
+        }
+        switch (first) {
+            case "off" -> {
+                Friend.setAmbientChatter(p, false);
+                msg(sender, "Ambient NPC chatter is off for you. You'll still see replies when you talk to them. /friends chatter on brings it back.", NamedTextColor.GRAY);
+            }
+            case "on" -> {
+                Friend.setAmbientChatter(p, true);
+                String note = Friend.ambientChatterGlobalOn() ? "" : " (Note: it is currently turned off server-wide by an op.)";
+                msg(sender, "Ambient NPC chatter is on for you." + note, NamedTextColor.GRAY);
+            }
+            default -> {
+                boolean global = Friend.ambientChatterGlobalOn();
+                boolean mine = Friend.ambientChatterOn(p);
+                msg(sender, "Ambient NPC chatter is " + (mine ? "on" : "off") + " for you (server-wide: "
+                        + (global ? "on" : "off") + "). /friends chatter on|off"
+                        + (sender.hasPermission("friendnpcs.admin") ? " | all on|off" : ""), NamedTextColor.GRAY);
+            }
+        }
+    }
+
     private void vote(CommandSender sender, String[] args) {
         String what = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "status";
         if (what.equals("status") || !(sender instanceof Player p)) {
@@ -793,13 +845,20 @@ final class FriendsCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 2 && args[0].equalsIgnoreCase("vote")) out.addAll(List.of("off", "on", "status"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("tips")) out.addAll(List.of("off", "on", "now"));
-        else if (args.length == 2 && args[0].equalsIgnoreCase("example")) {
+        else if (args.length == 2 && (args[0].equalsIgnoreCase("chatter") || args[0].equalsIgnoreCase("chat"))) {
+            out.addAll(List.of("off", "on", "status"));
+            if (sender.hasPermission("friendnpcs.admin")) out.add("all");
+        } else if (args.length == 3 && (args[0].equalsIgnoreCase("chatter") || args[0].equalsIgnoreCase("chat"))
+                && (args[1].equalsIgnoreCase("all") || args[1].equalsIgnoreCase("global"))
+                && sender.hasPermission("friendnpcs.admin")) {
+            out.addAll(List.of("on", "off"));
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("example")) {
             for (Friend f : plugin.friends().all()) out.add(f.id);
             out.add(HoneyKeeper.ID);
             out.add(JackedPig.ID);
             if (sender.hasPermission("friendnpcs.admin")) out.add("verify");
         } else if (!sender.hasPermission("friendnpcs.admin")) {
-            if (args.length == 1) out.addAll(List.of("hint", "help", "example", "vote", "tips"));
+            if (args.length == 1) out.addAll(List.of("hint", "help", "example", "vote", "tips", "chatter"));
         } else if (args.length == 1) out.addAll(SUBS);
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);

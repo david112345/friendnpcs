@@ -126,9 +126,9 @@ public final class Cooper extends WalkingFriend {
     private void dadCalls() {
         Component dad = Component.text(cfg().getString("dad-name", "Cooper's Dad"), NamedTextColor.DARK_GREEN);
         Location l = body.location();
-        sayAs(dad, l, pick(lines("dad-lines")));
-        l.getWorld().playSound(l, Sound.ENTITY_VILLAGER_NO, 1f, 0.6f);
-        say(pick(lines("dad-reply-lines")));
+        boolean heard = sayAmbientAs(dad, l, pick(lines("dad-lines")));
+        if (heard) l.getWorld().playSound(l, Sound.ENTITY_VILLAGER_NO, 1f, 0.6f);
+        sayAmbient(pick(lines("dad-reply-lines")));
         body.moveTo(home, 1.6);
         ignoreChoresUntilMs = System.currentTimeMillis() + 15_000;
     }
@@ -323,7 +323,7 @@ public final class Cooper extends WalkingFriend {
             Location to = randomSpotNearHome(4);
             if (to == null) to = next.clone().add(0, 1, 0);
             here.getWorld().spawnParticle(Particle.CLOUD, here.clone().add(0, 1, 0), 20, 0.4, 0.6, 0.4, 0.02);
-            say(pick(lines("tractor-lines")));
+            sayAmbient(pick(lines("tractor-lines")));
             body.stop();
             body.teleport(to);
             to.getWorld().playSound(to, Sound.ENTITY_HORSE_GALLOP, 1f, 0.7f);
@@ -454,8 +454,8 @@ public final class Cooper extends WalkingFriend {
             }, 20L);
         }
         b.getWorld().playSound(at, b.getType() == Material.BARREL ? Sound.BLOCK_BARREL_OPEN : Sound.BLOCK_CHEST_OPEN, 0.8f, 1f);
-        if (full) say(pick(lines("storage-full-lines")));
-        else if (rng().nextInt(3) == 0) say(pick(lines("store-lines")));
+        if (full) sayAmbient(pick(lines("storage-full-lines")));
+        else if (rng().nextInt(3) == 0) sayAmbient(pick(lines("store-lines")));
     }
 
     /** Whatever he's still carrying goes in the storage (or on the ground) when he leaves. */
@@ -508,10 +508,10 @@ public final class Cooper extends WalkingFriend {
                         if (destination(drop) != null) pocket(drop);       // it has a box: carry it over
                         else b.getWorld().dropItemNaturally(center, drop); // no box for it: on the ground
                     }
-                    if (rng().nextInt(4) == 0) say(pick(lines("harvest-lines")));
+                    if (rng().nextInt(4) == 0) sayAmbient(pick(lines("harvest-lines")));
                 } else {
                     b.getWorld().playSound(center, Sound.ENTITY_GENERIC_EAT, 1f, 1f);
-                    say(pick(lines("eat-lines")));
+                    sayAmbient(pick(lines("eat-lines")));
                 }
                 a.setAge(0); // replant
                 b.setBlockData(a);
@@ -521,7 +521,7 @@ public final class Cooper extends WalkingFriend {
                 if (!b.getType().isAir() || b.getRelative(0, -1, 0).getType() != Material.FARMLAND) return;
                 b.setType(PLANTABLE[rng().nextInt(PLANTABLE.length)]);
                 b.getWorld().playSound(center, Sound.ITEM_CROP_PLANT, 1f, 1f);
-                if (rng().nextInt(5) == 0) say(pick(lines("plant-lines")));
+                if (rng().nextInt(5) == 0) sayAmbient(pick(lines("plant-lines")));
             }
             case STORE -> store(b);
             case FERTILIZE -> {

@@ -107,9 +107,13 @@ poker, boss fights, cutscenes, menus or right after you've been hit, and AFK tim
 `/friends tips off` (or `on`) switches them for yourself, `/friends tips now` shows one right away.
 Timings are under `tips:` in config.yml.
 
-**Private chat.** When you talk to a friend, give them something, do their quests, play poker, use
-their car or hit them, what they say back goes only to you. Their own random chatter still reaches
-anyone close by. Set `private-chat: false` to make everything public again.
+**Private & ambient chat.** When you talk to a friend, give them something, do their quests, play poker, use
+their car or hit them, what they say back goes only to you. Set `private-chat: false` to make replies public.
+Non-player-initiated NPC chatter (idle talk, Cooper's farming remarks, Derek's girlfriend drama, Alex's
+crew chatter, Honey Keeper/Jacked Pig idle lines and harvest remarks) can be turned off per player with
+`/friends chatter off` (`on` to bring it back) or server-wide via `ambient-chat: false` in `config.yml`
+or `/friends chatter all off|on` (ops). Fight dialogue (hits, knockouts, retaliation warnings/taunts,
+boss lines, and finisher lines) appears on-screen (subtitle / action bar) instead of flooding chat.
 
 **Cars.** Everyone has one, parked next to their home: Derek's yellow Mustang convertible, Alex's
 blue Civic (the newest one, winged, and he still
@@ -339,6 +343,7 @@ are all still there when it comes back.
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends tips off` / `on` / `now` | everyone | hide or bring back the hotbar tips, or get one right now |
+| `/friends chatter [off\|on\|status]` | everyone | turn off or back on non-player-initiated NPC chatter for yourself (ops: `all off\|on`) |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
 | `/friends example verify` | op | build, scan and undo all 7 example houses against `Houses.needs` |
 | `/friends honey [here \| world x y z \| remove]` | op | where the Honey Keeper lives; move or remove him |

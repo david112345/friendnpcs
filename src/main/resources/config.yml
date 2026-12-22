@@ -49,6 +49,10 @@ tips:
 # When you talk to a friend, give them something, do their quests, play poker, use their car or hit
 # them, their replies go only to you. Their own random chatter still reaches anyone in chat-radius.
 private-chat: true
+# Non-player-initiated NPC chatter (idle lines, Cooper's farming remarks, Derek's girlfriend drama,
+# Alex's crew chatter, Honey Keeper/Jacked Pig idle talk). Players can also toggle it for themselves
+# with /friends chatter off|on, and ops can toggle it server-wide with /friends chatter all off|on.
+ambient-chat: true
 
 # How each friend first shows up. Friends whose home you set with /friends sethome skip this.
 intros:

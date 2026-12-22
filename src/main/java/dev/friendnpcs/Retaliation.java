@@ -92,9 +92,9 @@ public final class Retaliation implements Listener {
         return (int) Math.floor(grudge(f, p).rage);
     }
 
-    /** Called on every hit a friend takes from a player. */
-    public void onHit(Friend f, Player p) {
-        if (!enabled() || !f.isSpawned()) return;
+    /** Called on every hit a friend takes from a player. Returns true if retaliation displayed a fight line. */
+    public boolean onHit(Friend f, Player p) {
+        if (!enabled() || !f.isSpawned()) return false;
         fought(p);
         Grudge g = grudge(f, p);
         g.rage += 1;
@@ -103,24 +103,25 @@ public final class Retaliation implements Listener {
         if (g.warned < warnings) {
             g.warned++;
             boolean last = g.warned == warnings;
-            f.say(pick(last ? lastWarning(f.id) : warning(f.id)));
+            f.sayFight(pick(last ? lastWarning(f.id) : warning(f.id)));
             p.sendActionBar(Component.text(last
                     ? "One blow more, and " + f.name() + " answers in kind."
                     : f.name() + "'s temper stirs...", NamedTextColor.RED));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
-            return;
+            return true;
         }
         long now = System.currentTimeMillis();
         if (g.rage >= smiteAt) {
             g.rage = 0;
             g.warned = 0;
             smite(f, p);
-            return;
+            return true;
         }
-        if (now < g.nextAttackMs) return;
+        if (now < g.nextAttackMs) return false;
         g.nextAttackMs = now + 1200;
         boolean big = g.rage >= smiteAt * 0.6;
         attack(f, p, big);
+        return true;
     }
 
     /**
@@ -174,10 +175,10 @@ public final class Retaliation implements Listener {
         switch (f.id) {
             case "luke" -> {
                 if (!big) {
-                    f.say(pick("RAGE QUIT", "you're actually so annoying", "uninstall"));
+                    f.sayFight(pick("RAGE QUIT", "you're actually so annoying", "uninstall"));
                     throwItem(f, from, p, new ItemStack(Material.COMPARATOR), 6, 1.4, null); // the controller
                 } else {
-                    f.say(pick("aimbot on.", "no scope", "get headshot"));
+                    f.sayFight(pick("aimbot on.", "no scope", "get headshot"));
                     for (int i = 0; i < 5; i++) {
                         int d = i;
                         later(d * 4L, () -> arrowAt(f, from, p, 5, 2.6)); // perfect aim, every time
@@ -187,20 +188,20 @@ public final class Retaliation implements Listener {
             }
             case "alex" -> {
                 if (!big) {
-                    f.say(pick("pop a Zyn and calm down", "you want a snus? here. take a FAT one", "*shoves a 50mg in your lip*"));
+                    f.sayFight(pick("pop a Zyn and calm down", "you want a snus? here. take a FAT one", "*shoves a 50mg in your lip*"));
                     throwItem(f, from, p, Items.create(Items.Kind.MANGO_POD), 4, 1.5, "zyn"); // a tin, right at your face
                 } else {
-                    f.say(pick("jackpot. for me", "the house always wins", "*throws a handful of Zyn tins*"));
+                    f.sayFight(pick("jackpot. for me", "the house always wins", "*throws a handful of Zyn tins*"));
                     tinRain(f, p);
                     later(30L, () -> boom(f, p.getLocation(), 2.5f));
                 }
             }
             case "derek" -> {
                 if (!big) {
-                    f.say(pick("four sprays minimum", "smell THIS", "*sprays cologne in your eyes*"));
+                    f.sayFight(pick("four sprays minimum", "smell THIS", "*sprays cologne in your eyes*"));
                     cologneSpray(f, from, p);
                 } else {
-                    f.say(pick("BABE. HE'S BOTHERING ME", "girls. get him", "I'm calling all of them"));
+                    f.sayFight(pick("BABE. HE'S BOTHERING ME", "girls. get him", "I'm calling all of them"));
                     List<String> names = plugin.getConfig().getStringList("friends.derek.girlfriend-names");
                     for (int i = 0; i < 3; i++) {
                         String name = names.isEmpty() ? "Derek's girlfriend" : names.get(r.nextInt(names.size()));
@@ -210,20 +211,20 @@ public final class Retaliation implements Listener {
             }
             case "cooper" -> {
                 if (!big) {
-                    f.say(pick("HYAH", "pitchfork time", "I'm not that dumb"));
+                    f.sayFight(pick("HYAH", "pitchfork time", "I'm not that dumb"));
                     tridentAt(f, from, p, 7);
                 } else {
-                    f.say(pick("DAAAAD", "DAD THEY'RE HITTING ME", "I'm telling dad"));
+                    f.sayFight(pick("DAAAAD", "DAD THEY'RE HITTING ME", "I'm telling dad"));
                     summon(f, p, from, IronGolem.class, "Cooper's Dad", 20);
                     for (int i = 0; i < 4; i++) summon(f, p, from, Bee.class, "Farm Bee", 20);
                 }
             }
             case HoneyKeeper.ID -> {
                 if (!big) {
-                    f.say(pick("You asked for the sticky treatment!", "Catch this jar, darling!", "Oh, now you're getting glazed!"));
+                    f.sayFight(pick("You asked for the sticky treatment!", "Catch this jar, darling!", "Oh, now you're getting glazed!"));
                     throwItem(f, from, p, new ItemStack(Material.HONEY_BOTTLE), 5, 1.4, "honey");
                 } else {
-                    f.say("Royal guard! Stingers out!");
+                    f.sayFight("Royal guard! Stingers out!");
                     for (int i = 0; i < 4; i++) summon(f, p, from, Bee.class, "Royal Guard Bee", 20);
                     for (int i = 0; i < 3; i++) {
                         int d = i;
@@ -233,10 +234,10 @@ public final class Retaliation implements Listener {
             }
             case JackedPig.ID -> {
                 if (!big) {
-                    f.say(pick("Re-rack THAT!", "Catch a 45!", "Spot yourself!"));
+                    f.sayFight(pick("Re-rack THAT!", "Catch a 45!", "Spot yourself!"));
                     throwItem(f, from, p, new ItemStack(Material.ANVIL), 6, 1.45, "plate");
                 } else {
-                    f.say("SPOTTERS! GET HIM!");
+                    f.sayFight("SPOTTERS! GET HIM!");
                     for (int i = 0; i < 3; i++) {
                         summon(f, p, from, org.bukkit.entity.PiglinBrute.class, "Gym Spotter", 20);
                     }
@@ -248,10 +249,10 @@ public final class Retaliation implements Listener {
             }
             default -> { // landon
                 if (!big) {
-                    f.say(pick("you're so toxic", "here. relax.", "*blows smoke in your face*"));
+                    f.sayFight(pick("you're so toxic", "here. relax.", "*blows smoke in your face*"));
                     hotbox(f, p);
                 } else {
-                    f.say(pick("babe. handle this.", "he doesn't talk but he WILL fight you", "you just got ratioed"));
+                    f.sayFight(pick("babe. handle this.", "he doesn't talk but he WILL fight you", "you just got ratioed"));
                     summon(f, p, from, Vex.class, "???", 25);
                     summon(f, p, from, Vex.class, "???", 25);
                     throwItem(f, from, p, new ItemStack(Material.COOKIE), 6, 1.5, "brownie"); // a "brownie"

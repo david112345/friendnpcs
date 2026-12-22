@@ -120,12 +120,16 @@ public final class Landon extends Friend {
         long now = System.currentTimeMillis();
         if (bf != null && now >= nextBfLineMs) {
             nextBfLineMs = now + rng().nextLong(50_000, 110_000);
-            if (!nearbyPlayers(12).isEmpty()) bfSay(pick(lines("boyfriend-lines")));
+            if (!nearbyPlayers(12).isEmpty()) bfSayAmbient(pick(lines("boyfriend-lines")));
         }
     }
 
     private void bfSay(String line) {
         if (bf != null && line != null) sayAs(bfComponent(), bf.location(), line.replace("{name}", name()));
+    }
+
+    private void bfSayAmbient(String line) {
+        if (bf != null && line != null) sayAmbientAs(bfComponent(), bf.location(), line.replace("{name}", name()));
     }
 
     // ---------------------------------------------------------------- interaction
@@ -165,8 +169,9 @@ public final class Landon extends Friend {
     public void hitBy(Player p, Entity hitEntity) {
         if (bf != null && bf.owns(hitEntity)) {
             bf.hurtAnimation();
-            bfSay(pick(lines("boyfriend-hit-lines")));
-            say("HEY. not him. hit me instead. actually don't.");
+            String bl = pick(lines("boyfriend-hit-lines"));
+            if (bl != null) Friend.showFightLine(p, bfComponent(), bl.replace("{name}", name()));
+            Friend.showFightLine(p, nameComponent(), "HEY. not him. hit me instead. actually don't.");
             return;
         }
         super.hitBy(p, hitEntity);
@@ -174,7 +179,8 @@ public final class Landon extends Friend {
 
     @Override
     protected void onKnockedOut(Player p) {
-        bfSay(pick(lines("boyfriend-scold-lines")));
+        String bl = pick(lines("boyfriend-scold-lines"));
+        if (bl != null) Friend.showFightLine(p, bfComponent(), bl.replace("{name}", name()));
     }
 
     @Override

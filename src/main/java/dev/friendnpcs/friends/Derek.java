@@ -75,7 +75,7 @@ public final class Derek extends WalkingFriend {
         Girlfriend g = new Girlfriend(name, gb);
         g.newWant();
         girlfriends.add(g);
-        if (announce) say(pick(lines("new-girlfriend-lines")).replace("{name}", name));
+        if (announce) sayAmbient(pick(lines("new-girlfriend-lines")).replace("{name}", name));
     }
 
     @Override
@@ -111,12 +111,12 @@ public final class Derek extends WalkingFriend {
             // Nag.
             if (now >= g.nextNagMs) {
                 g.nextNagMs = now + rng().nextLong(45_000, 100_000);
-                if (!here.getNearbyPlayers(12).isEmpty()) g.say(nagLine(g));
+                if (!here.getNearbyPlayers(12).isEmpty()) g.sayAmbient(nagLine(g));
             }
             if (g.satisfiedUntilMs != 0 && now >= g.satisfiedUntilMs) {
                 g.satisfiedUntilMs = 0;
                 g.newWant();
-                g.say("ok but now I want " + g.wantText());
+                g.sayAmbient("ok but now I want " + g.wantText());
             }
         }
 
@@ -124,11 +124,11 @@ public final class Derek extends WalkingFriend {
         if (now >= nextBreakupMs && !girlfriends.isEmpty()) {
             nextBreakupMs = now + cfg().getInt("breakup-every-seconds", 1200) * 1000L;
             Girlfriend g = girlfriends.remove(rng().nextInt(girlfriends.size()));
-            g.say(pick(gfLines("breakup-lines")));
+            g.sayAmbient(pick(gfLines("breakup-lines")));
             Location l = g.body.location();
             l.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, l.clone().add(0, 2, 0), 5, 0.3, 0.2, 0.3);
             g.body.remove();
-            say(pick(lines("breakup-derek-lines")));
+            sayAmbient(pick(lines("breakup-derek-lines")));
             nextNewGirlfriendMs = now + 15_000;
         }
         if (nextNewGirlfriendMs != 0 && now >= nextNewGirlfriendMs) {
@@ -231,8 +231,8 @@ public final class Derek extends WalkingFriend {
             return;
         }
         g.body.hurtAnimation();
-        g.sayTo(p, pick(gfLines("hit-lines")));
-        say("bro.");
+        Friend.showFightLine(p, g.nameComponent(), pick(gfLines("hit-lines")));
+        Friend.showFightLine(p, nameComponent(), "bro.");
     }
 
     @Override
@@ -285,12 +285,15 @@ public final class Derek extends WalkingFriend {
     @Override
     protected void onHitReaction(Player p) {
         super.onHitReaction(p);
-        if (!girlfriends.isEmpty()) girlfriends.get(rng().nextInt(girlfriends.size())).say("DEREK are you ok??");
+        if (!girlfriends.isEmpty()) {
+            Girlfriend g = girlfriends.get(rng().nextInt(girlfriends.size()));
+            Friend.showFightLine(p, g.nameComponent(), "DEREK are you ok??");
+        }
     }
 
     @Override
     protected void onKnockedOut(Player p) {
-        for (Girlfriend g : girlfriends) g.sayTo(p, pick(gfLines("scold-lines")));
+        for (Girlfriend g : girlfriends) Friend.showFightLine(p, g.nameComponent(), pick(gfLines("scold-lines")));
     }
 
     @Override
@@ -357,6 +360,10 @@ public final class Derek extends WalkingFriend {
 
         void say(String line) {
             sayAs(nameComponent(), body.location(), line);
+        }
+
+        void sayAmbient(String line) {
+            sayAmbientAs(nameComponent(), body.location(), line);
         }
 
         void sayTo(Player p, String line) {

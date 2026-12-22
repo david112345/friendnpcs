@@ -279,6 +279,14 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
   `/friends tips on|off|now`; seen list under `tips.seen.<uuid>`, opt-out `tips.off.<uuid>`.
 - `/friends hint|hints|status|progress` = `/friends` for everyone; unknown subcommands from non-ops
   show status; op-only ones say "That one's for ops" (commit 8324fee).
+- Ambient (non-player-initiated) chatter toggle: `ambient-chat: true` in `config.yml`, persisted
+  `chatter.global` (`on|off`) and per-player `chatter.off.<uuid>`, controlled via
+  `/friends chatter|chat [off|on|status]` and op `all|global on|off` (`Friend.sayAmbient`/`sayAmbientAs`,
+  plus `HoneyKeeper.sayAmbientAloud`/`onHarvest` and `JackedPig.sayAmbientAloud`).
+- Fight dialogue on-screen (never chat): `Friend.showFightLine` / `showFightLineNearby` / `sayFight`
+  render via Adventure `Title` subtitles (and `BossFight.sayAt` / `Finishers.Scene.sayOnScreen` fall
+  back to `ActionBar` during active title banners). `Retaliation.onHit` returns `boolean spoke` so
+  generic hit lines don't overwrite warnings/taunts on the same tick.
 - WebConsole (`webconsole/`, port 8123): MC-style autocomplete (commit 8868efa): ghost text, Tab
   cycles, ↑↓ pick, usage hints, red errors.
 - Vote off: 3 players `/friends vote off`.

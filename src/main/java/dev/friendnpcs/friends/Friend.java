@@ -8,6 +8,8 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -19,6 +21,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -217,7 +220,37 @@ public abstract class Friend {
         long now = System.currentTimeMillis();
         if (now < nextIdleLineMs) return;
         nextIdleLineMs = now + rng().nextLong(40_000, 90_000);
-        if (nearbyPlayers(12).stream().anyMatch(p -> !isGhost(p))) say(pick(lines("idle-lines")));
+        if (nearbyPlayers(12).stream().anyMatch(p -> !isGhost(p) && ambientChatterOn(p))) {
+            sayAmbient(pick(lines("idle-lines")));
+        }
+    }
+
+    // ---------------------------------------------------------------- ambient chatter toggle
+
+    public static boolean ambientChatterGlobalOn() {
+        FriendNPCsPlugin pl = FriendNPCsPlugin.get();
+        String saved = pl.data().getString("chatter.global", null);
+        if ("off".equals(saved)) return false;
+        if ("on".equals(saved)) return true;
+        return pl.getConfig().getBoolean("ambient-chat", true);
+    }
+
+    public static boolean ambientChatterOn(Player p) {
+        if (p == null || !ambientChatterGlobalOn()) return false;
+        return FriendNPCsPlugin.get().data().getInt("chatter.off." + p.getUniqueId(), 0) == 0;
+    }
+
+    public static void setAmbientChatter(Player p, boolean on) {
+        if (p == null) return;
+        FriendNPCsPlugin pl = FriendNPCsPlugin.get();
+        pl.data().set("chatter.off." + p.getUniqueId(), on ? null : 1);
+        pl.data().save();
+    }
+
+    public static void setAmbientChatterGlobal(boolean on) {
+        FriendNPCsPlugin pl = FriendNPCsPlugin.get();
+        pl.data().set("chatter.global", on ? "on" : "off");
+        pl.data().save();
     }
 
     // ---------------------------------------------------------------- talking
@@ -229,6 +262,32 @@ public abstract class Friend {
     public void say(String line) {
         if (line == null || body == null) return;
         sayAs(nameComponent(), body.location(), line);
+    }
+
+    protected void sayAmbient(String line) {
+        if (line == null || body == null) return;
+        sayAmbientAs(nameComponent(), body.location(), line);
+    }
+
+    protected boolean sayAmbientAs(Component speaker, Location where, String line) {
+        if (line == null || !ambientChatterGlobalOn()) return false;
+        Component msg = Component.text("<", NamedTextColor.GRAY).append(speaker)
+                .append(Component.text("> ", NamedTextColor.GRAY))
+                .append(Component.text(line, NamedTextColor.WHITE));
+        Player only = audience();
+        if (only != null) {
+            if (!ambientChatterOn(only)) return false;
+            only.sendMessage(msg);
+            return true;
+        }
+        int r = plugin.getConfig().getInt("chat-radius", 20);
+        boolean heard = false;
+        for (Player p : where.getNearbyPlayers(r)) {
+            if (!ambientChatterOn(p)) continue;
+            p.sendMessage(msg);
+            heard = true;
+        }
+        return heard;
     }
 
     protected void sayAs(Component speaker, Location where, String line) {
@@ -243,6 +302,33 @@ public abstract class Friend {
         }
         int r = plugin.getConfig().getInt("chat-radius", 20);
         for (Player p : where.getNearbyPlayers(r)) p.sendMessage(msg);
+    }
+
+    // ---------------------------------------------------------------- on-screen fight dialogue
+
+    public static void showFightLine(Player p, Component speaker, String line) {
+        if (p == null || !p.isOnline() || line == null || line.isBlank()) return;
+        Component sub = speaker.decoration(TextDecoration.BOLD, true)
+                .append(Component.text(": ", NamedTextColor.GRAY).decoration(TextDecoration.BOLD, false))
+                .append(Component.text(line, NamedTextColor.WHITE).decoration(TextDecoration.BOLD, false));
+        p.showTitle(Title.title(Component.empty(), sub,
+                Title.Times.times(Duration.ofMillis(60), Duration.ofMillis(2000), Duration.ofMillis(350))));
+    }
+
+    public static void showFightLineNearby(Component speaker, Location where, double radius, String line) {
+        if (line == null || line.isBlank()) return;
+        Player only = audience();
+        if (only != null) {
+            showFightLine(only, speaker, line);
+            return;
+        }
+        if (where == null || where.getWorld() == null) return;
+        for (Player p : where.getNearbyPlayers(radius)) showFightLine(p, speaker, line);
+    }
+
+    public void sayFight(String line) {
+        if (line == null || line.isBlank()) return;
+        showFightLineNearby(nameComponent(), entityLocation(), plugin.getConfig().getInt("chat-radius", 20), line);
     }
 
     // ---------------------------------------------------------------- private chat
@@ -523,7 +609,7 @@ public abstract class Friend {
         boolean geared = maxNetherite(p);
         double dealt = incoming * (geared ? 1.0 : plugin.getConfig().getDouble("knockout.weak-damage", 0.03));
         hurt += dealt;
-        if (plugin.retaliation() != null) plugin.retaliation().onHit(this, p);
+        boolean spoke = plugin.retaliation() != null && plugin.retaliation().onHit(this, p);
         if (body == null) return;
         body.hurtAnimation();
         Location l = body.location();
@@ -537,7 +623,7 @@ public abstract class Friend {
         }
         if (now - lastHitLineMs > 2500) {
             lastHitLineMs = now;
-            say(pick(lines("hit-lines")));
+            if (!spoke) sayFight(pick(lines("hit-lines")));
             onHitReaction(p);
         }
     }
@@ -616,7 +702,7 @@ public abstract class Friend {
 
     private void knockout(Player p) {
         Location l = body.location();
-        say(pick(lines("knockout-lines")));
+        sayFight(pick(lines("knockout-lines")));
         l.getWorld().spawnParticle(Particle.POOF, l.clone().add(0, 1, 0), 30, 0.4, 0.6, 0.4, 0.02);
         l.getWorld().playSound(l, Sound.ENTITY_PLAYER_DEATH, 1f, 1f);
         for (ItemStack drop : knockoutLoot()) {
@@ -634,7 +720,7 @@ public abstract class Friend {
     public void slain(Player by, String lastWords, List<ItemStack> drops) {
         if (body == null) return;
         Location l = body.location();
-        if (lastWords != null) say(lastWords);
+        if (lastWords != null) sayFight(lastWords);
         l.getWorld().strikeLightningEffect(l);
         l.getWorld().spawnParticle(Particle.SOUL, l.clone().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.03);
         l.getWorld().spawnParticle(Particle.POOF, l.clone().add(0, 1, 0), 30, 0.4, 0.6, 0.4, 0.02);

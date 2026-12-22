@@ -119,7 +119,6 @@ final class Finishers {
 
         Scene s = new Scene(f, victim, ++nextToken);
         active.put(victim.getUniqueId(), s);
-        if (f.isSpawned()) f.say(line);
 
         if (plugin.getConfig().getBoolean("retaliation.finisher-music", true)) {
             s.music = ExecutionMusic.start(plugin, s::musicAnchor, s::musicListeners,
@@ -127,6 +126,7 @@ final class Finishers {
         }
 
         variant.play().accept(s);
+        if (line != null && !line.isBlank()) s.sayOnScreen(f.nameComponent(), line);
         // Hard safety timeout so no scene or temp build can ever linger
         s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 18);
         return variant.id();
@@ -242,6 +242,7 @@ final class Finishers {
         final List<BukkitTask> tasks = new ArrayList<>();
         final List<TempBuild> tempBuilds = new ArrayList<>();
         ExecutionMusic.Track music;
+        long titleHoldUntilMs;
         boolean ended;
 
         Scene(Friend f, LivingEntity victim, int token) {
@@ -707,19 +708,34 @@ final class Finishers {
 
         void title(String big, String small, TextColor c) {
             if (player == null) return;
+            titleHoldUntilMs = System.currentTimeMillis() + 1600L;
             player.showTitle(Title.title(Component.text(big, c), Component.text(small, NamedTextColor.GRAY),
                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(2200), Duration.ofMillis(400))));
         }
 
+        void sayOnScreenTo(Player p, Component who, String line) {
+            if (p == null || !p.isOnline() || who == null || line == null || line.isBlank()) return;
+            if (System.currentTimeMillis() < titleHoldUntilMs) {
+                Component bar = who.decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, true)
+                        .append(Component.text(": ", NamedTextColor.GRAY).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, false))
+                        .append(Component.text(line, NamedTextColor.WHITE).decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, false));
+                p.sendActionBar(bar);
+            } else {
+                Friend.showFightLine(p, who, line);
+            }
+        }
+
+        void sayOnScreen(Component who, String line) {
+            if (who == null || line == null || line.isBlank()) return;
+            for (Player p : musicListeners()) sayOnScreenTo(p, who, line);
+        }
+
         void whisper(Component who, String line) {
-            if (player == null || who == null) return;
-            player.sendMessage(Component.text("<", NamedTextColor.GRAY).append(who)
-                    .append(Component.text("> ", NamedTextColor.GRAY)).append(Component.text(line, NamedTextColor.WHITE)));
+            sayOnScreenTo(player, who, line);
         }
 
         void sayFriend(String line) {
-            if (f.isSpawned()) f.say(line);
-            else whisper(f.nameComponent(), line);
+            sayOnScreen(f.nameComponent(), line);
         }
 
         void kill(String how) {
@@ -738,7 +754,9 @@ final class Finishers {
             } finally {
                 killing = false;
             }
-            if (!victim.isDead() && f.isSpawned()) f.say("...a totem? fine. you live. this time.");
+            if (!victim.isDead()) {
+                Friend.showFightLineNearby(f.nameComponent(), victim.getLocation(), 20, "...a totem? fine. you live. this time.");
+            }
             if (restoreAfter && !victim.isDead() && victim.isValid()) returnToOrigin(0.1);
             end();
         }

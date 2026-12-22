@@ -142,11 +142,11 @@ public final class Alex extends WalkingFriend {
             nextFollowerLineMs = now + rng().nextLong(45_000, 100_000);
             if (rng().nextBoolean()) {
                 String line = pick(lines("crew-lines"));
-                if (line != null) say(line.replace("{crew}", crewName()));
+                if (line != null) sayAmbient(line.replace("{crew}", crewName()));
             } else {
                 int i = rng().nextInt(followers.size());
                 String line = pick(lines("follower-lines"));
-                if (line != null) sayAs(Component.text(followerNames.get(i), NamedTextColor.LIGHT_PURPLE),
+                if (line != null) sayAmbientAs(Component.text(followerNames.get(i), NamedTextColor.LIGHT_PURPLE),
                         followers.get(i).location(), line);
             }
         }
@@ -199,9 +199,10 @@ public final class Alex extends WalkingFriend {
             super.hitBy(p, hitEntity);
             return;
         }
-        sayAs(Component.text(followerNames.get(i), NamedTextColor.LIGHT_PURPLE), followers.get(i).location(),
+        Friend.showFightLine(p, Component.text(followerNames.get(i), NamedTextColor.LIGHT_PURPLE),
                 pick(List.of("ALEX", "ow?? ALEX", "he hit me", "rude")));
-        say(pick(List.of("yo. hands off " + crewName(), "touch " + crewName() + " again and see what happens")));
+        Friend.showFightLine(p, nameComponent(),
+                pick(List.of("yo. hands off " + crewName(), "touch " + crewName() + " again and see what happens")));
         super.hitBy(p, body.skin()); // counts as hitting Alex
     }
 

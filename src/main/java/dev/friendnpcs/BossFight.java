@@ -103,6 +103,7 @@ abstract class BossFight {
     private long retargetAt;
     protected int startCountdown = 100;
     protected Float overrideYaw = null;
+    private long titleHoldUntilMs;
 
     protected BossFight(FriendNPCsPlugin plugin, Bosses bosses, Friend friend, Location center, double radius, UUID starter) {
         this.plugin = plugin;
@@ -181,6 +182,7 @@ abstract class BossFight {
                     Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(2500), Duration.ofMillis(800))));
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.8f, 1.2f);
         }
+        titleHoldUntilMs = System.currentTimeMillis() + 1800L;
     }
 
     private void spawnBody() {
@@ -399,7 +401,6 @@ abstract class BossFight {
         hazards.clear();
         for (Hazard h : newHazards) h.remove();
         newHazards.clear();
-        say(phaseLine(ph));
         w.playSound(pos, Sound.ENTITY_ENDER_DRAGON_GROWL, 2f, ph == 3 ? 0.7f : 1f);
         w.spawnParticle(Particle.SONIC_BOOM, pos.clone().add(0, scale, 0), 1);
         for (LivingEntity e : targets()) {
@@ -412,6 +413,7 @@ abstract class BossFight {
                         Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(500))));
             }
         }
+        titleHoldUntilMs = System.currentTimeMillis() + 1800L;
         if (ph == 3) body.setGlowing(true);
         bar.color(ph == 3 ? BossBar.Color.RED : barColor());
         onPhase(ph);
@@ -938,9 +940,19 @@ abstract class BossFight {
     }
 
     void sayAt(Location where, String line) {
-        Component c = Component.text("<", NamedTextColor.GRAY).append(Component.text(friend.name(), color()))
-                .append(Component.text("> ", NamedTextColor.GRAY)).append(Component.text(line, NamedTextColor.WHITE));
-        for (Player p : w.getPlayers()) if (p.getLocation().distanceSquared(where) < 60 * 60) p.sendMessage(c);
+        if (line == null || line.isBlank()) return;
+        Component speaker = Component.text(friend.name(), color());
+        boolean hold = System.currentTimeMillis() < titleHoldUntilMs;
+        Component barLine = hold
+                ? speaker.decorate(TextDecoration.BOLD)
+                        .append(Component.text(": ", NamedTextColor.GRAY).decoration(TextDecoration.BOLD, false))
+                        .append(Component.text(line, NamedTextColor.WHITE).decoration(TextDecoration.BOLD, false))
+                : null;
+        for (Player p : w.getPlayers()) {
+            if (p.getLocation().distanceSquared(where) >= 60 * 60) continue;
+            if (hold) p.sendActionBar(barLine);
+            else Friend.showFightLine(p, speaker, line);
+        }
     }
 
     static String pick(String... lines) {
