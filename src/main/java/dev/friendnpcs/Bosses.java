@@ -82,10 +82,33 @@ public final class Bosses implements Listener {
     private final Set<AbstractArrow> aimbot = new HashSet<>();
     private final Map<UUID, UUID> allies = new HashMap<>(); // vex -> owner
     private final Map<String, Integer> paid = new HashMap<>();
+    private final Map<UUID, Long> recentFighters = new HashMap<>();
     private long tick;
 
     public Bosses(FriendNPCsPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    void markRecentFighter(Player p) {
+        if (p != null) recentFighters.put(p.getUniqueId(), System.currentTimeMillis());
+    }
+
+    boolean wasRecentFighter(Player p) {
+        if (p == null) return false;
+        Long at = recentFighters.get(p.getUniqueId());
+        return at != null && System.currentTimeMillis() - at < 30_000L;
+    }
+
+    static boolean isArmorOrShield(Player p, ItemStack it) {
+        if (it == null || it.getType().isAir()) return false;
+        Material m = it.getType();
+        if (m == Material.SHIELD || m == Material.ELYTRA || m == Material.TURTLE_HELMET) return true;
+        if (Tag.ITEMS_HEAD_ARMOR.isTagged(m) || Tag.ITEMS_CHEST_ARMOR.isTagged(m)
+                || Tag.ITEMS_LEG_ARMOR.isTagged(m) || Tag.ITEMS_FOOT_ARMOR.isTagged(m)) return true;
+        for (ItemStack worn : p.getInventory().getArmorContents()) {
+            if (worn != null && worn.equals(it)) return true;
+        }
+        return false;
     }
 
     private double radius() {
@@ -553,6 +576,10 @@ public final class Bosses implements Listener {
     }
 
     void fightEnded(BossFight f, boolean won) {
+        for (UUID id : f.everFought()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) markRecentFighter(p);
+        }
         fights.remove(f.friend.id);
         paid.remove(f.friend.id);
         if (won) {
@@ -819,20 +846,37 @@ public final class Bosses implements Listener {
         if (owner != null && owner.startsWith("boss:")) e.setCancelled(true);
     }
 
+    /** Marks fighter state before vanilla armor durability fires when a boss or its add hits a player. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onBossAddHit(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player p)) return;
+        Entity attacker = e.getDamager();
+        if (attacker instanceof Projectile pr && pr.getShooter() instanceof Entity se) attacker = se;
+        String owner = NpcBody.ownerOf(attacker);
+        if (fightOf(attacker) != null || (owner != null && owner.startsWith("boss:"))) {
+            markRecentFighter(p);
+        }
+    }
+
     /** Boss hits are huge; vanilla would grind your armor to nothing in one fight. In a fight, armor doesn't wear. */
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onArmorWear(org.bukkit.event.player.PlayerItemDamageEvent e) {
         if (plugin.getConfig().getBoolean("bosses.armor-wears", false)) return;
         Player p = e.getPlayer();
-        boolean fighting = false;
-        for (BossFight f : fights.values()) fighting |= f.isFighter(p);
-        if (!fighting) return;
-        ItemStack it = e.getItem();
-        for (ItemStack worn : p.getInventory().getArmorContents()) {
-            if (worn != null && worn.equals(it)) {
-                e.setCancelled(true);
-                return;
+        if (!isArmorOrShield(p, e.getItem())) return;
+        boolean protect = BossFight.hurting() || wasRecentFighter(p);
+        if (!protect) {
+            for (BossFight f : fights.values()) {
+                if (f.isFighter(p) || f.everFought().contains(p.getUniqueId())
+                        || (f.w == p.getWorld() && p.getLocation().distanceSquared(f.center) <= Math.pow(f.radius + 24, 2))) {
+                    protect = true;
+                    break;
+                }
             }
+        }
+        if (protect) {
+            e.setDamage(0);
+            e.setCancelled(true);
         }
     }
 
@@ -840,26 +884,30 @@ public final class Bosses implements Listener {
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getPlayer();
         String by = lastHitBy.remove(p.getUniqueId());
+        boolean bossDeath = by != null || wasRecentFighter(p);
+        recentFighters.remove(p.getUniqueId());
         for (BossFight f : fights.values()) {
-            if (f.isFighter(p)) {
-                if (plugin.getConfig().getBoolean("bosses.keep-inventory", true)) {
-                    // dying to a boss doesn't cost you your stuff: you keep everything, XP included
-                    e.setKeepInventory(true);
-                    e.getDrops().clear();
-                    e.setKeepLevel(true);
-                    e.setDroppedExp(0);
-                    Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                        if (p.isOnline()) p.sendMessage(Component.text("Your pack remains \u2014 the ring claims no gear.",
-                                NamedTextColor.GRAY));
-                    }, 30L);
-                }
+            if (f.isFighter(p) || f.everFought().contains(p.getUniqueId())) {
+                bossDeath = true;
                 f.leave(p, null);
-                if (by != null) e.deathMessage(Component.text(p.getName() + " was destroyed by " + by, NamedTextColor.RED));
-                Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (p.isOnline()) p.sendMessage(Component.text("You are cast from the ring.", NamedTextColor.GRAY));
-                }, 20L);
             }
         }
+        if (!bossDeath) return;
+        if (plugin.getConfig().getBoolean("bosses.keep-inventory", true)) {
+            // dying to a boss doesn't cost you your stuff: you keep everything, XP included
+            e.setKeepInventory(true);
+            e.getDrops().clear();
+            e.setKeepLevel(true);
+            e.setDroppedExp(0);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline()) p.sendMessage(Component.text("Your pack remains \u2014 the ring claims no gear.",
+                        NamedTextColor.GRAY));
+            }, 30L);
+        }
+        if (by != null) e.deathMessage(Component.text(p.getName() + " was destroyed by " + by, NamedTextColor.RED));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) p.sendMessage(Component.text("You are cast from the ring.", NamedTextColor.GRAY));
+        }, 20L);
     }
 
     // ================================================================ the loot doing things

@@ -45,13 +45,17 @@ tips:
   first-after-minutes: 3     # the first one, after joining
   minutes: 10                # then one every this many minutes
   repeat-minutes: 30         # once a player has seen every tip that applies to them, they slow to this
+# Show hints (join hints, Luke's [Discord] pings, hotbar tips, friendship milestone hints, and
+# /friends spoilers). Players can toggle them with /friends hints on|off (ops: all on|off).
+hints: true
 # When you talk to a friend, give them something, do their quests, play poker, use their car or hit
-# them, their replies go only to you. Their own random chatter still reaches anyone in chat-radius.
+# them, their replies go only to you.
 private-chat: true
-# Non-player-initiated NPC chatter (idle lines, Cooper's farming remarks, Derek's girlfriend drama,
-# Alex's crew chatter, Honey Keeper/Jacked Pig idle talk). Players can also toggle it for themselves
-# with /friends chatter off|on, and ops can toggle it server-wide with /friends chatter all off|on.
-ambient-chat: true
+# Non-player-initiated NPC dialogue/chatter (idle lines, Cooper's farming remarks, Derek's girlfriend
+# drama, Alex's crew chatter, Honey Keeper/Jacked Pig idle talk, passive ghost reactions). Off by default.
+# Players can toggle it for themselves with /friends dialogue on|off (or /friends chatter on|off),
+# and ops can toggle it server-wide with /friends dialogue all on|off.
+ambient-chat: false
 
 # How each friend first shows up. Friends whose home you set with /friends sethome skip this.
 intros:
@@ -533,6 +537,7 @@ houses:
 retaliation:
   enabled: true
   keep-inventory: true       # dying while fighting a friend (or to their finisher) keeps your items and levels
+  armor-wears: false         # false: armor and shields take no durability damage during friend fights, finishers, or Bet Your Life
   finisher-music: true       # play each friend's psycho-pop execution track during their finisher
   warnings: 2
   smite-at: 10

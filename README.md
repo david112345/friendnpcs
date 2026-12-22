@@ -97,21 +97,25 @@ everything else) is saved every minute, so a crash or a hard restart doesn't los
 Jacked Pig. It doesn't take up an inventory slot (any old locked copy is cleared automatically on
 join). Read it anytime with sneak + F, `/guide`, or `/friends guide`. `guide-book: false` turns it off.
 
-**Tips.** Every 10 minutes or so of actual play, a short tip shows over your hotbar for a few
+**Tips & hints.** Every 10 minutes or so of actual play, a short tip shows over your hotbar for a few
 seconds, picked for where you're at: Cooper box tips once Cooper's shown up, house tips once a friend
 wants a house, boss tips once you're close enough to fight one. Ones you haven't seen come first; once
 you've seen everything that applies to you they slow to one every 30 minutes. They never show during
 poker, boss fights, cutscenes, menus or right after you've been hit, and AFK time doesn't count.
-`/friends tips off` (or `on`) switches them for yourself, `/friends tips now` shows one right away.
-Timings are under `tips:` in config.yml.
+`/friends tips off` (or `on`) switches just hotbar tips for yourself, `/friends tips now` shows one right away.
+Timings are under `tips:` in config.yml. To hide *all* hints at once (join nudges, Luke's `[Discord]`
+coordinate pings, hotbar tips, friendship milestone hints, and `/friends` spoilers), use `/friends hints off`
+(`on` to bring them back; ops: `/friends hints all off|on`, config: `hints: true`).
 
-**Private & ambient chat.** When you talk to a friend, give them something, do their quests, play poker, use
+**Private & ambient dialogue.** When you talk to a friend, give them something, do their quests, play poker, use
 their car or hit them, what they say back goes only to you. Set `private-chat: false` to make replies public.
-Non-player-initiated NPC chatter (idle talk, Cooper's farming remarks, Derek's girlfriend drama, Alex's
-crew chatter, Honey Keeper/Jacked Pig idle lines and harvest remarks) can be turned off per player with
-`/friends chatter off` (`on` to bring it back) or server-wide via `ambient-chat: false` in `config.yml`
-or `/friends chatter all off|on` (ops). Fight dialogue (hits, knockouts, retaliation warnings/taunts,
-boss lines, and finisher lines) appears on-screen (subtitle / action bar) instead of flooding chat.
+Non-player-initiated NPC dialogue (idle talk, Cooper's farming remarks, Derek's girlfriend drama, Alex's
+crew chatter, Honey Keeper/Jacked Pig idle lines and harvest remarks, and passive ghost proximity lines)
+is **off by default** (`ambient-chat: false`). Turn it on or off for yourself with `/friends dialogue on|off`
+(alias: `/friends chatter on|off`), or server-wide as op with `/friends dialogue all on|off`. Fight dialogue
+(hits, knockouts, retaliation warnings/taunts, boss lines, and finisher lines) appears on-screen (subtitle /
+action bar) instead of flooding chat. All 21 finishers run as full ~15-second psycho-pop spectacles with
+an 8-bit `GAME OVER` intro, neon flashes, confetti spirals, buzzer twists, and sudden dead-stop drops.
 
 **Cars.** Everyone has one, parked next to their home: Derek's yellow Mustang convertible, Alex's
 blue Civic (the newest one, winged, and he still
@@ -258,8 +262,7 @@ friend's unique item:
 | Jacked Pig, the Unstoppable Bulk | Boar's Iron Tonic Blueprint: unlocks the tough shapeless recipe for a permanent +2.0 Attack Damage tonic |
 
 Every win also gives 4 tokens (4 Golden Nectar + 8 honey blocks for the Honey Keeper; the blueprint + steroids for Jacked Pig), diamonds, netherite scrap, golden apples and 1500 XP. Lose and the
-entry cost is gone. Your armor doesn't wear down during a fight (boss hits are huge and would shred
-it), and dying in one keeps your inventory and XP (`bosses.armor-wears`, `bosses.keep-inventory`). `/friends` shows hints as your friendship grows.
+entry cost is gone. Your armor and shields don't wear down during boss fights, friend fights, finishers, or Bet Your Life (`bosses.armor-wears`, `retaliation.armor-wears`), and dying keeps your inventory and XP (`bosses.keep-inventory`, `retaliation.keep-inventory`). `/friends` shows hints as your friendship grows (unless hints are turned off with `/friends hints off`).
 
 **Jacked Pig & Steroids.** Breeding two pigs has a 1/100 chance (`jacked-pig.spawn-chance`) to mutate
 the piglet into a **2.4×-scale Skeletron-style boss** right where it stood: two independent floating
@@ -336,12 +339,13 @@ are all still there when it comes back.
 | Command | Who | What |
 |---|---|---|
 | `/friends` or `/friends hint` | everyone | friendship, hints for anyone still missing, and what's next with each friend (including Honey Keeper and Jacked Pig) |
+| `/friends hints [off\|on\|status]` | everyone | toggle hints, join nudges, Luke's `[Discord]` pings, hotbar tips, milestone hints and `/friends` spoilers (ops: `all off\|on`) |
 | `/friends example <id\|honeykeeper\|jackedpig>` | everyone | teleport into a temporary sky-built example house for that NPC (sneak to leave early) |
 | `/guide` or `/friends guide` | everyone | read The Book of Friends (or sneak + F) |
 | `/friends vote off` / `/friends vote on` | everyone | vote to switch the whole plugin off or back on (3 votes, within 5 minutes) |
 | `/friends vote status` | everyone | is it on, and how's the vote going |
 | `/friends tips off` / `on` / `now` | everyone | hide or bring back the hotbar tips, or get one right now |
-| `/friends chatter [off\|on\|status]` | everyone | turn off or back on non-player-initiated NPC chatter for yourself (ops: `all off\|on`) |
+| `/friends dialogue [off\|on\|status]` | everyone | turn on or off non-player-initiated NPC dialogue for yourself (alias: `chatter`; off by default; ops: `all off\|on`) |
 | `/friends disable` / `/friends enable` | op | switch it off or on without a vote |
 | `/friends example verify` | op | build, scan and undo all 7 example houses against `Houses.needs` |
 | `/friends honey [here \| world x y z \| remove]` | op | where the Honey Keeper lives; move or remove him |

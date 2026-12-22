@@ -245,8 +245,7 @@ public final class HoneyKeeper implements Listener {
     }
 
     private void sayAmbientAloud(String text) {
-        if (text == null || !dev.friendnpcs.friends.Friend.ambientChatterGlobalOn()) return;
-        if (body == null || !body.isValid()) return;
+        if (text == null || body == null || !body.isValid()) return;
         int r = plugin.getConfig().getInt("honey-keeper.chat-radius", 12);
         boolean heard = false;
         for (Player p : body.getLocation().getNearbyPlayers(r)) {
@@ -359,7 +358,7 @@ public final class HoneyKeeper implements Listener {
                 long now = System.currentTimeMillis();
                 if (ghostScareMs.getOrDefault(gp.getUniqueId(), 0L) <= now) {
                     ghostScareMs.put(gp.getUniqueId(), now + 14_000L);
-                    plugin.ghost().repel(gp, Component.text(name(), GOLD), here, plugin.ghost().scaredLine(ID));
+                    plugin.ghost().repelPassive(gp, Component.text(name(), GOLD), here, plugin.ghost().scaredLine(ID));
                 }
                 return;
             }
@@ -662,15 +661,17 @@ public final class HoneyKeeper implements Listener {
         int before = friendship(p);
         int after = plugin.data().addFriendship(p.getUniqueId(), ID, rawDelta);
         showFriendshipBar(p, after);
-        int bossNeed = plugin.getConfig().getInt("bosses.friendship-needed", 75);
-        String key = "hinted." + ID + "." + p.getUniqueId();
-        int done = plugin.data().getInt(key, 0);
-        if (done < 1 && after >= 20) {
-            plugin.data().set(key, 1);
-            quiet(p, "You know... I'd love a proper cottage with hives, candles, honey blocks and flowers. (Lease: paper + bed + emerald block)");
-        } else if (done < 2 && after >= bossNeed) {
-            plugin.data().set(key, 2);
-            quiet(p, "You really know your honey. Build me an apiary arena and sign a Fight Contract. Let's see if you can handle the Sovereign of the Hive.");
+        if (dev.friendnpcs.friends.Friend.hintsOn(p)) {
+            int bossNeed = plugin.getConfig().getInt("bosses.friendship-needed", 75);
+            String key = "hinted." + ID + "." + p.getUniqueId();
+            int done = plugin.data().getInt(key, 0);
+            if (done < 1 && after >= 20) {
+                plugin.data().set(key, 1);
+                quiet(p, "You know... I'd love a proper cottage with hives, candles, honey blocks and flowers. (Lease: paper + bed + emerald block)");
+            } else if (done < 2 && after >= bossNeed) {
+                plugin.data().set(key, 2);
+                quiet(p, "You really know your honey. Build me an apiary arena and sign a Fight Contract. Let's see if you can handle the Sovereign of the Hive.");
+            }
         }
         if (after > before && body != null && body.isValid()) hearts(3);
         return after;

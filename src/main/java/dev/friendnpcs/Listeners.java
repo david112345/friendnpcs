@@ -88,7 +88,7 @@ final class Listeners implements Listener {
         UUID id = e.getPlayer().getUniqueId();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Player p = Bukkit.getPlayer(id);
-            if (p == null || !plugin.running() || plugin.intros() == null) return;
+            if (p == null || !plugin.running() || plugin.intros() == null || !Friend.hintsOn(p)) return;
             List<String> missing = plugin.intros().missing();
             if (missing.isEmpty()) return;
             String id0 = missing.get(ThreadLocalRandom.current().nextInt(missing.size()));

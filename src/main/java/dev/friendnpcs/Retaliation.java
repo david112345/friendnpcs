@@ -553,6 +553,43 @@ public final class Retaliation implements Listener {
         }
     }
 
+    /** Marks fight state before vanilla armor durability fires when a friend/summon hits a player. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.LOWEST, ignoreCancelled = true)
+    public void onFriendHitPlayer(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player p)) return;
+        Entity damager = e.getDamager();
+        if (damager instanceof Projectile pr && pr.getShooter() instanceof Entity se) damager = se;
+        if (responsible(damager) != null || responsible(e.getDamager()) != null) {
+            fought(p);
+        }
+    }
+
+    /** Prevents armor/shield durability shredding during friend fights, summons, finishers, or Bet Your Life. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onArmorWear(org.bukkit.event.player.PlayerItemDamageEvent e) {
+        if (plugin.getConfig().getBoolean("retaliation.armor-wears", false)) return;
+        Player p = e.getPlayer();
+        if (!Bosses.isArmorOrShield(p, e.getItem())) return;
+        UUID id = p.getUniqueId();
+        Long last = fighting.get(id);
+        boolean protect = finishers.busy(id) || finishers.killing() || betLoss.contains(id)
+                || LifeGame.active(id) || (last != null && System.currentTimeMillis() - last < 25_000L);
+        if (!protect) {
+            String suffix = ":" + id;
+            for (Entity ent : p.getNearbyEntities(24, 16, 24)) {
+                String owner = NpcBody.ownerOf(ent);
+                if (owner != null && owner.startsWith("summon:") && owner.endsWith(suffix)) {
+                    protect = true;
+                    break;
+                }
+            }
+        }
+        if (protect) {
+            e.setDamage(0);
+            e.setCancelled(true);
+        }
+    }
+
     /** Prevents fall/lava/mob damage from killing a player mid-aerial or mid-dimension finisher. */
     @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
     public void onFinisherProtect(org.bukkit.event.entity.EntityDamageEvent e) {

@@ -176,7 +176,7 @@ public abstract class Friend {
                 long now = System.currentTimeMillis();
                 if (ghostScareMs.getOrDefault(ghost.getUniqueId(), 0L) <= now) {
                     ghostScareMs.put(ghost.getUniqueId(), now + 14_000L);
-                    plugin.ghost().repel(ghost, nameComponent(), body.location(), plugin.ghost().scaredLine(id));
+                    plugin.ghost().repelPassive(ghost, nameComponent(), body.location(), plugin.ghost().scaredLine(id));
                 }
                 return;
             }
@@ -225,31 +225,68 @@ public abstract class Friend {
         }
     }
 
-    // ---------------------------------------------------------------- ambient chatter toggle
+    // ---------------------------------------------------------------- ambient dialogue & hints toggles
 
     public static boolean ambientChatterGlobalOn() {
         FriendNPCsPlugin pl = FriendNPCsPlugin.get();
         String saved = pl.data().getString("chatter.global", null);
         if ("off".equals(saved)) return false;
         if ("on".equals(saved)) return true;
-        return pl.getConfig().getBoolean("ambient-chat", true);
+        return pl.getConfig().getBoolean("ambient-chat", false);
     }
 
     public static boolean ambientChatterOn(Player p) {
-        if (p == null || !ambientChatterGlobalOn()) return false;
-        return FriendNPCsPlugin.get().data().getInt("chatter.off." + p.getUniqueId(), 0) == 0;
+        if (p == null) return ambientChatterGlobalOn();
+        FriendNPCsPlugin pl = FriendNPCsPlugin.get();
+        String pref = pl.data().getString("chatter.player." + p.getUniqueId(), null);
+        if ("on".equals(pref)) return true;
+        if ("off".equals(pref)) return false;
+        if (pl.data().getInt("chatter.off." + p.getUniqueId(), 0) != 0) return false;
+        return ambientChatterGlobalOn();
     }
 
     public static void setAmbientChatter(Player p, boolean on) {
         if (p == null) return;
         FriendNPCsPlugin pl = FriendNPCsPlugin.get();
-        pl.data().set("chatter.off." + p.getUniqueId(), on ? null : 1);
+        pl.data().set("chatter.player." + p.getUniqueId(), on ? "on" : "off");
+        pl.data().set("chatter.off." + p.getUniqueId(), null);
         pl.data().save();
     }
 
     public static void setAmbientChatterGlobal(boolean on) {
         FriendNPCsPlugin pl = FriendNPCsPlugin.get();
         pl.data().set("chatter.global", on ? "on" : "off");
+        if (!on) pl.data().set("chatter.player", null);
+        pl.data().save();
+    }
+
+    public static boolean hintsGlobalOn() {
+        FriendNPCsPlugin pl = FriendNPCsPlugin.get();
+        String saved = pl.data().getString("hints.global", null);
+        if ("off".equals(saved)) return false;
+        if ("on".equals(saved)) return true;
+        return pl.getConfig().getBoolean("hints", true);
+    }
+
+    public static boolean hintsOn(Player p) {
+        if (p == null) return hintsGlobalOn();
+        String pref = FriendNPCsPlugin.get().data().getString("hints.player." + p.getUniqueId(), null);
+        if ("on".equals(pref)) return true;
+        if ("off".equals(pref)) return false;
+        return hintsGlobalOn();
+    }
+
+    public static void setHints(Player p, boolean on) {
+        if (p == null) return;
+        FriendNPCsPlugin pl = FriendNPCsPlugin.get();
+        pl.data().set("hints.player." + p.getUniqueId(), on ? "on" : "off");
+        pl.data().save();
+    }
+
+    public static void setHintsGlobal(boolean on) {
+        FriendNPCsPlugin pl = FriendNPCsPlugin.get();
+        pl.data().set("hints.global", on ? "on" : "off");
+        if (!on) pl.data().set("hints.player", null);
         pl.data().save();
     }
 
@@ -270,7 +307,7 @@ public abstract class Friend {
     }
 
     protected boolean sayAmbientAs(Component speaker, Location where, String line) {
-        if (line == null || !ambientChatterGlobalOn()) return false;
+        if (line == null) return false;
         Component msg = Component.text("<", NamedTextColor.GRAY).append(speaker)
                 .append(Component.text("> ", NamedTextColor.GRAY))
                 .append(Component.text(line, NamedTextColor.WHITE));
@@ -497,6 +534,7 @@ public abstract class Friend {
 
     /** Once you're close enough, each friend drops a hint about the next big thing. */
     private void hintOnce(Player p, int f) {
+        if (!hintsOn(p)) return;
         int boss = plugin.getConfig().getInt("bosses.friendship-needed", 75);
         String key = "hinted." + id + "." + p.getUniqueId();
         int done = data().getInt(key, 0);

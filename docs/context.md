@@ -274,16 +274,26 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 - Book of Friends (Guide.java): no longer occupies an inventory slot; opened virtually via `/guide`,
   `/friends guide` (`/friends book`), or `sneak + F` (`ignoreCancelled = true`). Legacy `Items.Kind.GUIDE`
   copies are stripped automatically on startup/join/respawn; `Guide.create()` is left untagged.
-- Tips (Tips.java, commit 8d3fa6d): action-bar tips every `tips.minutes` 10 of active play
-  (first after 3, `repeat-minutes` 30 once all seen), progress-gated, skipped during poker, boss
-  fights, cutscenes, `LifeGame`, `HousePreview`, menus, vehicles, 15 s after damage;
-  `/friends tips on|off|now`; seen list under `tips.seen.<uuid>`, opt-out `tips.off.<uuid>`.
-- `/friends hint|hints|status|progress` = `/friends` for everyone; unknown subcommands from non-ops
-  show status; op-only ones say "That one's for ops" (commit 8324fee).
-- Ambient (non-player-initiated) chatter toggle: `ambient-chat: true` in `config.yml`, persisted
-  `chatter.global` (`on|off`) and per-player `chatter.off.<uuid>`, controlled via
-  `/friends chatter|chat [off|on|status]` and op `all|global on|off` (`Friend.sayAmbient`/`sayAmbientAs`,
-  plus `HoneyKeeper.sayAmbientAloud`/`onHarvest` and `JackedPig.sayAmbientAloud`).
+- Tips & hints toggle: `hints: true` in `config.yml`, persisted `hints.global` and per-player
+  `hints.player.<uuid>` (`Friend.hintsOn`/`hintsGlobalOn`), toggled via `/friends hints [off|on|status]`
+  (op `all|global on|off`). Gates join nudges (`Listeners.onJoin`), Luke's `[Discord]` broadcasts
+  (`LukeBasement`), hotbar tips (`Tips.enabled`), friendship milestone hints (`Friend`, `HoneyKeeper`,
+  `JackedPig`), and `/friends` spoilers (`FriendsCommand.status`).
+- Ambient (non-player-initiated) dialogue toggle: defaults to **OFF** (`ambient-chat: false`),
+  persisted `chatter.global` and per-player `chatter.player.<uuid>` (`"on"`/`"off"`, with legacy
+  `chatter.off.<uuid>` fallback) so players can opt in even when server default is off. Toggled via
+  `/friends dialogue|dialog|chatter|chat [off|on|status]` and op `all|global on|off`. Also gates passive
+  proximity ghost reactions via `GhostCurse.repelPassive`.
+- 15-second psycho-pop finishers (`Finishers.java`, `FinisherCatalog.java`, `ExecutionMusic.java`):
+  all 21 scenes run ~300 ticks (15.0s) across 4 acts with mandatory 40-tick 8-bit `GAME OVER` arcade
+  intro, 64-step 3-tier (`0 -> intensify -> overdrive`) psycho-pop sound engine, neon title flashes,
+  confetti spirals, buzzer twists, camera glitch whips, 16-tick breath-hold silence, 18-tick riser, and
+  dead-stop lethal `SONIC_BOOM` kill. Safety timeout bumped to 24s; initial smack-talk delayed to tick 42.
+- Armor & keep-inventory hardening (`BossFight.java`, `Bosses.java`, `Retaliation.java`, `Finishers.java`,
+  `LifeGame.java`): `LOWEST` hit listeners (`onBossAddHit`, `onFriendHitPlayer`), `HIGHEST`
+  `PlayerItemDamageEvent` cancellation for all armor/shield/elytra slots (including 30s/25s post-fight
+  grace windows and `BossFight.hurting()` guard), arena vertical ceiling raised to `floorY + 28`,
+  `retaliation.armor-wears: false`, and lethal `SONIC_BOOM` damage instead of 1000-damage nukes.
 - Fight dialogue on-screen (never chat): `Friend.showFightLine` / `showFightLineNearby` / `sayFight`
   render via Adventure `Title` subtitles (and `BossFight.sayAt` / `Finishers.Scene.sayOnScreen` fall
   back to `ActionBar` during active title banners). `Retaliation.onHit` returns `boolean spoke` so

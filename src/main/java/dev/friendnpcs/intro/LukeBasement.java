@@ -86,10 +86,13 @@ public final class LukeBasement {
         String line = lines.get(ThreadLocalRandom.current().nextInt(lines.size()))
                 .replace("{x}", String.valueOf(Math.round(seat.getX() / 25.0) * 25))
                 .replace("{z}", String.valueOf(Math.round(seat.getZ() / 25.0) * 25));
-        Bukkit.broadcast(Component.text("[Discord] ", NamedTextColor.BLUE)
+        var msg = Component.text("[Discord] ", NamedTextColor.BLUE)
                 .append(Component.text("#general ", NamedTextColor.GRAY))
                 .append(Component.text(plugin.friends().get("luke").name(), NamedTextColor.AQUA))
-                .append(Component.text(": " + line, NamedTextColor.WHITE)));
+                .append(Component.text(": " + line, NamedTextColor.WHITE));
+        for (Player pl : Bukkit.getOnlinePlayers()) {
+            if (Friend.hintsOn(pl)) pl.sendMessage(msg);
+        }
     }
 
     /** Builds the basement if needed and points Luke's home at it. Returns the seat. */

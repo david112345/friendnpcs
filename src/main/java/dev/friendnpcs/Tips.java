@@ -213,6 +213,7 @@ final class Tips implements Listener {
 
     boolean enabled(Player p) {
         return plugin.getConfig().getBoolean("tips.enabled", true)
+                && Friend.hintsOn(p)
                 && plugin.data().getInt("tips.off." + p.getUniqueId(), 0) == 0;
     }
 

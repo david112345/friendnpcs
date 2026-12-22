@@ -126,9 +126,9 @@ final class Finishers {
         }
 
         variant.play().accept(s);
-        if (line != null && !line.isBlank()) s.sayOnScreen(f.nameComponent(), line);
+        if (line != null && !line.isBlank()) s.after(42L, () -> s.sayOnScreen(f.nameComponent(), line));
         // Hard safety timeout so no scene or temp build can ever linger
-        s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 18);
+        s.timeoutTask = Bukkit.getScheduler().runTaskLater(plugin, s::end, 20L * 24);
         return variant.id();
     }
 
@@ -304,7 +304,7 @@ final class Finishers {
         void hold() {
             releaseHold();
             holding = true;
-            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 14, 5, false, false));
+            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 20, 5, false, false));
             BukkitRunnable br = new BukkitRunnable() {
                 @Override
                 public void run() {
@@ -608,6 +608,15 @@ final class Finishers {
             else ExecutionMusic.playImpact(kind, chest(), ls, 0.9f, true);
         }
 
+        static final TextColor HOT_PINK = TextColor.color(0xFF2E93);
+        static final TextColor NEON_CYAN = TextColor.color(0x00F5FF);
+        static final TextColor ACID_YELLOW = TextColor.color(0xFFE600);
+        static final TextColor TOXIC_LIME = TextColor.color(0x39FF14);
+        static final Color DUST_PINK = Color.fromRGB(0xFF2E93);
+        static final Color DUST_CYAN = Color.fromRGB(0x00F5FF);
+        static final Color DUST_YELLOW = Color.fromRGB(0xFFE600);
+        static final Color DUST_LIME = Color.fromRGB(0x39FF14);
+
         void silence(int ticks) {
             if (music != null) music.silence(ticks);
         }
@@ -616,8 +625,80 @@ final class Finishers {
             if (music != null) music.intensify();
         }
 
+        void overdrive() {
+            if (music != null) music.overdrive();
+        }
+
         void riser(int ticks) {
             if (music != null) music.riser(ticks);
+        }
+
+        void actionBar(String text, TextColor c) {
+            if (player != null && player.isOnline() && text != null) {
+                player.sendActionBar(Component.text(text, c));
+            }
+        }
+
+        void neonFlash(String big, String small, TextColor c, int holdMs) {
+            if (player == null || !player.isOnline()) return;
+            titleHoldUntilMs = System.currentTimeMillis() + Math.min(holdMs, 1400);
+            player.showTitle(Title.title(
+                    Component.text(big, c).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD),
+                    Component.text(small, NamedTextColor.WHITE),
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(holdMs), Duration.ofMillis(120))));
+        }
+
+        void neonBurst(Location at, double radius) {
+            if (at == null || at.getWorld() == null) return;
+            World cw = at.getWorld();
+            Color[] cols = {DUST_PINK, DUST_CYAN, DUST_YELLOW, DUST_LIME};
+            for (int i = 0; i < 4; i++) {
+                cw.spawnParticle(Particle.DUST, at, 14, radius * 0.55, radius * 0.45, radius * 0.55, 0,
+                        new Particle.DustOptions(cols[i], 1.55f));
+            }
+            cw.spawnParticle(Particle.FIREWORK, at, 22, radius * 0.45, radius * 0.45, radius * 0.45, 0.18);
+            cw.spawnParticle(Particle.NOTE, at, 8, radius * 0.6, radius * 0.4, radius * 0.6, 1.0);
+        }
+
+        void confettiSpiral(Location center, int step) {
+            if (center == null || center.getWorld() == null) return;
+            World cw = center.getWorld();
+            Color[] cols = {DUST_PINK, DUST_CYAN, DUST_YELLOW, DUST_LIME};
+            for (int arm = 0; arm < 4; arm++) {
+                double a = step * 0.55 + arm * (Math.PI / 2.0);
+                double r = 1.8 + (step % 6) * 0.35;
+                double y = ((step * 0.28) + arm * 0.7) % 3.2 - 0.8;
+                Location pt = center.clone().add(Math.cos(a) * r, y, Math.sin(a) * r);
+                cw.spawnParticle(Particle.DUST, pt, 2, 0.08, 0.08, 0.08, 0,
+                        new Particle.DustOptions(cols[arm], 1.35f));
+                if (arm % 2 == 0 && step % 2 == 0) {
+                    cw.spawnParticle(Particle.NOTE, pt, 1, 0.1, 0.1, 0.1, (step % 12) / 12.0);
+                }
+            }
+        }
+
+        void glitchWhip(float maxYaw, float maxPitch) {
+            if (player == null || !player.isOnline()) return;
+            Location l = player.getLocation();
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            float ny = l.getYaw() + rng.nextFloat(-maxYaw, maxYaw);
+            float np = Math.max(-75f, Math.min(75f, l.getPitch() + rng.nextFloat(-maxPitch, maxPitch)));
+            l.setYaw(ny);
+            l.setPitch(np);
+            player.teleport(l);
+        }
+
+        void psychoIntro(String cardTitle, String cardSub, TextColor accent, String verdict) {
+            impact("button");
+            neonBurst(chest(), 2.6);
+            neonFlash("\u2605  G A M E   O V E R  \u2605", verdict, HOT_PINK, 950);
+            every(2, 2, 18, i -> confettiSpiral(chest(), i));
+            after(22L, () -> {
+                impact("confetti");
+                neonBurst(chest(), 3.2);
+                neonFlash(cardTitle, cardSub, accent, 1200);
+                glitchWhip(18f, 8f);
+            });
         }
 
         /** Draws an oriented 3D portal ring perpendicular to {@code normal}. */
@@ -750,7 +831,11 @@ final class Finishers {
             victim.setNoDamageTicks(0);
             killing = true;
             try {
-                victim.damage(Math.max(1000, victim.getHealth() * 10), f.isSpawned() ? f.damageSource() : null);
+                double lethal = Math.max(40.0, victim.getHealth() + victim.getAbsorptionAmount() + 20.0);
+                var srcBuilder = org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.SONIC_BOOM);
+                org.bukkit.entity.Entity ds = f.isSpawned() ? f.damageSource() : null;
+                if (ds != null) srcBuilder.withCausingEntity(ds).withDirectEntity(ds);
+                victim.damage(lethal, srcBuilder.build());
             } finally {
                 killing = false;
             }

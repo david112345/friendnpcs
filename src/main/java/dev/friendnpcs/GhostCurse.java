@@ -119,20 +119,34 @@ public final class GhostCurse implements Listener {
     }
 
     /**
+     * Passive proximity version: always shows particles, sounds, and actionbar, but only sends the
+     * chat line if ambient dialogue is enabled for {@code p}.
+     */
+    public boolean repelPassive(Player p, Component speaker, Location npcLoc, String line) {
+        return repelInternal(p, speaker, npcLoc, line, true);
+    }
+
+    /**
      * If {@code p} is a ghost, scares the NPC off and returns {@code true} so the caller blocks interaction.
      */
     public boolean repel(Player p, Component speaker, Location npcLoc, String line) {
+        return repelInternal(p, speaker, npcLoc, line, false);
+    }
+
+    private boolean repelInternal(Player p, Component speaker, Location npcLoc, String line, boolean passive) {
         if (!isGhost(p)) return false;
-        String who = PlainTextComponentSerializer.plainText().serialize(speaker);
-        String key = p.getUniqueId() + "|" + who;
-        long now = System.currentTimeMillis();
-        if (chatCooldown.getOrDefault(key, 0L) <= now) {
-            chatCooldown.put(key, now + 2500L);
-            if (line != null && !line.isEmpty()) {
-                p.sendMessage(Component.text("<", NamedTextColor.GRAY)
-                        .append(speaker)
-                        .append(Component.text("> ", NamedTextColor.GRAY))
-                        .append(Component.text(line, NamedTextColor.WHITE)));
+        if (!passive || dev.friendnpcs.friends.Friend.ambientChatterOn(p)) {
+            String who = PlainTextComponentSerializer.plainText().serialize(speaker);
+            String key = p.getUniqueId() + "|" + who;
+            long now = System.currentTimeMillis();
+            if (chatCooldown.getOrDefault(key, 0L) <= now) {
+                chatCooldown.put(key, now + 2500L);
+                if (line != null && !line.isEmpty()) {
+                    p.sendMessage(Component.text("<", NamedTextColor.GRAY)
+                            .append(speaker)
+                            .append(Component.text("> ", NamedTextColor.GRAY))
+                            .append(Component.text(line, NamedTextColor.WHITE)));
+                }
             }
         }
         if (npcLoc != null && npcLoc.getWorld() != null) {

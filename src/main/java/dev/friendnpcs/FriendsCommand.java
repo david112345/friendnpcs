@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("hint", "help", "guide", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig");
+    private static final List<String> SUBS = List.of("hint", "hints", "help", "guide", "example", "sethome", "spawn", "despawn", "give", "reload", "intro", "reset", "setcar", "checkhouse", "arena", "bosstest", "boss", "vote", "tips", "dialogue", "chatter", "enable", "disable", "calm", "pokertest", "lifetest", "helltest", "ghost", "smitetest", "tabletest", "honey", "pig");
 
     private final FriendNPCsPlugin plugin;
 
@@ -53,8 +53,12 @@ final class FriendsCommand implements TabExecutor {
             tips(sender, args);
             return true;
         }
-        if ((sub.equals("chatter") || sub.equals("chat")) && plugin.running()) {
+        if ((sub.equals("chatter") || sub.equals("chat") || sub.equals("dialogue") || sub.equals("dialog")) && plugin.running()) {
             chatter(sender, args);
+            return true;
+        }
+        if ((sub.equals("hint") || sub.equals("hints")) && args.length >= 2 && plugin.running()) {
+            hintsToggle(sender, args);
             return true;
         }
         if (!plugin.running() && !List.of("enable", "disable", "help").contains(sub)) {
@@ -453,6 +457,7 @@ final class FriendsCommand implements TabExecutor {
     }
 
     private void status(CommandSender sender) {
+        boolean showHints = sender instanceof Player sp ? Friend.hintsOn(sp) : Friend.hintsGlobalOn();
         msg(sender, "--- Friends ---", NamedTextColor.LIGHT_PURPLE);
         for (Friend f : plugin.friends().all()) {
             Component line = Component.text(f.name() + ": ", NamedTextColor.WHITE);
@@ -463,8 +468,13 @@ final class FriendsCommand implements TabExecutor {
             Location home = plugin.data().home(f.id);
             String where;
             if (!plugin.intros().movedIn(f.id)) {
-                sender.sendMessage(Component.text("??? ", NamedTextColor.WHITE)
-                        .append(Component.text(plugin.intros().hint(f.id).replace("???", "").trim(), NamedTextColor.GRAY)));
+                if (showHints) {
+                    sender.sendMessage(Component.text("??? ", NamedTextColor.WHITE)
+                            .append(Component.text(plugin.intros().hint(f.id).replace("???", "").trim(), NamedTextColor.GRAY)));
+                } else {
+                    sender.sendMessage(Component.text("??? ", NamedTextColor.WHITE)
+                            .append(Component.text("undiscovered", NamedTextColor.DARK_GRAY)));
+                }
                 continue;
             }
             if (home == null) where = "no home set";
@@ -472,7 +482,7 @@ final class FriendsCommand implements TabExecutor {
             else if (!f.canRespawnNow()) where = "knocked out (" + f.respawnInSeconds() + "s)";
             else where = "home at " + home.getBlockX() + ", " + home.getBlockY() + ", " + home.getBlockZ() + " (area not loaded)";
             sender.sendMessage(line.append(Component.text(where, NamedTextColor.GRAY)));
-            if (sender instanceof Player p) {
+            if (showHints && sender instanceof Player p) {
                 String h = hints(p, f);
                 if (!h.isEmpty()) sender.sendMessage(Component.text("   " + h, NamedTextColor.DARK_GRAY));
             }
@@ -481,7 +491,8 @@ final class FriendsCommand implements TabExecutor {
             Location hHome = plugin.honey().home();
             if (hHome == null) {
                 sender.sendMessage(Component.text("??? ", NamedTextColor.WHITE)
-                        .append(Component.text("open a full beehive", NamedTextColor.GRAY)));
+                        .append(Component.text(showHints ? "open a full beehive" : "undiscovered",
+                                showHints ? NamedTextColor.GRAY : NamedTextColor.DARK_GRAY)));
             } else {
                 Friend hk = plugin.honey().identity();
                 Component line = Component.text(hk.name() + ": ", NamedTextColor.GOLD);
@@ -494,7 +505,7 @@ final class FriendsCommand implements TabExecutor {
                 else if (!hk.canRespawnNow()) where = "knocked out (" + hk.respawnInSeconds() + "s)";
                 else where = "home at " + hHome.getBlockX() + ", " + hHome.getBlockY() + ", " + hHome.getBlockZ() + " (area not loaded)";
                 sender.sendMessage(line.append(Component.text(where, NamedTextColor.GRAY)));
-                if (sender instanceof Player p) {
+                if (showHints && sender instanceof Player p) {
                     String h = honeyHints(p, hk);
                     if (!h.isEmpty()) sender.sendMessage(Component.text("   " + h, NamedTextColor.DARK_GRAY));
                 }
@@ -504,7 +515,8 @@ final class FriendsCommand implements TabExecutor {
             JackedPig pig = plugin.jackedPig();
             if (!pig.unlocked()) {
                 sender.sendMessage(Component.text("??? ", NamedTextColor.WHITE)
-                        .append(Component.text("breed pigs \u2014 one in a hundred is built different", NamedTextColor.GRAY)));
+                        .append(Component.text(showHints ? "breed pigs \u2014 one in a hundred is built different" : "undiscovered",
+                                showHints ? NamedTextColor.GRAY : NamedTextColor.DARK_GRAY)));
             } else {
                 Location pHome = pig.home();
                 Friend jp = pig.identity();
@@ -519,12 +531,14 @@ final class FriendsCommand implements TabExecutor {
                 else if (!jp.canRespawnNow()) where = "knocked out (" + jp.respawnInSeconds() + "s)";
                 else where = "home at " + pHome.getBlockX() + ", " + pHome.getBlockY() + ", " + pHome.getBlockZ() + " (area not loaded)";
                 sender.sendMessage(line.append(Component.text(where, NamedTextColor.GRAY)));
-                if (sender instanceof Player p) {
+                if (showHints && sender instanceof Player p) {
                     String h = pigHints(p, jp);
                     if (!h.isEmpty()) sender.sendMessage(Component.text("   " + h, NamedTextColor.DARK_GRAY));
                 }
             }
         }
+        if (!showHints) msg(sender, "Hints are off. /friends hints on brings them back.", NamedTextColor.DARK_GRAY);
+        else if (sender instanceof Player) msg(sender, "/friends hints off hides hints and hotbar tips.", NamedTextColor.DARK_GRAY);
         if (sender.hasPermission("friendnpcs.admin")) msg(sender, "/friends help for admin commands", NamedTextColor.DARK_GRAY);
     }
 
@@ -632,8 +646,9 @@ final class FriendsCommand implements TabExecutor {
 
     private void help(CommandSender s) {
         msg(s, "/friends (or /friends hint) - friendship, hints and what's next with each friend", NamedTextColor.GRAY);
+        msg(s, "/friends hints [off|on|status] - toggle hints, join nudges, Discord pings and hotbar tips (ops: all on|off)", NamedTextColor.GRAY);
         msg(s, "/guide (or /friends guide, or sneak + F) - read The Book of Friends", NamedTextColor.GRAY);
-        msg(s, "/friends chatter [off|on|status] - toggle non-player-initiated NPC chatter (ops: all on|off)", NamedTextColor.GRAY);
+        msg(s, "/friends dialogue [off|on|status] - toggle non-player-initiated NPC dialogue (alias: chatter; off by default; ops: all on|off)", NamedTextColor.GRAY);
         msg(s, "/friends example <luke|alex|derek|cooper|landon|honeykeeper|jackedpig> - preview an example house in the sky", NamedTextColor.GRAY);
         msg(s, "/friends sethome <luke|alex|derek|cooper|landon> [world x y z yaw]", NamedTextColor.GRAY);
         msg(s, "/friends spawn|despawn <id>", NamedTextColor.GRAY);
@@ -733,7 +748,8 @@ final class FriendsCommand implements TabExecutor {
             }
             case "on" -> {
                 plugin.tips().setEnabled(p, true);
-                msg(sender, "Tips are on. One shows up every so often over your hotbar.", NamedTextColor.GRAY);
+                String note = Friend.hintsOn(p) ? "" : " (Note: hints are currently off — run /friends hints on to see tips.)";
+                msg(sender, "Tips are on. One shows up every so often over your hotbar." + note, NamedTextColor.GRAY);
             }
             case "now" -> plugin.tips().show(p);
             default -> msg(sender, "Tips are " + (plugin.tips().enabled(p) ? "on" : "off")
@@ -741,48 +757,93 @@ final class FriendsCommand implements TabExecutor {
         }
     }
 
+    private void hintsToggle(CommandSender sender, String[] args) {
+        String first = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if (first.equals("all") || first.equals("global")) {
+            if (!sender.hasPermission("friendnpcs.admin")) {
+                msg(sender, "That one's for ops. Use /friends hints off|on for yourself.", NamedTextColor.RED);
+                return;
+            }
+            String mode = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
+            switch (mode) {
+                case "off" -> {
+                    Friend.setHintsGlobal(false);
+                    msg(sender, "Hints are now OFF server-wide (join nudges, Discord pings, hotbar tips, milestone hints, /friends spoilers).", NamedTextColor.GREEN);
+                }
+                case "on" -> {
+                    Friend.setHintsGlobal(true);
+                    msg(sender, "Hints are now ON server-wide.", NamedTextColor.GREEN);
+                }
+                default -> msg(sender, "Hints are " + (Friend.hintsGlobalOn() ? "on" : "off")
+                        + " server-wide. /friends hints all on|off", NamedTextColor.GRAY);
+            }
+            return;
+        }
+        if (!(sender instanceof Player p)) {
+            msg(sender, "Hints are " + (Friend.hintsGlobalOn() ? "on" : "off")
+                    + " server-wide. /friends hints all on|off", NamedTextColor.GRAY);
+            return;
+        }
+        switch (first) {
+            case "off" -> {
+                Friend.setHints(p, false);
+                msg(sender, "Hints are off for you (join nudges, Discord pings, hotbar tips, milestone hints, and /friends spoilers). /friends hints on brings them back.", NamedTextColor.GRAY);
+            }
+            case "on" -> {
+                Friend.setHints(p, true);
+                msg(sender, "Hints are on for you.", NamedTextColor.GRAY);
+            }
+            default -> {
+                boolean global = Friend.hintsGlobalOn();
+                boolean mine = Friend.hintsOn(p);
+                msg(sender, "Hints are " + (mine ? "on" : "off") + " for you (server default: "
+                        + (global ? "on" : "off") + "). /friends hints on|off"
+                        + (sender.hasPermission("friendnpcs.admin") ? " | all on|off" : ""), NamedTextColor.GRAY);
+            }
+        }
+    }
+
     private void chatter(CommandSender sender, String[] args) {
         String first = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         if (first.equals("all") || first.equals("global")) {
             if (!sender.hasPermission("friendnpcs.admin")) {
-                msg(sender, "That one's for ops. Use /friends chatter off|on for yourself.", NamedTextColor.RED);
+                msg(sender, "That one's for ops. Use /friends dialogue off|on for yourself.", NamedTextColor.RED);
                 return;
             }
             String mode = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
             switch (mode) {
                 case "off" -> {
                     Friend.setAmbientChatterGlobal(false);
-                    msg(sender, "Ambient NPC chatter is now OFF server-wide.", NamedTextColor.GREEN);
+                    msg(sender, "Non-player-initiated NPC dialogue is now OFF server-wide.", NamedTextColor.GREEN);
                 }
                 case "on" -> {
                     Friend.setAmbientChatterGlobal(true);
-                    msg(sender, "Ambient NPC chatter is now ON server-wide.", NamedTextColor.GREEN);
+                    msg(sender, "Non-player-initiated NPC dialogue is now ON server-wide.", NamedTextColor.GREEN);
                 }
-                default -> msg(sender, "Ambient NPC chatter is " + (Friend.ambientChatterGlobalOn() ? "on" : "off")
-                        + " server-wide. /friends chatter all on|off", NamedTextColor.GRAY);
+                default -> msg(sender, "Non-player-initiated NPC dialogue is " + (Friend.ambientChatterGlobalOn() ? "on" : "off")
+                        + " server-wide (off by default). /friends dialogue all on|off", NamedTextColor.GRAY);
             }
             return;
         }
         if (!(sender instanceof Player p)) {
-            msg(sender, "Ambient NPC chatter is " + (Friend.ambientChatterGlobalOn() ? "on" : "off")
-                    + " server-wide. /friends chatter all on|off", NamedTextColor.GRAY);
+            msg(sender, "Non-player-initiated NPC dialogue is " + (Friend.ambientChatterGlobalOn() ? "on" : "off")
+                    + " server-wide (off by default). /friends dialogue all on|off", NamedTextColor.GRAY);
             return;
         }
         switch (first) {
             case "off" -> {
                 Friend.setAmbientChatter(p, false);
-                msg(sender, "Ambient NPC chatter is off for you. You'll still see replies when you talk to them. /friends chatter on brings it back.", NamedTextColor.GRAY);
+                msg(sender, "Non-player-initiated NPC dialogue is off for you. You'll still see replies when you talk to them. /friends dialogue on brings it back.", NamedTextColor.GRAY);
             }
             case "on" -> {
                 Friend.setAmbientChatter(p, true);
-                String note = Friend.ambientChatterGlobalOn() ? "" : " (Note: it is currently turned off server-wide by an op.)";
-                msg(sender, "Ambient NPC chatter is on for you." + note, NamedTextColor.GRAY);
+                msg(sender, "Non-player-initiated NPC dialogue is on for you. /friends dialogue off silences it again.", NamedTextColor.GRAY);
             }
             default -> {
                 boolean global = Friend.ambientChatterGlobalOn();
                 boolean mine = Friend.ambientChatterOn(p);
-                msg(sender, "Ambient NPC chatter is " + (mine ? "on" : "off") + " for you (server-wide: "
-                        + (global ? "on" : "off") + "). /friends chatter on|off"
+                msg(sender, "Non-player-initiated NPC dialogue is " + (mine ? "on" : "off") + " for you (server default: "
+                        + (global ? "on" : "off") + "). /friends dialogue on|off"
                         + (sender.hasPermission("friendnpcs.admin") ? " | all on|off" : ""), NamedTextColor.GRAY);
             }
         }
@@ -856,10 +917,14 @@ final class FriendsCommand implements TabExecutor {
         List<String> out = new ArrayList<>();
         if (args.length == 2 && args[0].equalsIgnoreCase("vote")) out.addAll(List.of("off", "on", "status"));
         else if (args.length == 2 && args[0].equalsIgnoreCase("tips")) out.addAll(List.of("off", "on", "now"));
-        else if (args.length == 2 && (args[0].equalsIgnoreCase("chatter") || args[0].equalsIgnoreCase("chat"))) {
+        else if (args.length == 2 && (args[0].equalsIgnoreCase("chatter") || args[0].equalsIgnoreCase("chat")
+                || args[0].equalsIgnoreCase("dialogue") || args[0].equalsIgnoreCase("dialog")
+                || args[0].equalsIgnoreCase("hint") || args[0].equalsIgnoreCase("hints"))) {
             out.addAll(List.of("off", "on", "status"));
             if (sender.hasPermission("friendnpcs.admin")) out.add("all");
-        } else if (args.length == 3 && (args[0].equalsIgnoreCase("chatter") || args[0].equalsIgnoreCase("chat"))
+        } else if (args.length == 3 && (args[0].equalsIgnoreCase("chatter") || args[0].equalsIgnoreCase("chat")
+                || args[0].equalsIgnoreCase("dialogue") || args[0].equalsIgnoreCase("dialog")
+                || args[0].equalsIgnoreCase("hint") || args[0].equalsIgnoreCase("hints"))
                 && (args[1].equalsIgnoreCase("all") || args[1].equalsIgnoreCase("global"))
                 && sender.hasPermission("friendnpcs.admin")) {
             out.addAll(List.of("on", "off"));
@@ -869,7 +934,7 @@ final class FriendsCommand implements TabExecutor {
             out.add(JackedPig.ID);
             if (sender.hasPermission("friendnpcs.admin")) out.add("verify");
         } else if (!sender.hasPermission("friendnpcs.admin")) {
-            if (args.length == 1) out.addAll(List.of("hint", "help", "guide", "example", "vote", "tips", "chatter"));
+            if (args.length == 1) out.addAll(List.of("hint", "hints", "help", "guide", "example", "vote", "tips", "dialogue", "chatter"));
         } else if (args.length == 1) out.addAll(SUBS);
         else if (args.length == 2 && List.of("sethome", "spawn", "despawn", "intro", "reset", "setcar").contains(args[0].toLowerCase(Locale.ROOT))) {
             for (Friend f : plugin.friends().all()) out.add(f.id);

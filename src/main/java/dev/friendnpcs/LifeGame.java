@@ -373,7 +373,8 @@ final class LifeGame implements Listener {
                     if (plugin.retaliation() != null && alex != null && alex.isSpawned()) {
                         plugin.retaliation().execute(alex, p);
                     } else if (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE) {
-                        p.damage(Math.max(1000, p.getHealth() * 10));
+                        double lethal = Math.max(40.0, p.getHealth() + p.getAbsorptionAmount() + 20.0);
+                        p.damage(lethal, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.SONIC_BOOM).build());
                     }
                 }, 20L);
             }

@@ -278,8 +278,7 @@ public final class JackedPig implements Listener {
     }
 
     private boolean sayAmbientAloud(String text) {
-        if (text == null || !Friend.ambientChatterGlobalOn()) return false;
-        if (body == null || !body.isValid()) return false;
+        if (text == null || body == null || !body.isValid()) return false;
         int r = plugin.getConfig().getInt("chat-radius", 20);
         boolean heard = false;
         for (Player p : body.location().getNearbyPlayers(r)) {
@@ -390,7 +389,7 @@ public final class JackedPig implements Listener {
                 long now = System.currentTimeMillis();
                 if (ghostScareMs.getOrDefault(gp.getUniqueId(), 0L) <= now) {
                     ghostScareMs.put(gp.getUniqueId(), now + 14_000L);
-                    plugin.ghost().repel(gp, Component.text(name(), PINK), here, plugin.ghost().scaredLine(ID));
+                    plugin.ghost().repelPassive(gp, Component.text(name(), PINK), here, plugin.ghost().scaredLine(ID));
                 }
                 return;
             }
@@ -522,15 +521,17 @@ public final class JackedPig implements Listener {
         int before = friendship(p);
         int after = plugin.data().addFriendship(p.getUniqueId(), ID, rawDelta);
         showFriendshipBar(p, after);
-        int bossNeed = plugin.getConfig().getInt("bosses.friendship-needed", 75);
-        String key = "hinted." + ID + "." + p.getUniqueId();
-        int done = plugin.data().getInt(key, 0);
-        if (done < 1 && after >= 20) {
-            plugin.data().set(key, 1);
-            sayTo(p, "Build me a real gym — weights, racks, mirrors. Lease: paper + bed + emerald block.");
-        } else if (done < 2 && after >= bossNeed) {
-            plugin.data().set(key, 2);
-            sayTo(p, "You're looking solid. Set up an Iron Ring arena with 4 Iron Blocks and 2 Anvils — rematch me with a Fight Contract.");
+        if (Friend.hintsOn(p)) {
+            int bossNeed = plugin.getConfig().getInt("bosses.friendship-needed", 75);
+            String key = "hinted." + ID + "." + p.getUniqueId();
+            int done = plugin.data().getInt(key, 0);
+            if (done < 1 && after >= 20) {
+                plugin.data().set(key, 1);
+                sayTo(p, "Build me a real gym — weights, racks, mirrors. Lease: paper + bed + emerald block.");
+            } else if (done < 2 && after >= bossNeed) {
+                plugin.data().set(key, 2);
+                sayTo(p, "You're looking solid. Set up an Iron Ring arena with 4 Iron Blocks and 2 Anvils — rematch me with a Fight Contract.");
+            }
         }
         if (after > before && body != null && body.isValid()) {
             body.location().getWorld().spawnParticle(Particle.HEART, body.location().add(0, 3.8, 0), 3, 0.4, 0.2, 0.4, 0);

@@ -104,6 +104,11 @@ abstract class BossFight {
     protected int startCountdown = 100;
     protected Float overrideYaw = null;
     private long titleHoldUntilMs;
+    private static boolean hurting;
+
+    static boolean hurting() {
+        return hurting;
+    }
 
     protected BossFight(FriendNPCsPlugin plugin, Bosses bosses, Friend friend, Location center, double radius, UUID starter) {
         this.plugin = plugin;
@@ -424,10 +429,11 @@ abstract class BossFight {
     boolean inArena(Location l) {
         if (l.getWorld() != w) return false;
         double dx = l.getX() - center.getX(), dz = l.getZ() - center.getZ();
-        return dx * dx + dz * dz <= (radius + 2) * (radius + 2) && l.getY() > floorY - 4 && l.getY() < floorY + 14;
+        return dx * dx + dz * dz <= (radius + 2) * (radius + 2) && l.getY() > floorY - 4 && l.getY() < floorY + 28;
     }
 
     void join(Player p) {
+        bosses.markRecentFighter(p);
         if (fighters.add(p.getUniqueId())) {
             p.showBossBar(bar);
             if (everFought.add(p.getUniqueId()) && maxHp > 0) {
@@ -441,6 +447,7 @@ abstract class BossFight {
     }
 
     void leave(Player p, String why) {
+        bosses.markRecentFighter(p);
         if (fighters.remove(p.getUniqueId())) {
             p.hideBossBar(bar);
             watchers.remove(p.getUniqueId());
@@ -558,10 +565,18 @@ abstract class BossFight {
         if (a != null) armor = a.getValue();
         double mult = plugin.getConfig().getDouble("bosses.damage-multiplier", 1.0);
         double d = dmg * (1 - Math.min(0.5, armor / 40.0)) * mult * (phase == 3 ? 1.2 : 1);
-        if (e instanceof Player p) bosses.lastHitBy.put(p.getUniqueId(), friend.name() + ", " + epithet());
+        if (e instanceof Player p) {
+            bosses.markRecentFighter(p);
+            bosses.lastHitBy.put(p.getUniqueId(), friend.name() + ", " + epithet());
+        }
         DamageSource src = DamageSource.builder(DamageType.SONIC_BOOM)
                 .withCausingEntity(body).withDirectEntity(body).build();
-        e.damage(d, src);
+        hurting = true;
+        try {
+            e.damage(d, src);
+        } finally {
+            hurting = false;
+        }
     }
 
     private void contact() {

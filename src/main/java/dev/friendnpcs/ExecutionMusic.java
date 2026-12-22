@@ -48,7 +48,7 @@ final class ExecutionMusic {
         private final boolean direct;
         private BukkitTask task;
         private boolean stopped;
-        private boolean intense;
+        private int energy;
         private int silenceTicks;
         private int riserTicks;
         private int riserTotal;
@@ -75,7 +75,12 @@ final class ExecutionMusic {
 
         /** Switches the track into climax mode: denser percussion, extra octaves, and stutters. */
         void intensify() {
-            this.intense = true;
+            this.energy = Math.max(this.energy, 1);
+        }
+
+        /** Switches the track into frantic overdrive for the final psycho-pop stretch. */
+        void overdrive() {
+            this.energy = 2;
         }
 
         /** Plays an ascending tension riser over {@code ticks} ticks. */
@@ -135,26 +140,108 @@ final class ExecutionMusic {
     private static final int[] LANDON_BOX = {12, 15, 18, -1, 12, 15, 19, -1, 11, 14, 18, -1, 10, 13, 17, 22};
     private static final int[] LANDON_BASS = {0, -1, -1, 6, -1, -1, 0, -1, 1, -1, -1, 7, -1, -1, 5, -1};
 
-    private static final int[] PSYCHO_CHORD = {0, -1, -1, 3, -1, 6, -1, 7, 0, -1, 5, -1, 6, -1, 3, 2};
-    private static final int[] PSYCHO_LEAD = {12, 15, -1, 19, 18, 19, 22, -1, 24, 22, 19, 15, 18, -1, 15, 12};
+    private static final int[] PSYCHO_CHORD = {
+            0, -1, -1, 3, -1, 6, -1, 7, 0, -1, 5, -1, 6, -1, 3, 2,
+            0, -1, 4, -1, 7, -1, 10, -1, 8, -1, 7, 5, 6, -1, 3, 2,
+            0, -1, -1, 3, -1, 6, -1, 7, 3, -1, 6, -1, 10, -1, 7, 6,
+            5, -1, 8, -1, 7, -1, 10, -1, 11, -1, 10, 7, 6, 5, 3, 2
+    };
+    private static final int[] PSYCHO_LEAD = {
+            12, 15, -1, 19, 18, 19, 22, -1, 24, 22, 19, 15, 18, -1, 15, 12,
+            12, 16, 19, 24, 22, 19, 18, 19, 20, -1, 19, 17, 15, 18, 19, 24,
+            15, 19, 22, -1, 24, 22, 19, 18, 22, 24, 19, -1, 18, 19, 22, 24,
+            24, 22, 20, 19, 18, 19, 22, 24, 24, 23, 22, 19, 18, 15, 12, -1
+    };
+    private static final int[] PSYCHO_VOX = {
+            -1, -1, -1, 22, -1, -1, -1, 24, -1, -1, -1, 19, -1, -1, -1, 24,
+            -1, -1, 20, -1, -1, -1, 22, -1, -1, -1, 24, -1, -1, 22, 24, -1,
+            -1, -1, -1, 24, -1, -1, -1, 21, -1, -1, -1, 22, -1, -1, -1, 24,
+            -1, 24, -1, 22, -1, 24, -1, 22, 24, -1, 24, -1, 24, 22, 24, -1
+    };
 
-    private static final int[] PIANO_L = {12, 15, 19, 18, 12, 11, 14, 18, -1, 12, 15, 22, 21, 18, 12, -1};
-    private static final int[] PIANO_R = {24, -1, 23, -1, 18, 19, -1, -1, 22, -1, 18, 15, -1, 12, 11, -1};
-    private static final int[] PIANO_B = {0, -1, -1, -1, 0, -1, -1, -1, 1, -1, -1, -1, 6, -1, 0, -1};
+    // Manic off-kilter Flohwalzer-meets-psycho-pop circus piano
+    private static final int[] PIANO_L = {
+            18, 16, 12, 12, 16, 18, 12, 12, 16, 18, 12, 18, 16, 15, 12, -1,
+            19, 18, 15, 15, 18, 19, 15, 15, 22, 21, 18, 15, 12, 14, 15, 18,
+            18, 16, 12, 12, 16, 18, 12, 12, 23, 22, 19, 18, 15, 14, 12, 11,
+            24, 23, 22, 21, 19, 18, 16, 15, 18, 12, 18, 12, 19, 18, 15, 12
+    };
+    private static final int[] PIANO_R = {
+            24, -1, 24, 22, 21, -1, 22, -1, 24, -1, 18, -1, 23, 22, 19, -1,
+            24, -1, 22, -1, 24, -1, 23, -1, 22, -1, 18, -1, 19, -1, 24, -1,
+            24, 22, 21, 18, 24, 22, 19, 18, 24, -1, 24, -1, 23, 22, 21, 18,
+            24, -1, 24, 23, 22, 21, 19, 18, 24, 18, 24, 18, 24, -1, 24, -1
+    };
+    private static final int[] PIANO_B = {
+            0, -1, 6, -1, 0, -1, 6, -1, 1, -1, 7, -1, 6, -1, 5, 3,
+            0, -1, 3, -1, 6, -1, 7, -1, 1, -1, 6, -1, 5, -1, 3, 2,
+            0, -1, 6, -1, 0, -1, 7, -1, 3, -1, 9, -1, 6, -1, 5, 2,
+            0, 0, 6, 6, 1, 1, 7, 7, 6, -1, 6, -1, 5, 3, 2, 0
+    };
 
-    private static final int[] HYPER_ARP = {12, 24, 19, 15, 22, 17, 24, 20, 12, 19, 24, 22, 15, 24, 19, 14};
-    private static final int[] HYPER_BASS = {0, 0, -1, 0, 5, -1, 5, 7, 3, 3, -1, 3, 7, 6, 5, 2};
-    private static final int[] HYPER_VOX = {24, -1, 22, -1, -1, 24, -1, 19, 20, -1, 24, -1, 22, -1, 24, -1};
+    private static final int[] HYPER_ARP = {
+            12, 24, 19, 15, 22, 17, 24, 20, 12, 19, 24, 22, 15, 24, 19, 14,
+            15, 24, 22, 19, 24, 20, 17, 24, 12, 22, 24, 19, 18, 24, 15, 19,
+            12, 24, 18, 22, 24, 19, 15, 24, 17, 24, 22, 19, 20, 24, 19, 15,
+            24, 19, 24, 22, 24, 18, 24, 19, 22, 24, 20, 24, 19, 18, 15, 24
+    };
+    private static final int[] HYPER_BASS = {
+            0, 0, -1, 0, 5, -1, 5, 7, 3, 3, -1, 3, 7, 6, 5, 2,
+            0, -1, 0, 3, 5, 5, -1, 7, 8, -1, 7, 5, 6, -1, 5, 2,
+            0, 0, 3, -1, 5, -1, 7, 10, 3, 3, -1, 6, 7, 7, 5, 3,
+            0, 0, 7, 0, 5, 5, 10, 5, 8, 7, 6, 5, 3, 2, 1, 0
+    };
+    private static final int[] HYPER_VOX = {
+            24, -1, 22, -1, -1, 24, -1, 19, 20, -1, 24, -1, 22, -1, 24, -1,
+            -1, 24, -1, 22, 24, -1, 19, -1, 22, -1, 24, -1, 24, 22, -1, 24,
+            24, -1, 24, 22, -1, 20, -1, 24, 22, -1, 24, -1, 24, -1, 22, -1,
+            24, 22, 24, -1, 24, 22, 24, -1, 24, -1, 24, -1, 24, 24, 22, -1
+    };
 
-    private static final int[] MARVEL_ROOT = {0, -1, 0, -1, 0, -1, 3, -1, 5, -1, 5, -1, 7, -1, 6, -1};
-    private static final int[] MARVEL_LEAD = {12, -1, -1, 19, 19, -1, 22, -1, 24, -1, -1, 22, 19, -1, 17, 15};
-    private static final int[] MARVEL_HARM = {16, -1, -1, 12, 15, -1, 17, -1, 19, -1, -1, 17, 14, -1, 12, 10};
+    private static final int[] MARVEL_ROOT = {
+            0, -1, 0, -1, 0, -1, 3, -1, 5, -1, 5, -1, 7, -1, 6, -1,
+            0, -1, 3, -1, 5, -1, 8, -1, 7, -1, 5, -1, 3, -1, 2, -1,
+            0, -1, 0, -1, 4, -1, 7, -1, 5, -1, 8, -1, 10, -1, 7, -1,
+            8, -1, 7, -1, 5, -1, 3, -1, 6, -1, 7, -1, 10, -1, 12, -1
+    };
+    private static final int[] MARVEL_LEAD = {
+            12, -1, -1, 19, 19, -1, 22, -1, 24, -1, -1, 22, 19, -1, 17, 15,
+            12, -1, 15, 19, 24, -1, 22, 19, 20, -1, 19, 17, 15, -1, 14, 12,
+            15, -1, 19, 22, 24, -1, 22, 19, 22, 24, 19, -1, 17, 19, 22, 24,
+            24, 22, 19, 24, 22, 19, 17, 19, 24, -1, 22, 19, 18, 19, 22, 24
+    };
+    private static final int[] MARVEL_HARM = {
+            16, -1, -1, 12, 15, -1, 17, -1, 19, -1, -1, 17, 14, -1, 12, 10,
+            16, -1, 12, 15, 19, -1, 17, 15, 16, -1, 15, 12, 10, -1, 9, 7,
+            12, -1, 15, 17, 19, -1, 17, 15, 17, 19, 15, -1, 12, 15, 17, 19,
+            19, 17, 15, 19, 17, 15, 12, 15, 19, -1, 17, 15, 14, 15, 17, 19
+    };
 
-    private static final int[] PHONK_COW = {15, 15, 18, -1, 15, 12, 15, 19, 18, -1, 15, 12, 14, 15, 12, -1};
-    private static final int[] PHONK_GTR = {0, 0, -1, 0, 3, 0, -1, 0, 6, -1, 5, 3, 0, -1, 2, -1};
+    private static final int[] PHONK_COW = {
+            15, 15, 18, -1, 15, 12, 15, 19, 18, -1, 15, 12, 14, 15, 12, -1,
+            15, 18, 22, -1, 19, 18, 15, 12, 15, 15, 18, 19, 22, 19, 18, 15,
+            12, 15, 18, -1, 22, 18, 15, 19, 24, -1, 22, 19, 18, 15, 12, -1,
+            15, 15, 18, 18, 19, 19, 22, -1, 24, 22, 19, 18, 15, 14, 12, -1
+    };
+    private static final int[] PHONK_GTR = {
+            0, 0, -1, 0, 3, 0, -1, 0, 6, -1, 5, 3, 0, -1, 2, -1,
+            0, 0, 3, 0, 5, 5, -1, 3, 6, 6, 5, 3, 2, -1, 0, -1,
+            0, 0, -1, 3, 5, -1, 6, 7, 6, -1, 5, 3, 0, 0, 2, -1,
+            0, 0, 6, 0, 5, 0, 3, 0, 7, 6, 5, 3, 2, 1, 0, -1
+    };
 
-    private static final int[] VOID_ARP = {12, 18, 19, 24, 18, 13, 19, 22, 11, 17, 23, 18, 12, 18, 15, 21};
-    private static final int[] VOID_SUB = {0, -1, -1, 6, -1, -1, 1, -1, 0, -1, -1, 7, -1, -1, 6, -1};
+    private static final int[] VOID_ARP = {
+            12, 18, 19, 24, 18, 13, 19, 22, 11, 17, 23, 18, 12, 18, 15, 21,
+            13, 19, 24, 18, 15, 21, 22, 17, 12, 18, 23, 19, 11, 17, 18, 24,
+            12, 19, 18, 24, 21, 18, 15, 22, 13, 19, 23, 18, 15, 21, 24, 19,
+            18, 24, 22, 19, 18, 24, 23, 21, 19, 24, 22, 18, 15, 13, 12, 24
+    };
+    private static final int[] VOID_SUB = {
+            0, -1, -1, 6, -1, -1, 1, -1, 0, -1, -1, 7, -1, -1, 6, -1,
+            0, -1, 3, -1, 6, -1, 1, -1, 5, -1, 7, -1, 6, -1, 3, -1,
+            0, -1, 6, -1, 1, -1, 7, -1, 0, -1, 6, -1, 8, -1, 7, -1,
+            6, -1, 5, -1, 3, -1, 1, -1, 0, -1, 6, -1, 7, -1, 6, -1
+    };
 
     private static final int[] HELL_BASS = {
             0, -1, 3, -1, 5, -1, 6, 7, 12, -1, 10, -1, 7, -1, 5, 3,
@@ -211,7 +298,7 @@ final class ExecutionMusic {
         return track;
     }
 
-    /** New 1-tick spatial multi-genre cinematic sound engine for Finishers. */
+    /** New 1-tick spatial multi-genre psycho-pop cinematic sound engine for Finishers. */
     static Track start(FriendNPCsPlugin plugin, Supplier<Location> where, Supplier<Collection<Player>> listeners,
                        Style style, DropStyle dropStyle, float volume) {
         Track track = new Track(plugin, dropStyle, volume, true);
@@ -238,208 +325,259 @@ final class ExecutionMusic {
                 return;
             }
 
+            // Mandatory 40-tick (2.0s) 8-bit GAME OVER psycho-pop arcade intro across every style
+            if (t < 40) {
+                playArcadeIntro(ps, loc, t, volume, track.direct);
+                return;
+            }
+
+            int bt = t - 40;
+            int e = track.energy;
             switch (style) {
-                case PSYCHO_POP -> playPsychoPop(ps, loc, t, volume, track.intense, track.direct);
-                case SCARY_PIANO -> playScaryPiano(ps, loc, t, volume, track.intense, track.direct);
-                case HYPERPOP -> playHyperpop(ps, loc, t, volume, track.intense, track.direct);
-                case MARVEL_CINEMA -> playMarvelCinema(ps, loc, t, volume, track.intense, track.direct);
-                case PHONK_METAL -> playPhonkMetal(ps, loc, t, volume, track.intense, track.direct);
-                case VOID_RIFT -> playVoidRift(ps, loc, t, volume, track.intense, track.direct);
+                case PSYCHO_POP -> playPsychoPop(ps, loc, bt, volume, e, track.direct);
+                case SCARY_PIANO -> playScaryPiano(ps, loc, bt, volume, e, track.direct);
+                case HYPERPOP -> playHyperpop(ps, loc, bt, volume, e, track.direct);
+                case MARVEL_CINEMA -> playMarvelCinema(ps, loc, bt, volume, e, track.direct);
+                case PHONK_METAL -> playPhonkMetal(ps, loc, bt, volume, e, track.direct);
+                case VOID_RIFT -> playVoidRift(ps, loc, bt, volume, e, track.direct);
             }
         }, 0L, 1L);
         track.attach(task);
         return track;
     }
 
-    // ================================================================ 1-tick genre engines
+    // ================================================================ 40-tick arcade intro
 
-    private static void playPsychoPop(Collection<Player> ps, Location loc, int t, float vol, boolean intense, boolean direct) {
-        // Arcade opening sting (first 20 ticks)
+    private static void playArcadeIntro(Collection<Player> ps, Location loc, int t, float vol, boolean direct) {
         if (t < 20) {
             if (t % 2 != 0) return;
             int s = t / 2;
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, INTRO_LEAD[s], 0.9f * vol, s % 2 == 0 ? -2.2 : 2.2, direct);
-            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, INTRO_BASS[s], 0.85f * vol, direct);
-            if (s % 2 == 0) emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.82f, 0.95f * vol, direct);
-            else emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.2f, 0.7f * vol, direct);
-            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_HAT, s % 2 == 0 ? 1.55f : 1.9f, 0.42f * vol, direct);
-            return;
-        }
-        int step = (t - 20) / 2;
-        int i = step & 15;
-        boolean half = ((t - 20) & 1) == 1;
-        // 1-tick micro-ratchet fills during intense mode
-        if (half) {
-            if (intense && (i == 7 || i == 14 || i == 15)) {
-                emitPan(ps, loc, Sound.BLOCK_CHAIN_HIT, 1.75f, 0.42f * vol, i == 14 ? -2.4 : 2.4, direct);
-                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(PSYCHO_LEAD[i] >= 0 ? PSYCHO_LEAD[i] : 24),
-                        0.45f * vol, 2.2, direct);
+            double pan = s % 2 == 0 ? -2.4 : 2.4;
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(INTRO_LEAD[s]), 0.92f * vol, pan, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_PLING, pitch(INTRO_LEAD[s]), 0.55f * vol, -pan, direct);
+            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, INTRO_BASS[s], 0.88f * vol, direct);
+            if (s % 2 == 0) emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.85f, 0.98f * vol, direct);
+            else emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.25f, 0.78f * vol, direct);
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_HAT, s % 2 == 0 ? 1.6f : 1.95f, 0.45f * vol, direct);
+            if (s == 0 || s == 4 || s == 8) {
+                emitRaw(ps, loc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.4f + s * 0.06f, 0.55f * vol, direct);
             }
             return;
         }
-        float pBoost = intense ? 1.15f : 1.0f;
-        if (i == 0 || i == 3 || i == 6 || i == 10 || i == 14) {
-            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.88f, 0.9f * vol * pBoost, direct);
+        // Climbing chromatic psycho-pop circus turnaround + snare ratchet slam into tick 40
+        int sub = t - 20;
+        if (sub >= 14) {
+            // 1-tick frantic ratchet roll on t = 34..39
+            float rPitch = 1.0f + (sub - 14) * 0.16f;
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, rPitch, 0.85f * vol, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(18 + (sub - 14)), 0.75f * vol, sub % 2 == 0 ? -2.6 : 2.6, direct);
+            if (sub == 18) emitRaw(ps, loc, Sound.BLOCK_GLASS_BREAK, 1.6f, 0.55f * vol, direct);
+            return;
         }
-        if (i == 4 || i == 12 || i == 15) {
-            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, i == 15 ? 1.45f : 1.12f, 0.72f * vol * pBoost, direct);
-            emitPan(ps, loc, Sound.BLOCK_CHAIN_HIT, 1.4f, 0.4f * vol, i == 4 ? -2.5 : 2.5, direct);
-        }
-        emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_HAT, i % 2 == 0 ? 1.5f : 1.92f, 0.35f * vol, direct);
+        if (sub % 2 != 0) return;
+        int s = sub / 2;
+        int note = 12 + s * 2;
+        double pan = s % 2 == 0 ? -2.6 : 2.6;
+        emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET, pitch(note), 0.7f * vol, pan, direct);
+        emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, pitch(Math.min(24, note + 3)), 0.58f * vol, -pan, direct);
+        emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(Math.min(24, note)), 0.75f * vol, -pan, direct);
+        emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.78f + s * 0.04f, 0.92f * vol, direct);
+        emitPan(ps, loc, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, Math.min(2.0f, 1.3f + s * 0.1f), 0.35f * vol, pan, direct);
+    }
 
-        // Copper brass circus stabs + chiptune lead + stereo vocal chops
+    // ================================================================ 1-tick 3-tier psycho-pop engines
+
+    private static void playPsychoPop(Collection<Player> ps, Location loc, int bt, float vol, int energy, boolean direct) {
+        int step = bt / 2;
+        int i = step & 63;
+        int bar = i & 15;
+        boolean half = (bt & 1) == 1;
+        if (half) {
+            if (energy >= 1 && (bar == 7 || bar == 14 || bar == 15)) {
+                emitPan(ps, loc, Sound.BLOCK_CHAIN_HIT, 1.8f, 0.45f * vol, bar == 14 ? -2.5 : 2.5, direct);
+                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(PSYCHO_LEAD[i] >= 0 ? PSYCHO_LEAD[i] : 24),
+                        0.48f * vol, 2.3, direct);
+            }
+            if (energy >= 2) {
+                // Overdrive frantic 1-tick bit arpeggio & double-time snare bursts
+                int trill = PSYCHO_LEAD[(i + 2) & 63];
+                if (trill >= 0) emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(Math.min(24, trill + 5)),
+                        0.4f * vol, (bt % 4 == 1) ? -2.8 : 2.8, direct);
+                if (bar == 3 || bar == 11 || bar == 13 || bar == 15) {
+                    emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.55f, 0.6f * vol, direct);
+                }
+            }
+            return;
+        }
+        float boost = energy == 2 ? 1.22f : energy == 1 ? 1.12f : 1.0f;
+        if (bar == 0 || bar == 3 || bar == 6 || bar == 10 || bar == 14 || (energy >= 2 && bar == 12)) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, energy == 2 ? 0.94f : 0.88f, 0.95f * vol * boost, direct);
+            if (energy >= 1 && bar % 8 == 0) emitRaw(ps, loc, Sound.BLOCK_HEAVY_CORE_HIT, 0.62f, 0.55f * vol, direct);
+        }
+        if (bar == 4 || bar == 12 || bar == 15) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, bar == 15 ? 1.5f : 1.15f, 0.78f * vol * boost, direct);
+            emitPan(ps, loc, Sound.BLOCK_CHAIN_HIT, 1.45f, 0.44f * vol, bar == 4 ? -2.6 : 2.6, direct);
+        }
+        emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_HAT, bar % 2 == 0 ? 1.55f : 1.95f, 0.38f * vol, direct);
+
         if (PSYCHO_CHORD[i] >= 0) {
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET, pitch(PSYCHO_CHORD[i] + 12), 0.58f * vol, -2.5, direct);
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, pitch(PSYCHO_CHORD[i] + 12), 0.5f * vol, 2.5, direct);
-            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, PSYCHO_CHORD[i], 0.88f * vol, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET, pitch(PSYCHO_CHORD[i] + 12), 0.62f * vol, -2.5, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, pitch(PSYCHO_CHORD[i] + 12), 0.54f * vol, 2.5, direct);
+            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, PSYCHO_CHORD[i], 0.92f * vol, direct);
         }
         if (PSYCHO_LEAD[i] >= 0) {
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(PSYCHO_LEAD[i]), 0.68f * vol, i % 2 == 0 ? -2.0 : 2.0, direct);
-            if (intense) {
-                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET, pitch(PSYCHO_LEAD[i]), 0.42f * vol, 2.0, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(PSYCHO_LEAD[i]), 0.72f * vol, i % 2 == 0 ? -2.2 : 2.2, direct);
+            if (energy >= 1) {
+                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET, pitch(PSYCHO_LEAD[i]), 0.48f * vol, 2.2, direct);
+            }
+            if (energy >= 2) {
+                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_PLING, pitch(Math.min(24, PSYCHO_LEAD[i] + 12)), 0.48f * vol, -2.5, direct);
             }
         }
-        if (i == 3 || i == 7 || i == 11 || i == 15) {
-            double pan = i % 8 == 3 ? -2.8 : 2.8;
-            emitPan(ps, loc, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, i == 15 ? 1.85f : 1.5f, 0.35f * vol, pan, direct);
-            emitPan(ps, loc, Sound.BLOCK_AMETHYST_BLOCK_CHIME, pitch(i == 15 ? 24 : 19), 0.48f * vol, -pan, direct);
+        if (PSYCHO_VOX[i] >= 0) {
+            double pan = i % 8 < 4 ? -2.8 : 2.8;
+            emitPan(ps, loc, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, energy >= 2 ? 1.95f : 1.6f, 0.38f * vol, pan, direct);
+            emitPan(ps, loc, Sound.BLOCK_AMETHYST_BLOCK_CHIME, pitch(PSYCHO_VOX[i]), 0.52f * vol, -pan, direct);
+            if (bar == 15 || (energy >= 2 && bar == 7)) {
+                emitPan(ps, loc, Sound.ENTITY_VILLAGER_YES, energy >= 2 ? 1.95f : 1.75f, 0.36f * vol, pan, direct);
+            }
         }
     }
 
-    private static void playScaryPiano(Collection<Player> ps, Location loc, int t, float vol, boolean intense, boolean direct) {
-        // Slow rubato spacing: every 6 ticks (5 when intense), eerie pauses on beats 8 & 15
-        int pace = intense ? 5 : 6;
-        if (t % pace != 0) {
-            // Heartbeat echo & creaking wood foley on off-ticks
-            if (t % (pace * 2) == 2 && intense) {
-                emitRaw(ps, loc, Sound.ENTITY_WARDEN_HEARTBEAT, 0.9f, 0.7f * vol, direct);
+    private static void playScaryPiano(Collection<Player> ps, Location loc, int bt, float vol, int energy, boolean direct) {
+        // Manic Flohwalzer circus bounce: 3-tick base accelerating to 2-tick hammering in energy >= 1
+        int pace = energy >= 1 ? 2 : 3;
+        if (bt % pace != 0) {
+            if (energy >= 2 && bt % 2 == 1) {
+                int n = PIANO_R[(bt / pace) & 63];
+                if (n >= 0) emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, pitch(n) * 1.015f, 0.45f * vol, 2.8, direct);
             }
             return;
         }
-        int step = t / pace;
-        int i = step & 15;
-        if (step == 0 || (intense && i == 0 && step % 32 == 0)) {
-            emitRaw(ps, loc, Sound.AMBIENT_CAVE, 0.62f, 0.6f * vol, direct);
+        int step = bt / pace;
+        int i = step & 63;
+        int bar = i & 15;
+        if (step == 0 || (energy >= 1 && i == 0 && step % 64 == 0)) {
+            emitRaw(ps, loc, Sound.AMBIENT_CAVE, 0.65f, 0.55f * vol, direct);
         }
-        // Stereo-detuned haunted grand piano
+        // Driving psycho-pop breakbeat underneath the haunted grand piano
+        if (bar == 0 || bar == 6 || bar == 10 || (energy >= 2 && bar == 14)) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.85f, 0.82f * vol, direct);
+        }
+        if (bar == 4 || bar == 12 || (energy >= 1 && bar == 15)) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, bar == 15 ? 1.45f : 1.1f, 0.68f * vol, direct);
+        }
+        emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_HAT, bar % 2 == 0 ? 1.55f : 1.9f, 0.34f * vol, direct);
+
+        // Detuned manic stereo piano
         if (PIANO_L[i] >= 0) {
             float p = pitch(PIANO_L[i]);
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_HARP, p, 0.85f * vol, -2.6, direct);
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_HARP, p * 0.975f, 0.72f * vol, 2.6, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_HARP, p, 0.88f * vol, -2.6, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_HARP, p * (energy >= 2 ? 0.96f : 0.978f), 0.74f * vol, 2.6, direct);
         }
         if (PIANO_R[i] >= 0) {
             float p = pitch(PIANO_R[i]);
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, p, 0.55f * vol, 2.8, direct);
-            if (intense) {
-                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_HARP, p * 1.02f, 0.45f * vol, -2.8, direct);
-            }
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_IRON_XYLOPHONE, p, 0.62f * vol, 2.8, direct);
+            if (energy >= 1) emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, p, 0.42f * vol, -2.4, direct);
+            if (energy >= 2) emitPan(ps, loc, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, 1.9f, 0.35f * vol, -2.8, direct);
         }
         if (PIANO_B[i] >= 0) {
             emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, PIANO_B[i], 0.92f * vol, direct);
-            emitRaw(ps, loc, Sound.ENTITY_WARDEN_HEARTBEAT, intense ? 1.15f : 0.85f, 0.85f * vol, direct);
+            if (bar == 0 || bar == 8) emitRaw(ps, loc, Sound.ENTITY_WARDEN_HEARTBEAT, energy >= 2 ? 1.2f : 0.9f, 0.8f * vol, direct);
         }
-        if (i == 4 || i == 11) {
-            emitPan(ps, loc, Sound.ENTITY_CREAKING_TWITCH, 0.85f, 0.45f * vol, i == 4 ? -2.8 : 2.8, direct);
+        if (bar == 4 || bar == 11) {
+            emitPan(ps, loc, Sound.ENTITY_CREAKING_TWITCH, 0.9f, 0.42f * vol, bar == 4 ? -2.8 : 2.8, direct);
         }
-        if (i == 7 || i == 14) {
-            emitPan(ps, loc, Sound.BLOCK_SCULK_SENSOR_CLICKING, 1.3f, 0.45f * vol, i == 7 ? 2.6 : -2.6, direct);
+        if (bar == 7 || bar == 14) {
+            emitPan(ps, loc, Sound.BLOCK_SCULK_SENSOR_CLICKING, 1.35f, 0.42f * vol, bar == 7 ? 2.6 : -2.6, direct);
         }
-        if (intense && i == 12) {
-            emitRaw(ps, loc, Sound.BLOCK_SCULK_SHRIEKER_SHRIEK, 0.68f, 0.36f * vol, direct);
+        if (energy >= 2 && bar == 12) {
+            emitRaw(ps, loc, Sound.BLOCK_SCULK_SHRIEKER_SHRIEK, 0.75f, 0.38f * vol, direct);
         }
     }
 
-    private static void playHyperpop(Collection<Player> ps, Location loc, int t, float vol, boolean intense, boolean direct) {
-        int step = t / 2;
-        int i = step & 15;
-        boolean odd = (t & 1) == 1;
-
-        // 1-tick chaotic bit-stutter bursts on fills & climax
+    private static void playHyperpop(Collection<Player> ps, Location loc, int bt, float vol, int energy, boolean direct) {
+        int step = bt / 2;
+        int i = step & 63;
+        int bar = i & 15;
+        boolean odd = (bt & 1) == 1;
         if (odd) {
-            if (i == 7 || i == 15 || (intense && (i == 3 || i == 11 || i == 14))) {
+            if (bar == 7 || bar == 15 || (energy >= 1 && (bar == 3 || bar == 11 || bar == 14)) || energy >= 2) {
                 int n = HYPER_ARP[i];
-                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(n) * 1.01f, 0.5f * vol, i % 4 == 3 ? 2.8 : -2.8, direct);
-                emitPan(ps, loc, Sound.BLOCK_GLASS_BREAK, 1.95f, 0.14f * vol, -2.6, direct);
+                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(n) * (energy >= 2 ? 1.02f : 1.01f),
+                        (energy >= 2 ? 0.56f : 0.48f) * vol, i % 4 == 3 ? 2.8 : -2.8, direct);
+                if (energy >= 1 && (bar == 7 || bar == 15 || energy >= 2 && bar % 4 == 3)) {
+                    emitPan(ps, loc, Sound.BLOCK_GLASS_BREAK, 1.95f, 0.18f * vol, -2.6, direct);
+                }
             }
             return;
         }
-        float pBoost = intense ? 1.15f : 1.0f;
-        // Sub-heavy 808 kicks
-        if (i == 0 || i == 3 || i == 6 || i == 9 || i == 12 || (intense && i == 14)) {
-            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.55f, 1.0f * vol * pBoost, direct);
-            emitRaw(ps, loc, Sound.BLOCK_HEAVY_CORE_HIT, 0.55f, 0.65f * vol * pBoost, direct);
+        float boost = energy == 2 ? 1.2f : energy == 1 ? 1.12f : 1.0f;
+        if (bar == 0 || bar == 3 || bar == 6 || bar == 9 || bar == 12 || (energy >= 1 && bar == 14)) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.56f, 1.0f * vol * boost, direct);
+            emitRaw(ps, loc, Sound.BLOCK_HEAVY_CORE_HIT, 0.56f, 0.68f * vol * boost, direct);
         }
-        // Metallic glass-shatter hyperpop snares
-        if (i == 4 || i == 12 || (intense && i == 15)) {
-            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.45f, 0.72f * vol * pBoost, direct);
-            emitPan(ps, loc, Sound.BLOCK_GLASS_BREAK, 1.85f, 0.24f * vol * pBoost, -2.6, direct);
-            emitPan(ps, loc, Sound.BLOCK_METAL_HIT, 1.75f, 0.36f * vol * pBoost, 2.6, direct);
+        if (bar == 4 || bar == 12 || (energy >= 1 && bar == 15)) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.5f, 0.78f * vol * boost, direct);
+            emitPan(ps, loc, Sound.BLOCK_GLASS_BREAK, 1.88f, 0.28f * vol * boost, -2.6, direct);
+            emitPan(ps, loc, Sound.BLOCK_METAL_HIT, 1.8f, 0.4f * vol * boost, 2.6, direct);
         }
-        // Detuned L/R supersaw
         int lead = HYPER_ARP[i];
         if (lead >= 0) {
             float p = pitch(lead);
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, p * 0.992f, 0.66f * vol, -2.8, direct);
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, p * 1.008f, 0.66f * vol, 2.8, direct);
-            if (i % 2 == 0) {
-                emitPan(ps, loc, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, p, 0.42f * vol, (i % 4 == 0) ? -2.2 : 2.2, direct);
-            }
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, p * 0.992f, 0.68f * vol, -2.8, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, p * 1.008f, 0.68f * vol, 2.8, direct);
+            if (bar % 2 == 0) emitPan(ps, loc, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, p, 0.45f * vol, (bar % 4 == 0) ? -2.2 : 2.2, direct);
+            if (bar % 4 == 2) emitPan(ps, loc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, Math.min(2.0f, p * 1.1f), 0.3f * vol, 2.5, direct);
         }
-        if (HYPER_BASS[i] >= 0) {
-            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, HYPER_BASS[i], 0.95f * vol, direct);
-        }
+        if (HYPER_BASS[i] >= 0) emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, HYPER_BASS[i], 0.96f * vol, direct);
         if (HYPER_VOX[i] >= 0) {
             emitPan(ps, loc, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, Math.min(2.0f, pitch(HYPER_VOX[i])),
-                    0.42f * vol, i % 4 == 0 ? 2.8 : -2.8, direct);
+                    (energy >= 2 ? 0.5f : 0.42f) * vol, bar % 4 == 0 ? 2.8 : -2.8, direct);
         }
     }
 
-    private static void playMarvelCinema(Collection<Player> ps, Location loc, int t, float vol, boolean intense, boolean direct) {
-        if (t % 3 != 0) {
-            if (intense && t % 3 == 1 && (t / 3) % 4 == 3) {
-                emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.72f, 0.55f * vol, direct);
+    private static void playMarvelCinema(Collection<Player> ps, Location loc, int bt, float vol, int energy, boolean direct) {
+        int step = bt / 2;
+        int i = step & 63;
+        int bar = i & 15;
+        boolean odd = (bt & 1) == 1;
+        if (odd) {
+            if (energy >= 2 || (energy >= 1 && bar >= 12)) {
+                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(MARVEL_LEAD[i] >= 0 ? MARVEL_LEAD[i] : 24),
+                        0.42f * vol, (bt % 4 == 1) ? -2.6 : 2.6, direct);
+                if (bar == 15) emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.35f, 0.6f * vol, direct);
             }
             return;
         }
-        int step = t / 3;
-        int i = step & 15;
-        float pBoost = intense ? 1.15f : 1.0f;
-
-        // Epic section-start horn BRAAAM
-        if (i == 0 && step % 32 == 0) {
+        float boost = energy == 2 ? 1.2f : energy == 1 ? 1.12f : 1.0f;
+        if (bar == 0 && (i == 0 || i == 32)) {
             emitRaw(ps, loc, Sound.ITEM_GOAT_HORN_SOUND_2, 0.62f, 0.65f * vol, direct);
             emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.5f, 0.8f * vol, -2.5, direct);
             emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED, 0.5f, 0.8f * vol, 2.5, direct);
-        } else if (i == 0 && step % 16 == 0) {
-            emitRaw(ps, loc, Sound.ITEM_GOAT_HORN_SOUND_5, 0.7f, 0.5f * vol, direct);
+        } else if (bar == 0 && i == 48) {
+            emitRaw(ps, loc, Sound.ITEM_GOAT_HORN_SOUND_5, 0.72f, 0.55f * vol, direct);
         }
+        if (bar == 0 || bar == 2 || bar == 5 || bar == 8 || bar == 10 || bar == 13 || bar == 14) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, bar % 8 == 0 ? 0.65f : 0.88f, 0.94f * vol * boost, direct);
+            emitRaw(ps, loc, Sound.BLOCK_HEAVY_CORE_HIT, 0.72f, 0.56f * vol * boost, direct);
+        }
+        if (bar == 0 || bar == 8) emitRaw(ps, loc, Sound.BLOCK_ANVIL_LAND, 0.52f, 0.36f * vol * boost, direct);
+        if (bar == 4 || bar == 12 || bar == 15) emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.0f, 0.7f * vol * boost, direct);
+        emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_HAT, bar % 2 == 0 ? 1.5f : 1.9f, 0.32f * vol, direct);
+        if (bar == 14) emitRaw(ps, loc, Sound.ENTITY_BREEZE_INHALE, 1.15f, 0.48f * vol, direct);
 
-        // War-drum taiko ostinato
-        if (i == 0 || i == 2 || i == 5 || i == 8 || i == 10 || i == 13 || i == 14) {
-            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, i % 8 == 0 ? 0.65f : 0.85f, 0.92f * vol * pBoost, direct);
-            emitRaw(ps, loc, Sound.BLOCK_HEAVY_CORE_HIT, 0.7f, 0.55f * vol * pBoost, direct);
-        }
-        if (i == 0 || i == 8) {
-            emitRaw(ps, loc, Sound.BLOCK_ANVIL_LAND, 0.5f, 0.35f * vol * pBoost, direct);
-        }
-        if (i == 12 || i == 15) {
-            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 0.95f, 0.65f * vol * pBoost, direct);
-        }
-        if (i == 14) {
-            emitRaw(ps, loc, Sound.ENTITY_BREEZE_INHALE, 1.1f, 0.5f * vol, direct);
-        }
-
-        // Stacked copper brass chords & soaring melody
         if (MARVEL_ROOT[i] >= 0) {
             float p = pitch(MARVEL_ROOT[i]);
             emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, MARVEL_ROOT[i], 0.72f * vol, direct);
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED, p, 0.6f * vol, -2.6, direct);
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED, pitch(MARVEL_ROOT[i] + 7), 0.52f * vol, 2.6, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED, p, 0.62f * vol, -2.6, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET_EXPOSED, pitch(Math.min(24, MARVEL_ROOT[i] + 7)), 0.54f * vol, 2.6, direct);
         }
         if (MARVEL_LEAD[i] >= 0) {
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET, pitch(MARVEL_LEAD[i]), 0.8f * vol, -1.8, direct);
-            if (intense) {
-                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET, pitch(Math.min(24, MARVEL_LEAD[i] + 12)), 0.5f * vol, 2.2, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET, pitch(MARVEL_LEAD[i]), 0.82f * vol, -1.8, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(MARVEL_LEAD[i]), 0.44f * vol, 2.2, direct);
+            if (energy >= 1) {
+                emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_TRUMPET, pitch(Math.min(24, MARVEL_LEAD[i] + 12)), 0.55f * vol, 2.2, direct);
             }
         }
         if (MARVEL_HARM[i] >= 0) {
@@ -447,85 +585,88 @@ final class ExecutionMusic {
         }
     }
 
-    private static void playPhonkMetal(Collection<Player> ps, Location loc, int t, float vol, boolean intense, boolean direct) {
-        if (t % 2 != 0) {
-            if (intense && ((t / 2) & 15) >= 12) {
-                emitPan(ps, loc, Sound.BLOCK_CHAIN_HIT, 1.8f, 0.38f * vol, (t % 4 == 1) ? -2.4 : 2.4, direct);
+    private static void playPhonkMetal(Collection<Player> ps, Location loc, int bt, float vol, int energy, boolean direct) {
+        int step = bt / 2;
+        int i = step & 63;
+        int bar = i & 15;
+        boolean odd = (bt & 1) == 1;
+        if (odd) {
+            if (energy >= 1 && (bar >= 12 || energy >= 2 && bar % 2 == 1)) {
+                emitPan(ps, loc, Sound.BLOCK_CHAIN_HIT, 1.85f, 0.42f * vol, (bt % 4 == 1) ? -2.4 : 2.4, direct);
+                if (energy >= 2) {
+                    emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_COW_BELL, pitch(PHONK_COW[i] >= 0 ? PHONK_COW[i] : 18),
+                            0.52f * vol, 2.2, direct);
+                }
             }
             return;
         }
-        int step = t / 2;
-        int i = step & 15;
-        float pBoost = intense ? 1.15f : 1.0f;
+        float boost = energy == 2 ? 1.22f : energy == 1 ? 1.12f : 1.0f;
+        if (bar == 0 || bar == 2 || bar == 6 || bar == 8 || bar == 10 || (energy >= 1 && bar == 14)) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.58f, 1.0f * vol * boost, direct);
+            emitRaw(ps, loc, Sound.BLOCK_HEAVY_CORE_HIT, 0.52f, 0.65f * vol * boost, direct);
+        }
+        if (bar == 4 || bar == 12 || (energy >= 2 && bar == 15)) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, bar == 15 ? 1.45f : 1.25f, 0.8f * vol * boost, direct);
+        }
+        if (bar == 0 || bar == 8) emitRaw(ps, loc, Sound.BLOCK_ANVIL_LAND, bar == 0 ? 0.52f : 0.62f, 0.5f * vol * boost, direct);
+        emitPan(ps, loc, Sound.BLOCK_CHAIN_HIT, bar % 2 == 0 ? 1.55f : 1.9f, 0.4f * vol, bar % 2 == 0 ? -2.5 : 2.5, direct);
 
-        // Heavy 808 kick + chain hats + anvil downbeat
-        if (i == 0 || i == 2 || i == 6 || i == 8 || i == 10 || (intense && i == 14)) {
-            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.58f, 1.0f * vol * pBoost, direct);
-            emitRaw(ps, loc, Sound.BLOCK_HEAVY_CORE_HIT, 0.52f, 0.62f * vol * pBoost, direct);
-        }
-        if (i == 4 || i == 12) {
-            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.25f, 0.78f * vol * pBoost, direct);
-        }
-        if (i == 0 || i == 8) {
-            emitRaw(ps, loc, Sound.BLOCK_ANVIL_LAND, i == 0 ? 0.52f : 0.62f, 0.48f * vol * pBoost, direct);
-        }
-        emitPan(ps, loc, Sound.BLOCK_CHAIN_HIT, i % 2 == 0 ? 1.55f : 1.9f, 0.38f * vol, i % 2 == 0 ? -2.5 : 2.5, direct);
-
-        // Low distorted fifth power chords
         if (PHONK_GTR[i] >= 0) {
             int root = PHONK_GTR[i];
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_GUITAR, pitch(root), 0.92f * vol, -2.6, direct);
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_GUITAR, pitch(root + 7), 0.78f * vol, 2.6, direct);
-            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, root, 0.58f * vol, direct);
-            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, root, 0.92f * vol, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_GUITAR, pitch(root), 0.94f * vol, -2.6, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_GUITAR, pitch(root + 7), 0.8f * vol, 2.6, direct);
+            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, root, 0.6f * vol, direct);
+            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, root, 0.94f * vol, direct);
         }
-        // Crisp phonk cowbell lead
         if (PHONK_COW[i] >= 0) {
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_COW_BELL, pitch(PHONK_COW[i]), (intense ? 0.85f : 0.72f) * vol,
-                    i % 2 == 0 ? 1.8 : -1.8, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_COW_BELL, pitch(PHONK_COW[i]), (energy >= 1 ? 0.88f : 0.74f) * vol,
+                    bar % 2 == 0 ? 1.8 : -1.8, direct);
+            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(PHONK_COW[i]), 0.48f * vol, bar % 2 == 0 ? -2.1 : 2.1, direct);
+            if (energy >= 1 && (bar == 7 || bar == 15)) {
+                emitPan(ps, loc, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, energy >= 2 ? 1.95f : 1.65f, 0.36f * vol, -2.7, direct);
+            }
         }
-        // Industrial grindstone scrape on turnaround
-        if (i == 15) {
-            emitRaw(ps, loc, Sound.BLOCK_GRINDSTONE_USE, 0.75f, 0.48f * vol, direct);
-        }
+        if (bar == 15) emitRaw(ps, loc, Sound.BLOCK_GRINDSTONE_USE, 0.75f, 0.5f * vol, direct);
     }
 
-    private static void playVoidRift(Collection<Player> ps, Location loc, int t, float vol, boolean intense, boolean direct) {
-        if (t % 3 != 0) {
-            if (intense && t % 3 == 1) {
-                emitPan(ps, loc, Sound.BLOCK_AMETHYST_BLOCK_CHIME, pitch(VOID_ARP[(t / 3) & 15]),
-                        0.32f * vol, (t % 2 == 0) ? -2.8 : 2.8, direct);
+    private static void playVoidRift(Collection<Player> ps, Location loc, int bt, float vol, int energy, boolean direct) {
+        int step = bt / 2;
+        int i = step & 63;
+        int bar = i & 15;
+        boolean odd = (bt & 1) == 1;
+        if (odd) {
+            if (energy >= 1 && (bar % 2 == 1 || energy >= 2)) {
+                emitPan(ps, loc, Sound.BLOCK_AMETHYST_BLOCK_CHIME, pitch(VOID_ARP[i]),
+                        (energy >= 2 ? 0.45f : 0.35f) * vol, (bt % 4 == 1) ? -2.8 : 2.8, direct);
             }
             return;
         }
-        int step = t / 3;
-        int i = step & 15;
+        if (bar == 0 && (i == 0 || i == 32)) {
+            emitRaw(ps, loc, Sound.BLOCK_CONDUIT_ACTIVATE, 0.85f, 0.62f * vol, direct);
+            emitRaw(ps, loc, Sound.BLOCK_BEACON_AMBIENT, 0.75f, 0.52f * vol, direct);
+        }
+        // Driving psycho-pop breakbeat + warped sub
+        if (bar == 0 || bar == 3 || bar == 6 || bar == 10 || (energy >= 2 && bar == 14)) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.82f, 0.86f * vol, direct);
+        }
+        if (bar == 4 || bar == 12 || (energy >= 1 && bar == 15)) {
+            emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_SNARE, 1.32f, 0.68f * vol, direct);
+        }
+        emitRaw(ps, loc, Sound.BLOCK_NOTE_BLOCK_HAT, bar % 2 == 0 ? 1.5f : 1.95f, 0.32f * vol, direct);
 
-        if (i == 0 && step % 32 == 0) {
-            emitRaw(ps, loc, Sound.BLOCK_CONDUIT_ACTIVATE, 0.85f, 0.65f * vol, direct);
-            emitRaw(ps, loc, Sound.BLOCK_BEACON_AMBIENT, 0.75f, 0.55f * vol, direct);
-        }
-        // Deep sub pulse
         if (VOID_SUB[i] >= 0) {
-            emitRaw(ps, loc, Sound.ENTITY_WARDEN_HEARTBEAT, intense ? 1.1f : 0.75f, 0.9f * vol, direct);
-            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, VOID_SUB[i], 0.88f * vol, direct);
+            emitRaw(ps, loc, Sound.ENTITY_WARDEN_HEARTBEAT, energy >= 2 ? 1.15f : 0.8f, 0.85f * vol, direct);
+            emit(ps, loc, Sound.BLOCK_NOTE_BLOCK_BASS, VOID_SUB[i], 0.9f * vol, direct);
         }
-        // Shimmering stereo rift arps + tritone bell
         int note = VOID_ARP[i];
-        emitPan(ps, loc, Sound.BLOCK_AMETHYST_BLOCK_CHIME, pitch(note), 0.62f * vol, (i % 2 == 0) ? -2.7 : 2.7, direct);
-        if (i % 2 == 0) {
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_CHIME, pitch(note), 0.52f * vol, (i % 4 == 0) ? 2.7 : -2.7, direct);
-        }
-        if (i == 0 || i == 6 || i == 11) {
-            emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BELL, pitch(i == 6 ? 18 : 12), 0.58f * vol, i == 6 ? 2.6 : -2.6, direct);
-        }
-        // Warped anchor & shulker glitches
-        if (i == 4 || i == 12) {
-            emitPan(ps, loc, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.85f + (i == 12 ? 0.3f : 0f), 0.38f * vol,
-                    i == 4 ? -2.4 : 2.4, direct);
-        }
-        if (i == 7 || (intense && i == 15)) {
-            emitPan(ps, loc, Sound.ENTITY_SHULKER_TELEPORT, 1.3f, 0.48f * vol, i == 7 ? 2.8 : -2.8, direct);
+        emitPan(ps, loc, Sound.BLOCK_AMETHYST_BLOCK_CHIME, pitch(note), 0.62f * vol, (bar % 2 == 0) ? -2.7 : 2.7, direct);
+        emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BIT, pitch(note), 0.45f * vol, (bar % 2 == 0) ? 2.5 : -2.5, direct);
+        if (bar % 2 == 0) emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_CHIME, pitch(note), 0.52f * vol, (bar % 4 == 0) ? 2.7 : -2.7, direct);
+        if (bar == 0 || bar == 6 || bar == 11) emitPan(ps, loc, Sound.BLOCK_NOTE_BLOCK_BELL, pitch(bar == 6 ? 18 : 12), 0.58f * vol, bar == 6 ? 2.6 : -2.6, direct);
+        if (bar == 4 || bar == 12) emitPan(ps, loc, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.85f + (bar == 12 ? 0.3f : 0f), 0.4f * vol, bar == 4 ? -2.4 : 2.4, direct);
+        if (bar == 7 || (energy >= 1 && bar == 15)) {
+            emitPan(ps, loc, Sound.ENTITY_SHULKER_TELEPORT, 1.35f, 0.5f * vol, bar == 7 ? 2.8 : -2.8, direct);
+            emitPan(ps, loc, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, 1.85f, 0.32f * vol, bar == 7 ? -2.6 : 2.6, direct);
         }
     }
 
@@ -591,6 +732,30 @@ final class ExecutionMusic {
                 emitRaw(ps, at, Sound.BLOCK_HONEY_BLOCK_FALL, 0.75f, 1.0f * vol, direct);
                 emitRaw(ps, at, Sound.BLOCK_BEEHIVE_DRIP, 1.0f, 0.9f * vol, direct);
                 emitRaw(ps, at, Sound.ENTITY_BEE_LOOP_AGGRESSIVE, 1.1f, 0.65f * vol, direct);
+            }
+            case "button" -> {
+                emitRaw(ps, at, Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.75f, 1.0f * vol, direct);
+                emitRaw(ps, at, Sound.BLOCK_ANVIL_LAND, 0.55f, 0.75f * vol, direct);
+                emitRaw(ps, at, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.85f, 0.75f * vol, direct);
+                emitRaw(ps, at, Sound.BLOCK_NOTE_BLOCK_BIT, 2.0f, 0.85f * vol, direct);
+                emitRaw(ps, at, Sound.BLOCK_BELL_RESONATE, 1.6f, 0.65f * vol, direct);
+            }
+            case "confetti" -> {
+                emitRaw(ps, at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1.35f, 0.9f * vol, direct);
+                emitRaw(ps, at, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.9f, 0.7f * vol, direct);
+                emitPan(ps, at, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, 1.85f, 0.55f * vol, -2.5, direct);
+                emitPan(ps, at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.75f, 0.75f * vol, 2.5, direct);
+            }
+            case "buzzer" -> {
+                emitPan(ps, at, Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.55f, 1.0f * vol, -2.4, direct);
+                emitPan(ps, at, Sound.BLOCK_NOTE_BLOCK_BIT, 0.55f, 0.95f * vol, 2.4, direct);
+                emitRaw(ps, at, Sound.BLOCK_NOTE_BLOCK_TRUMPET_OXIDIZED, 0.52f, 0.9f * vol, direct);
+                emitRaw(ps, at, Sound.ENTITY_VILLAGER_YES, 0.6f, 0.85f * vol, direct);
+            }
+            case "cheer" -> {
+                emitRaw(ps, at, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.55f, 0.8f * vol, direct);
+                emitPan(ps, at, Sound.BLOCK_NOTE_BLOCK_BELL, 1.8f, 0.75f * vol, -2.4, direct);
+                emitPan(ps, at, Sound.ENTITY_ALLAY_AMBIENT_WITH_ITEM, 1.95f, 0.55f * vol, 2.4, direct);
             }
             default -> emitRaw(ps, at, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 0.8f * vol, direct);
         }
