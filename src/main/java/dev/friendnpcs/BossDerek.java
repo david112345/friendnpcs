@@ -18,21 +18,23 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Derek, the Player. Cologne sprays, Mustang charges straight across the arena, and girlfriends.
- * Phase 2: hearts that fly out and come back, and three charges in a row. Phase 3: everyone's mad
- * at Derek, and while two or more girlfriends are around he hides behind them (shielded), and
- * spins a cross of breakup texts (beams).
+ * Derek, the Player. He never stops driving. Chains of charges, each one leaving a strip of fire behind, broken
+ * up by hot laps round the arena trailing cologne that hunts you, and burnouts that spin off into twisters.
+ * Phase 2 charges five times in a row. Phase 3 the lights go out: he's gone, then he's right next to you.
+ * While two or more girlfriends are around he hides behind them.
  */
 final class BossDerek extends BossFight {
 
     private static final Color PURPLE = Color.fromRGB(0x7A4BD0), RED = Color.fromRGB(0xFF2040), PINK = Color.fromRGB(0xFF80C0);
 
-    private Location chargeTo;
+    private final Dive dive = new Dive();
+    private double lap;
 
     BossDerek(FriendNPCsPlugin plugin, Bosses bosses, Friend friend, Location center, double radius, UUID starter) {
         super(plugin, bosses, friend, center, radius, starter);
         scale = 1.75;
         contactDamage = 9;
+        faceTravel = true;
     }
 
     @Override
@@ -57,17 +59,26 @@ final class BossDerek extends BossFight {
 
     @Override
     List<Move> moves() {
-        List<Move> m = new ArrayList<>(List.of(
-                new Move("cologne", 60, 3), new Move("mustang", 50, 2), new Move("call", 30, 1)));
-        if (phase >= 2) {
-            m.add(new Move("heartbreak", 90, 2));
-            m.add(new Move("mustang3", 130, 2));
-        }
-        if (phase >= 3) {
-            m.add(new Move("breakup", 130, 2));
-            m.add(new Move("call", 30, 2));
-        }
-        return m;
+        if (phase == 1) return List.of(new Move("charge", 31 * 3, 1), new Move("laps", 80, 1), new Move("charge", 31 * 3, 1),
+                new Move("burnout", 55, 1), new Move("call", 25, 1));
+        if (phase == 2) return List.of(new Move("charge", 25 * 5, 1), new Move("heartbreak", 80, 1), new Move("charge", 25 * 5, 1),
+                new Move("burnout", 55, 1), new Move("laps", 90, 1), new Move("call", 25, 1));
+        return List.of(new Move("lights", 20 * 7, 1), new Move("breakup", 130, 1), new Move("lights", 20 * 7, 1),
+                new Move("burnout", 50, 1), new Move("call", 25, 1));
+    }
+
+    /** He doesn't hover. He drives round you. */
+    @Override
+    void hoverNear(LivingEntity tg, double dist, double height, double speed) {
+        lap += 0.075;
+        Location l = tg.getLocation().add(Math.cos(lap) * 9, 0, Math.sin(lap) * 9);
+        l.setY(Math.max(floorY + 0.4, l.getY() + 0.6));
+        drift(l, 0.95);
+    }
+
+    @Override
+    int restTicks() {
+        return phase == 1 ? 22 : phase == 2 ? 14 : 8;
     }
 
     @Override
@@ -75,31 +86,12 @@ final class BossDerek extends BossFight {
         LivingEntity tg = target();
         if (tg == null) return;
         switch (move) {
-            case "cologne" -> {
-                hoverNear(tg, 3.5, 1.2, 0.2);
-                if (at == 0) say(pick("*spray spray spray spray*", "smell that? that's confidence", "this one's called Rizz"));
-                if (at > 8 && at % 3 == 0) {
-                    LivingEntity ct = pickTarget(at / 12);
-                    if (ct == null) ct = tg;
-                    Location from = chest();
-                    Vector dir = aim(from, ct, 0.5, false);
-                    for (int i = 0; i < 3; i++) {
-                        Vector v = dir.clone().rotateAroundY(Math.toRadians(rng().nextDouble(-28, 28)));
-                        v.setY(v.getY() + rng().nextDouble(-0.05, 0.05));
-                        Shot s = shoot(from, v, 4, "amethyst_shard", 0.45);
-                        s.life = 22;
-                    }
-                    w.spawnParticle(Particle.DUST, from, 8, 0.4, 0.3, 0.4, 0, new Particle.DustOptions(PURPLE, 1.5f));
-                    if (at % 6 == 0) sound(Sound.BLOCK_FIRE_EXTINGUISH, 1f, 2f);
-                }
-            }
-            case "mustang" -> charge(tg, at, true);
-            case "mustang3" -> {
-                LivingEntity dt = pickTarget(at / 43);
-                charge(dt != null ? dt : tg, at % 43, at == 0);
-            }
+            case "charge" -> charge(at, phase == 1 ? 31 : 25);
+            case "lights" -> lightsOut(at);
+            case "laps" -> laps(at);
+            case "burnout" -> burnout(at);
             case "call" -> {
-                hoverNear(tg, 7, 3, 0.15);
+                hoverNear(tg, 9, 2, 0);
                 if (at == 0) {
                     int cap = phase == 3 ? 5 : 3;
                     int n = Math.min(phase == 3 ? 3 : 2, cap - addsAlive(Vex.class));
@@ -158,29 +150,115 @@ final class BossDerek extends BossFight {
         }
     }
 
-    /** Back off to the edge, warn, then floor it across the whole arena. */
-    private void charge(LivingEntity tg, int a, boolean first) {
-        if (a == 0) {
-            if (first) say(pick("NOBODY touches the Mustang", "0 to 60 in you", "*revs*"));
-            Location start = edgeOpposite(tg.getLocation(), pos);
-            pos = start.clone();
-            w.spawnParticle(Particle.LARGE_SMOKE, pos, 20, 0.5, 0.5, 0.5, 0.02);
-            Vector d = tg.getLocation().toVector().subtract(pos.toVector()).setY(0);
-            if (d.lengthSquared() < 0.01) d = new Vector(1, 0, 0);
-            chargeTo = pos.clone().add(d.normalize().multiply(radius * 2 - 3));
-            chargeTo.setY(floorY + 0.2);
-            sound(Sound.ENTITY_HORSE_ANGRY, 2f, 0.6f);
-        }
-        if (chargeTo == null) return;
-        if (a < 18) {
-            lineWarn(pos.clone().add(0, 0.6, 0), chargeTo.clone().add(0, 0.6, 0), RED);
+    /** Lines up, floors it straight through you, leaves the road on fire. Again. */
+    private void charge(int at, int len) {
+        int a = at % len, wind = len - 14;
+        if (at == 0) say(pick("NOBODY touches the Mustang", "0 to 60 in you", "*revs*"));
+        if (a == 2) sound(Sound.ENTITY_RAVAGER_ROAR, 1.3f, 1.5f);
+        drive(pickTarget(at / len), a, wind, 10, phase == 1 ? 1.4 : 1.6);
+    }
+
+    private void drive(LivingEntity tg, int a, int wind, double back, double speed) {
+        dashing = a >= wind;
+        pos = dive.step(pos, tg, a, wind, back, speed);
+        if (!dashing) {
             w.spawnParticle(Particle.SMOKE, pos, 4, 0.3, 0.1, 0.3, 0.02);
-        } else {
-            dashing = true;
-            if (glide(chargeTo, 1.4)) dashing = false;
-            w.spawnParticle(Particle.FLAME, pos.clone().add(0, 0.3, 0), 6, 0.4, 0.1, 0.4, 0.01);
-            if (a == 18) sound(Sound.ENTITY_HORSE_GALLOP, 3f, 0.7f);
+            return;
         }
+        if (a == wind) sound(Sound.ENTITY_HORSE_GALLOP, 3f, 0.7f);
+        trail(chest());
+        Shot fire = shoot(pos.clone().add(0, 0.7, 0), new Vector(), 5, "blaze_powder", 0.8);
+        fire.life = 34;
+        fire.each = sh -> {
+            if (sh.age % 4 == 0) w.spawnParticle(Particle.FLAME, sh.loc(), 2, 0.25, 0.2, 0.25, 0.01);
+        };
+    }
+
+    /** Dark. Gone. Next to you. */
+    private void lightsOut(int at) {
+        int a = at % 20;
+        LivingEntity tg = pickTarget(at / 20);
+        if (at == 0) {
+            say(pick("*turns the headlights off*", "you up?", "can't text back what you can't see"));
+            for (var p : players()) p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.DARKNESS, 160, 0, false, false));
+        }
+        if (a == 0) {
+            w.spawnParticle(Particle.LARGE_SMOKE, chest(), 20, 0.5, 0.9, 0.5, 0.02);
+            double ang = rng().nextDouble(Math.PI * 2);
+            pos = tg.getLocation().add(Math.cos(ang) * 8, 0.8, Math.sin(ang) * 8);
+            clampPos();
+            w.spawnParticle(Particle.FLASH, chest(), 1, 0, 0, 0, 0, Color.WHITE);
+            sound(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 2f, 1.6f); // the horn
+        }
+        drive(tg, a, 9, 0, 1.7);
+    }
+
+    /** Hot laps round the edge, a cloud of cologne peeling off behind him. */
+    private void laps(int at) {
+        if (at == 0) {
+            say(pick("*spray spray spray spray*", "smell that? that's confidence", "victory lap. early."));
+            lap = Math.atan2(pos.getZ() - center.getZ(), pos.getX() - center.getX());
+        }
+        lap += 0.07;
+        double r = radius * 0.75;
+        glide(center.clone().add(Math.cos(lap) * r, 1 + Math.sin(at / 10.0) * 0.8, Math.sin(lap) * r), 1.2);
+        if (at % (phase == 1 ? 6 : 4) == 0) {
+            LivingEntity tg = randomTarget();
+            Shot s = shoot(chest(), aim(chest(), tg, 0.2, false), 5, "amethyst_shard", 0.8);
+            s.homing = 0.06;
+            s.homingTarget = tg.getUniqueId();
+            s.life = 110;
+            s.each = sh -> {
+                if (sh.age % 3 == 0) w.spawnParticle(Particle.DUST, sh.loc(), 2, 0.2, 0.2, 0.2, 0, new Particle.DustOptions(PURPLE, 1.4f));
+            };
+            sound(Sound.BLOCK_FIRE_EXTINGUISH, 0.8f, 2f);
+        }
+    }
+
+    /** Donuts, and the smoke gets up and walks. */
+    private void burnout(int at) {
+        if (at == 0) say(pick("DONUTS", "tires are expensive you know", "*burnout*"));
+        overrideYaw = at >= 54 ? null : (float) (at * 45 % 360);
+        glide(floorAt(pos).add(0, 0.2, 0), 0.4);
+        w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, pos, 3, 1, 0.1, 1, 0.02);
+        if (at % 8 == 0) sound(Sound.ENTITY_RAVAGER_STEP, 1.5f, 0.5f);
+        int n = phase == 1 ? 2 : 3;
+        if (at == 25) for (int i = 0; i < n; i++) twister(pos.clone().add(Math.cos(i * 2.1) * 3, 0, Math.sin(i * 2.1) * 3), 0.10 + i * 0.03);
+    }
+
+    private void twister(Location start, double speed) {
+        Location at = floorAt(start);
+        add(new Hazard() {
+            int age;
+
+            @Override
+            public boolean tick() {
+                LivingEntity tg = nearestTarget(at);
+                if (tg != null) {
+                    Vector d = tg.getLocation().toVector().subtract(at.toVector()).setY(0);
+                    if (d.lengthSquared() > 0.2) at.add(d.normalize().multiply(speed));
+                }
+                for (int i = 0; i < 7; i++) {
+                    double a = age * 0.6 + i * 0.9, r = 0.4 + i * 0.22;
+                    w.spawnParticle(Particle.DUST, at.getX() + Math.cos(a) * r, floorY + 0.3 + i * 0.9, at.getZ() + Math.sin(a) * r,
+                            2, 0.1, 0.1, 0.1, 0, new Particle.DustOptions(i % 2 == 0 ? Color.GRAY : PURPLE, 2f));
+                }
+                if (age % 25 == 0) w.playSound(at, Sound.ENTITY_BREEZE_IDLE_GROUND, 1.2f, 0.6f);
+                for (LivingEntity e : targets()) {
+                    Location l = e.getLocation();
+                    if (Math.hypot(l.getX() - at.getX(), l.getZ() - at.getZ()) < 1.5 && l.getY() < floorY + 6 && age % 4 == 0 && hurt(e, 7)) {
+                        e.setVelocity(new Vector(0, 0.95, 0));
+                    }
+                }
+                return ++age < 170;
+            }
+        });
+    }
+
+    @Override
+    void lastStand(int at) {
+        if (at == 25) for (var p : players()) p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.DARKNESS, 120, 0, false, false));
+        lightsOut(at - 24);
     }
 
     @Override

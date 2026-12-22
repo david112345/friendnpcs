@@ -288,6 +288,10 @@ public final class Retaliation implements Listener {
         return finishers.run(f, victim, pick(smiteLine(f.id)), variant);
     }
 
+    Finishers finishers() {
+        return finishers;
+    }
+
     public void stopAll() {
         finishers.stopAll();
     }

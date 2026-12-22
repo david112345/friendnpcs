@@ -243,26 +243,77 @@ final class BossJackedPig extends BossFight {
 
     @Override
     List<Move> moves() {
-        List<Move> m = new ArrayList<>(List.of(
-                new Move("slap_combo", 85, 3),
-                new Move("barbell_slam", 75, 3),
-                new Move("spin_chase", 80, 3),
-                new Move("plate_toss", 60, 2)));
-        if (phase >= 2 || fistsAlive() == 0) {
-            m.add(new Move("cursed_skulls", 90, 3));
-            m.add(new Move("deadlift_quake", 85, 2));
+        if (fistsAlive() == 0) { // nothing left to throw but himself
+            List<Move> m = new ArrayList<>(List.of(new Move("leap", 38 * 3, 1), new Move("cursed_skulls", 70, 1),
+                    new Move("leap", 38 * 3, 1), new Move("deadlift_quake", 85, 1)));
+            if (phase >= 3) m.add(new Move("phantom_barrage", 100, 1));
+            else m.add(new Move("spin_chase", 80, 1));
+            return m;
         }
-        if (phase >= 3) {
-            m.add(new Move("phantom_barrage", 100, 3));
-        }
+        List<Move> m = new ArrayList<>(List.of(new Move("slap_combo", 85, 1), new Move("barbell_slam", 75, 1),
+                new Move("plate_toss", 60, 1), new Move("spin_chase", 80, 1)));
+        if (phase >= 2) m.add(1, new Move("cursed_skulls", 80, 1));
+        if (phase >= 3) m.add(new Move("phantom_barrage", 100, 1));
         return m;
     }
 
+    private Location leapTo, leapFrom;
+
+    /** Crouch, jump, land on where you are. The floor remembers. */
+    private void leap(int at) {
+        int a = at % 38;
+        LivingEntity tg = pickTarget(at / 38);
+        if (at == 0) say(pick("LEG DAY!!", "BOX JUMPS!!", "NO ARMS. ALL QUADS."));
+        if (a < 12) {
+            glide(floorAt(pos), 0.6);
+            leapFrom = pos.clone();
+            leapTo = floorAt(tg.getLocation().add(kit.motion(tg).setY(0).multiply(8)));
+            inside(leapTo);
+            if (a % 3 == 0) w.spawnParticle(Particle.DUST_PLUME, pos, 6, 1, 0.1, 1, 0.02);
+            return;
+        }
+        if (a == 12) {
+            circle(leapTo, 3.2, 17, 10, PINK_DUST, null);
+            sound(Sound.ENTITY_RAVAGER_ATTACK, 1.6f, 0.6f);
+        }
+        double k = Math.min(1, (a - 12) / 16.0);
+        dashing = a < 29;
+        if (a < 29) {
+            pos = leapFrom.clone().add(leapTo.toVector().subtract(leapFrom.toVector()).multiply(k));
+            pos.setY(pos.getY() + Math.sin(k * Math.PI) * 7);
+        }
+        if (a == 29) {
+            shockwave(leapTo, 0.45, 11, 8, GOLD_DUST);
+            if (phase >= 3) ring(leapTo.clone().add(0, 1, 0), 10, 0.4, 6, "iron_block", rng().nextDouble(36));
+            sound(Sound.BLOCK_ANVIL_LAND, 1.8f, 0.5f);
+        }
+    }
+
+    /** Hangs over you like something heavy about to be dropped. */
     @Override
-    protected void duringSwoop() {
+    void hoverNear(LivingEntity tg, double dist, double height, double speed) {
+        if (fistsAlive() == 0) { // grounded: stomps after you instead
+            Location l = floorAt(tg.getLocation());
+            Vector d = pos.toVector().subtract(l.toVector()).setY(0);
+            if (d.lengthSquared() > 0.01) l.add(d.normalize().multiply(5));
+            glide(l, 0.24);
+            return;
+        }
+        Location l = tg.getLocation().add(Math.sin(t / 20.0) * 4.5, 0, Math.cos(t / 20.0) * 4.5);
+        l.setY(l.getY() + 4.2 + Math.sin(t / 7.0) * 0.5);
+        drift(l, 0.5);
+    }
+
+    @Override
+    void lastStand(int at) {
         spinning = false;
         overrideYaw = null;
         restFists();
+        leap((at - 25) % 114);
+        if (at % 20 == 0) {
+            LivingEntity tg = randomTarget();
+            if (tg != null) fireSkullBurst(tg, 2);
+        }
     }
 
     @Override
@@ -429,6 +480,10 @@ final class BossJackedPig extends BossFight {
                         sound(Sound.BLOCK_ANVIL_PLACE, 1.2f, 0.75f);
                     }
                 }
+            }
+            case "leap" -> {
+                restFists();
+                leap(at);
             }
             case "cursed_skulls" -> {
                 hoverNear(tg, 8.5, 3.6, 0.15);

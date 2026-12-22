@@ -20,13 +20,14 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Landon, the Algorithm. Doomscroll walls of bullets with one gap, smoke rings, homing hearts.
- * Phase 2 ??? shows up (shared health, hit either) and dashes at you while Landon shoots. Phase 3
- * is a hotbox: the whole arena hurts except one patch of clean air that wanders around.
+ * Landon, the Algorithm. Floats over your head and makes patterns: hearts that drift out and then remember
+ * where you are, glowing lines that turn into lances, petals that open and close, rays that sweep the room, and
+ * a long dash from one side with your feed trailing behind. Phase 2 ??? joins in (shared health, hit either).
+ * Phase 3 is a hotbox: stay in the patch of clean air while all of that goes on.
  */
 final class BossLandon extends BossFight {
 
-    private static final Color PINK = Color.fromRGB(0xFF7AD9), SMOKE = Color.fromRGB(0x7FBF7F), CLEAN = Color.fromRGB(0xB0F0FF),
+    private static final Color PINK = Color.fromRGB(0xFF7AD9), CLEAN = Color.fromRGB(0xB0F0FF),
             RED = Color.fromRGB(0xFF3030);
 
     private Mannequin bf;
@@ -60,12 +61,24 @@ final class BossLandon extends BossFight {
         return new String[]{"okay this is going on my story", "you're so toxic. it's fine. I'll fix you."};
     }
 
+    private final Dive dive = new Dive();
+
     @Override
     List<Move> moves() {
-        List<Move> m = new ArrayList<>(List.of(
-                new Move("scroll", 110, 3), new Move("smoke", 70, 2), new Move("ratio", 60, 2)));
-        if (phase >= 2) m.add(new Move("feed", 90, 2));
-        return m;
+        if (phase == 1) return List.of(new Move("ratio", 60, 1), new Move("glideby", 40, 1), new Move("petals", 85, 1),
+                new Move("lances", 90, 1), new Move("glideby", 40, 1), new Move("rays", 105, 1));
+        if (phase == 2) return List.of(new Move("scroll", 100, 1), new Move("glideby", 80, 1), new Move("lances", 90, 1),
+                new Move("petals", 85, 1), new Move("ratio", 55, 1), new Move("rays", 105, 1));
+        return List.of(new Move("glideby", 80, 1), new Move("lances", 100, 1), new Move("rays", 105, 1),
+                new Move("ratio", 55, 1), new Move("petals", 85, 1));
+    }
+
+    /** Always above you, always swaying. */
+    @Override
+    void hoverNear(LivingEntity tg, double dist, double height, double speed) {
+        Location l = tg.getLocation().add(Math.sin(t / 14.0) * 5, 0, Math.cos(t / 23.0) * 4);
+        l.setY(Math.max(floorY, l.getY()) + 5.5 + Math.sin(t / 9.0) * 0.6);
+        drift(l, 0.7);
     }
 
     @Override
@@ -73,6 +86,70 @@ final class BossLandon extends BossFight {
         LivingEntity tg = target();
         if (tg == null) return;
         switch (move) {
+            case "glideby" -> { // appears beside you, crosses the room, leaves everything it passed glowing
+                int a = at % 40;
+                if (a == 0) {
+                    w.spawnParticle(Particle.CHERRY_LEAVES, chest(), 40, 0.6, 1, 0.6, 0.1);
+                    double side = rng().nextBoolean() ? 1 : -1, ang = rng().nextDouble(Math.PI);
+                    pos = tg.getLocation().add(Math.cos(ang) * 11 * side, 0.3, Math.sin(ang) * 11 * side);
+                    inside(pos);
+                    w.spawnParticle(Particle.CHERRY_LEAVES, chest(), 40, 0.6, 1, 0.6, 0.1);
+                    sound(Sound.BLOCK_AMETHYST_BLOCK_CHIME, 2f, 1.4f);
+                }
+                dashing = a >= 20 && a < 36;
+                if (a < 36) pos = dive.step(pos, tg, a, 20, 0, 1.5);
+                if (dashing && a % 2 == 0) { // the trail breaks into petals a moment later
+                    Vector out = new Vector(rng().nextDouble(-1, 1), rng().nextDouble(-0.1, 0.4), rng().nextDouble(-1, 1)).normalize().multiply(0.35);
+                    Shot s = shoot(chest(), new Vector(), 5, "pink_petals", 0.8);
+                    s.life = 70;
+                    s.each = sh -> {
+                        if (sh.age == 18) sh.v = out;
+                    };
+                }
+                if (dashing) trail(chest());
+            }
+            case "lances" -> {
+                hoverNear(tg, 0, 0, 0);
+                if (at == 0) say(pick("targeted ads", "I know exactly where you are", "location: on"));
+                int every = phase == 1 ? 8 : phase == 2 ? 6 : 5;
+                if (at % every == 0 && at < 80) {
+                    double a = at * 0.22 + (at / every % 2) * Math.PI;
+                    Location c = bodyCenter(tg);
+                    Location from = c.clone().add(Math.cos(a) * 10, 0.4, Math.sin(a) * 10);
+                    Vector d = c.clone().add(kit.motion(tg).setY(0).multiply(phase >= 2 ? 10 : 5)).toVector().subtract(from.toVector());
+                    lance(from, d, 18, 7, "end_rod");
+                    sound(Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, 0.8f + at / 100f);
+                }
+            }
+            case "petals" -> { // a flower that opens past you and then closes again
+                glide(center.clone().add(0, 1.2, 0), 0.6);
+                if (at == 0) say(pick("*refreshes*", "for you page", "it's so aesthetic though"));
+                if (at == 18 || at == 34 || (phase == 3 && at == 50)) {
+                    Vector c = center.toVector().add(new Vector(0, 1.3, 0));
+                    int n = phase == 1 ? 12 : 16;
+                    double dir = at == 34 ? -1 : 1;
+                    for (int i = 0; i < n; i++) {
+                        double a0 = Math.PI * 2 * i / n;
+                        Shot s = shoot(c.toLocation(w), new Vector(), 6, i % 2 == 0 ? "pink_dye" : "magenta_dye", 0.8);
+                        s.pierce = true;
+                        s.life = 84;
+                        s.each = sh -> {
+                            double k = sh.age / 80.0, r = Math.sin(Math.min(1, k) * Math.PI) * (radius - 1), a = a0 + dir * k * 2.6;
+                            sh.v = c.clone().add(new Vector(Math.cos(a) * r, 0, Math.sin(a) * r)).subtract(sh.p);
+                            if (sh.age % 2 == 0) w.spawnParticle(Particle.DUST, sh.loc(), 1, 0, 0, 0, 0, new Particle.DustOptions(PINK, 1.3f));
+                        };
+                    }
+                    sound(Sound.BLOCK_AMETHYST_BLOCK_CHIME, 2f, dir > 0 ? 0.8f : 1.2f);
+                }
+            }
+            case "rays" -> {
+                glide(center.clone().add(0, 4, 0), 0.5);
+                if (at == 0) {
+                    say(pick("golden hour", "ring light: on", "find your light"));
+                    rays(phase == 1 ? 5 : 6, 28, 65, 1.15);
+                }
+                if (phase >= 2 && at > 40 && at % 16 == 0) heart(tg);
+            }
             case "scroll" -> {
                 glide(center.clone().add(0, 7, 0), 0.3);
                 if (at == 0) {
@@ -81,44 +158,55 @@ final class BossLandon extends BossFight {
                 int every = phase == 3 ? 22 : 30;
                 if (at % every == 0 && at < 90) wall();
             }
-            case "smoke" -> {
-                hoverNear(tg, 6, 2, 0.15);
-                if (at == 0) say(pick("*blows smoke rings*", "hit this", "relax. RELAX."));
-                if (at % 20 == 5) {
-                    Location c = pos.clone();
-                    shockwave(c, 0.32, radius + 1, 7, SMOKE);
-                    w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, chest(), 20, 0.5, 0.5, 0.5, 0.02);
-                    sound(Sound.BLOCK_FIRE_EXTINGUISH, 1.5f, 0.6f);
-                }
-            }
             case "ratio" -> {
-                hoverNear(tg, 7, 3, 0.15);
+                hoverNear(tg, 0, 0, 0);
                 if (at == 0) say(pick("ratio.", "you just got ratioed", "L + ratio + no rizz"));
-                if (at % 8 == 0 && at < 48) {
-                    LivingEntity rt = pickTarget(at / 8);
-                    if (rt == null) rt = tg;
-                    Location from = chest();
-                    Vector v = aim(from, rt, 0.45, false).rotateAroundY(Math.toRadians(rng().nextDouble(-60, 60)));
-                    v.setY(0.2);
-                    Shot s = shoot(from, v, 5, "pink_dye", 0.7);
-                    s.homing = 0.06;
-                    s.homingTarget = rt.getUniqueId();
-                    s.life = 110;
-                    sound(Sound.ENTITY_ALLAY_ITEM_THROWN, 1.5f, 1.2f);
-                }
-            }
-            case "feed" -> {
-                glide(center.clone().add(0, 3, 0), 0.4);
-                if (at == 0) say(pick("for you page", "the feed never ends", "*refreshes*"));
-                if (at > 10 && at % 4 == 0) {
-                    for (int i = 0; i < 3; i++) {
-                        double a = Math.toRadians(-at * 9 + i * 120);
-                        shoot(chest(), new Vector(Math.cos(a), 0, Math.sin(a)).multiply(0.36), 5, "pink_dye", 0.55);
-                    }
-                }
+                if (at % 4 == 0 && at < 44) heart(pickTarget(at / 4));
             }
             default -> {
             }
+        }
+    }
+
+    /** Floats off somewhere, thinks about it, then comes for you. */
+    private void heart(LivingEntity tg) {
+        if (tg == null) return;
+        double a = rng().nextDouble(Math.PI * 2);
+        Shot s = shoot(chest(), new Vector(Math.cos(a) * 0.4, 0.15, Math.sin(a) * 0.4), 5, "pink_dye", 0.7);
+        s.homingTarget = tg.getUniqueId();
+        s.life = 115;
+        s.each = sh -> {
+            if (sh.age < 16) sh.v.multiply(0.92);
+            if (sh.age == 16) {
+                sh.v = aim(sh.loc(), tg, 0.5, false);
+                sh.homing = 0.08;
+            }
+            if (sh.age > 75) sh.homing = 0;
+            if (sh.age % 2 == 0) w.spawnParticle(Particle.DUST, sh.loc(), 1, 0, 0, 0, 0, new Particle.DustOptions(PINK, 1.2f));
+        };
+        sound(Sound.ENTITY_ALLAY_ITEM_THROWN, 1.2f, 1.2f);
+    }
+
+    private void rays(int n, int warn, int fire, double turn) {
+        double start = rng().nextDouble(360), dir = rng().nextBoolean() ? turn : -turn;
+        long t0 = t;
+        for (int i = 0; i < n; i++) {
+            double base = start + i * 360.0 / n;
+            beam(center.clone().add(0, 1.2, 0), () -> base + dir * (t - t0), radius + 1, warn, fire, 7, PINK);
+        }
+    }
+
+    @Override
+    void lastStand(int at) {
+        LivingEntity tg = target();
+        if (tg == null) return;
+        glide(center.clone().add(0, 4, 0), 0.5);
+        if (at == 26) rays(4, 24, 78, 1.4);
+        if (at % 9 == 0) heart(randomTarget());
+        if (at % 14 == 0) {
+            double a = at;
+            Location c = bodyCenter(tg);
+            lance(c.clone().add(Math.cos(a) * 10, 0.4, Math.sin(a) * 10), new Vector(-Math.cos(a), -0.04, -Math.sin(a)), 20, 7, "end_rod");
         }
     }
 
@@ -146,7 +234,7 @@ final class BossLandon extends BossFight {
     @Override
     void always() {
         if (bf != null) tickBf();
-        if (phase == 3) hotbox();
+        if (phase == 3 && !exhausted) hotbox();
     }
 
     /** ??? hovers on the far side of you, then dashes straight through. */
@@ -216,17 +304,17 @@ final class BossLandon extends BossFight {
         if (Math.hypot(dx, dz) > radius - 5) {
             cleanDrift = new Vector(-dx, 0, -dz).normalize().multiply(0.08).rotateAroundY(Math.toRadians(rng().nextDouble(-50, 50)));
         }
-        if (t % 3 == 0) ringParticles(clean, 4.5, CLEAN, 1.4f);
+        if (t % 3 == 0) ringParticles(clean, 5.5, CLEAN, 1.4f);
         if (t % 4 == 0) {
             for (int i = 0; i < 6; i++) {
                 Location l = randomSpot(0.5).add(0, rng().nextDouble(0.2, 3), 0);
-                if (l.distanceSquared(clean) > 25) w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, l, 1, 0.2, 0.2, 0.2, 0.005);
+                if (l.distanceSquared(clean) > 36) w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, l, 1, 0.2, 0.2, 0.2, 0.005);
             }
         }
         if (t % 20 == 0) {
             for (LivingEntity e : targets()) {
                 Location l = e.getLocation();
-                if (Math.hypot(l.getX() - clean.getX(), l.getZ() - clean.getZ()) > 4.5) {
+                if (Math.hypot(l.getX() - clean.getX(), l.getZ() - clean.getZ()) > 5.5) {
                     hurt(e, 3);
                     if (e instanceof Player p) kit.note(p, Component.text("Get to the clean air!", NamedTextColor.GREEN));
                 }

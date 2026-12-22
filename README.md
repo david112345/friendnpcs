@@ -72,6 +72,9 @@ its own; anything with no box at all he drops on the ground. Once you close a bo
 it, that farm is on his rounds wherever it is: he works each farm for a couple of minutes (less if
 there's nothing to pick or plant) and moves on, walking to close ones and getting driven to far ones.
 He only goes to farms someone is near enough to keep loaded, since crops don't grow anywhere else.
+He also sells a **Replanting Book** (talk to him, 24 emeralds, `friends.cooper.replant-book-emeralds`). Put it on any
+hoe in an anvil (5 levels): right-click or break a ripe crop to pick and replant every ripe one of that kind in the
+plot, right-click bare farmland to plant all of it with seeds you're carrying. Sneak to do just one.
 He never tramples farmland. (The old Name Tag named "Cooper" still works as a box for everything.)
 
 | Friend | How they show up (spoilers) |
@@ -205,8 +208,11 @@ shatters. Each finisher runs a **1-tick spatial multi-genre sound engine** spann
 psycho-pop, detuned scary piano, hyperpop glitches, copper-brass Marvel fight scores, phonk-metal,
 and void-rift atmospheres — complete with stereo panning, silence breath-holds, risers, impact layers,
 and genre-matched kill drops (`retaliation.finisher-music: false` turns it off, `retaliation.finisher-volume` sets how loud).
-Right before the end every one of them goes into **fever**: 13 seconds of chorus where your execution gets
-ranked from D to PSYCHO, with a running combo, a hype bar and a fake ending (`retaliation.finisher-fever: false` skips it).
+Your head is always free: look around, push yourself about with WASD and jump, and hit whoever's doing it (they
+flinch, it won't save you). Endings change too. Sometimes it's straight to the kill, usually it's that friend's own bit,
+which you play along with and lose (a quick draw with Luke, one pull on Alex's slots, blocking Derek's texts, tug of war
+with Cooper's tractor, Landon's live poll, the Honey Keeper's jar, Jacked Pig's last set), and once in a while it's the
+13-second D-to-PSYCHO rank screen, never twice in a row. `retaliation.finisher-fever: false` always goes straight to the kill.
 Dying while you're fighting a friend (to their finisher, their hits, something
 they sent after you, or anything else within 20 seconds of trading hits) keeps your whole inventory
 and your levels (`retaliation.keep-inventory`). Losing Bet Your Life also keeps your items and levels,
@@ -267,9 +273,19 @@ blocks for the Honey Keeper, `bosses.honey-blocks-to-fight`; 8 iron blocks for J
 
 Dash *through* an attack for a **perfect dodge**: the dash comes straight back and your hits do x1.75 for
 2 seconds. You also run and swing faster, reach further, can't be hit twice in quick succession and take no
-fall damage. Hearts fly out of the boss as you hurt it. Every boss swoops at you, keeps shooting while it does
-other things, and makes a last stand near the end that leaves it wide open. Each fight has its own music
+fall damage. Hearts fly out of the boss as you hurt it. Bosses go through their attacks in a set order, so you can learn
+them, and each makes a last stand near the end that leaves it wide open. Each fight has its own music
 (`bosses.music-volume`, 0 turns it off). `bosses.fight-moves: false` turns the moves off.
+
+No two move alike:
+
+- **Luke** is two people: one shoots from your side while the other dives at you, then they swap.
+- **Alex** never moves, he's just somewhere else. He shuffles himself in with copies: find the real one to stun him.
+- **Derek** never stops driving. Chains of charges that leave fire, laps, twisters, and then the lights go out.
+- **Cooper** pulls a long train of hay wagons that burrows and breaches. Any wagon can be hit. Phase 3, two trains.
+- **Landon** floats overhead making bullet patterns: hearts, lances, petals, sweeping rays.
+- **The Honey Keeper** flies straight across at your height, back and forth, then rains honey from above.
+- **Jacked Pig** has fists to break first. Without them he jumps on you.
 
 Everyone standing in the arena joins, and each extra player adds 70% boss health. Bosses fly,
 dash, fire bullet patterns, telegraph circles on the floor, send shockwaves you have to jump,

@@ -46,7 +46,7 @@ import java.util.function.IntConsumer;
  * Nothing permanently breaks blocks. Everything spawned belongs to the victim ("summon:fx:<uuid>"),
  * and any cross-dimension teleport persists a return coordinate for disconnect/crash recovery.
  */
-final class Finishers {
+final class Finishers implements org.bukkit.event.Listener {
 
     private final FriendNPCsPlugin plugin;
     private final Map<UUID, Scene> active = new HashMap<>();
@@ -125,11 +125,14 @@ final class Finishers {
                     variant.style(), variant.dropStyle(), 0.92f);
         }
 
-        s.scripting = plugin.getConfig().getBoolean("retaliation.finisher-fever", true);
+        s.encore = plugin.getConfig().getBoolean("retaliation.finisher-fever", true)
+                ? FinisherEncore.pick(lastEncore.get(victim.getUniqueId()), forcedEncore) : FinisherEncore.Kind.NONE;
+        lastEncore.put(victim.getUniqueId(), s.encore);
+        s.scripting = s.encore != FinisherEncore.Kind.NONE;
         variant.play().accept(s);
         if (s.scripting) {
             s.scripting = false;
-            s.after(FinisherFever.AT, () -> FinisherFever.play(s));
+            s.after(FinisherFever.AT, () -> FinisherEncore.play(s));
         }
         if (line != null && !line.isBlank()) s.after(42L, () -> s.sayOnScreen(f.nameComponent(), line));
         // Hard safety timeout so no scene or temp build can ever linger
@@ -226,6 +229,24 @@ final class Finishers {
         }
     }
 
+    // ================================================================ letting you do something about it
+
+    private final Map<UUID, FinisherEncore.Kind> lastEncore = new HashMap<>();
+    /** Set by the admin test command to see one ending. */
+    FinisherEncore.Kind forcedEncore;
+
+    @org.bukkit.event.EventHandler
+    public void onSwing(io.papermc.paper.event.player.PlayerArmSwingEvent e) {
+        Scene s = active.get(e.getPlayer().getUniqueId());
+        if (s != null && !s.ended) s.swing();
+    }
+
+    @org.bukkit.event.EventHandler(ignoreCancelled = true)
+    public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
+        Scene s = active.get(e.getEntity().getUniqueId());
+        if (s != null && !s.ended && !s.unseating && e.getDismounted().equals(s.seat) && !s.victim.isDead()) e.setCancelled(true);
+    }
+
     // ================================================================ the scene toolkit
 
     final class Scene {
@@ -251,10 +272,17 @@ final class Finishers {
         boolean ended;
         /** While a script is being laid out: its final act is pushed back to make room for the fever. */
         boolean scripting;
+        FinisherEncore.Kind encore = FinisherEncore.Kind.NONE;
+        /** What the victim rides while they're being held in the air, so the camera stays theirs. */
+        private org.bukkit.entity.ArmorStand seat;
+        private boolean unseating;
+        private final Vector sway = new Vector();
+        /** Left clicks since someone last asked. Endings use it to let you fight back. */
+        int swings;
         net.kyori.adventure.bossbar.BossBar hype;
 
         private long shifted(long ticks) {
-            return scripting && ticks >= FinisherFever.AT ? ticks + FinisherFever.TICKS : ticks;
+            return scripting && ticks >= FinisherFever.AT ? ticks + encore.ticks : ticks;
         }
 
         Scene(Friend f, LivingEntity victim, int token) {
@@ -315,8 +343,9 @@ final class Finishers {
         /** Keeps victim pinned near current {@code anchor} (yaw/pitch still free). */
         void hold() {
             releaseHold();
+            unseat();
             holding = true;
-            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 24 + FinisherFever.TICKS, 5, false, false));
+            victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 24 + FinisherFever.TICKS, player == null ? 5 : 1, false, false));
             BukkitRunnable br = new BukkitRunnable() {
                 @Override
                 public void run() {
@@ -325,11 +354,15 @@ final class Finishers {
                         return;
                     }
                     Location l = victim.getLocation();
-                    if (l.distanceSquared(anchor) > 1.5 * 1.5) {
+                    Vector off = l.toVector().subtract(anchor.toVector());
+                    double d = off.length();
+                    if (player == null ? d > 1.5 : d > 7) {
                         Location back = anchor.clone();
                         back.setYaw(l.getYaw());
                         back.setPitch(l.getPitch());
                         victim.teleport(back);
+                    } else if (d > 3.2) { // run about all you like, but you get pulled back in
+                        victim.setVelocity(new Vector(-off.getX() * 0.16, Math.max(-0.1, Math.min(0.3, -off.getY() * 0.1)), -off.getZ() * 0.16));
                     }
                 }
             };
@@ -368,6 +401,7 @@ final class Finishers {
          */
         Location enterRift(World.Environment env, Material floorMat, Material pillarMat, Particle aura) {
             releaseHold();
+            unseat();
             World target = findWorld(env, origin.getWorld());
             boolean fallbackSky = (env != World.Environment.NORMAL && target.getEnvironment() != env);
             int slot = (nextRiftSlot++) & 7;
@@ -478,6 +512,7 @@ final class Finishers {
         /** Teleports victim back to {@code origin} + {@code yOffset} and schedules stage cleanup. */
         void returnToOrigin(double yOffset) {
             releaseHold();
+            unseat();
             clearOwned();
             World ow = origin.getWorld();
             if (ow == null) return;
@@ -587,6 +622,7 @@ final class Finishers {
         /** Launches the victim upward cleanly with gust SFX and particles. */
         void launchUp(double yVel) {
             releaseHold();
+            unseat();
             victim.setFallDistance(0);
             Vector v = victim.getVelocity();
             victim.setVelocity(new Vector(v.getX() * 0.25, yVel, v.getZ() * 0.25));
@@ -598,15 +634,99 @@ final class Finishers {
         /** Freezes the victim at an aerial coordinate for crisp anime/Marvel hang-time. */
         void suspendAt(Location spot) {
             Location to = spot.clone();
-            to.setYaw(victim.getLocation().getYaw());
-            to.setPitch(victim.getLocation().getPitch());
             victim.setFallDistance(0);
-            victim.setVelocity(new Vector(0, 0, 0));
-            victim.teleport(to);
+            if (player == null) {
+                to.setYaw(victim.getLocation().getYaw());
+                to.setPitch(victim.getLocation().getPitch());
+                victim.setVelocity(new Vector(0, 0, 0));
+                victim.teleport(to);
+                return;
+            }
+            // Teleporting the player pins their view, and so does teleporting what they sit on (the server sends the
+            // rider along, facing and all). So the seat is pushed there instead, and nobody gets told where to look.
+            to.add(steer());
+            if (seat == null || !seat.isValid() || !player.equals(seat.getPassengers().isEmpty() ? null : seat.getPassengers().getFirst())
+                    || player.getWorld() != to.getWorld() || player.getLocation().distanceSquared(to) > 8 * 8) {
+                unseat();
+                if (player.getWorld() != to.getWorld()) return;
+                holding = false;
+                player.leaveVehicle();
+                seat = to.getWorld().spawn(to, org.bukkit.entity.ArmorStand.class, a -> {
+                    NpcBody.markOwned(a, "summon:fx:" + victim.getUniqueId());
+                    a.setVisible(false);
+                    a.setSmall(true);
+                    a.setInvulnerable(true);
+                    a.setSilent(true);
+                    a.setCollidable(false);
+                    a.setPersistent(false);
+                    a.setCanTick(true);
+                    a.setCanMove(true);
+                    a.setNoPhysics(true);
+                    // not setGravity(false): an armor stand without gravity ignores velocity altogether
+                    var g = a.getAttribute(org.bukkit.attribute.Attribute.GRAVITY);
+                    if (g != null) g.setBaseValue(0);
+                });
+                seat.addPassenger(player);
+                return;
+            }
+            seat.setVelocity(to.toVector().subtract(player.getLocation().toVector()));
+        }
+
+        /** You're hanging there, but you can still squirm: WASD and jump push you around a little. */
+        private Vector steer() {
+            org.bukkit.Input in = player.getCurrentInput();
+            double f = (in.isForward() ? 1 : 0) - (in.isBackward() ? 1 : 0), l = (in.isLeft() ? 1 : 0) - (in.isRight() ? 1 : 0);
+            double yaw = Math.toRadians(player.getYaw());
+            Vector want = new Vector(-Math.sin(yaw) * f + Math.cos(yaw) * l, 0, Math.cos(yaw) * f + Math.sin(yaw) * l);
+            if (want.lengthSquared() > 0.01) want.normalize().multiply(1.6);
+            if (in.isJump()) want.setY(0.7);
+            Vector next = sway.clone().add(want.subtract(sway).multiply(0.12));
+            Location at = anchorOf(next);
+            if (at == null || at.getBlock().isPassable()) sway.copy(next);
+            return sway.clone();
+        }
+
+        /** Where a nudge would put them, or null when there's nothing to bump into yet. */
+        private Location anchorOf(Vector offset) {
+            return seat == null || !seat.isValid() ? null : player.getLocation().subtract(sway).add(offset);
+        }
+
+        /** Off the seat, so they can be teleported or killed. */
+        void unseat() {
+            unseating = true;
+            try {
+                if (seat != null) {
+                    seat.eject();
+                    seat.remove();
+                }
+            } finally {
+                unseating = false;
+                seat = null;
+                sway.zero();
+            }
+        }
+
+        /** Swinging at the ones doing this to you. It won't save you, but they feel it. */
+        void swing() {
+            swings++;
+            Location eye = player.getEyeLocation();
+            Vector look = eye.getDirection();
+            for (Entity e : owned) {
+                if (!(e instanceof LivingEntity le) || !e.isValid() || e.getWorld() != eye.getWorld()) continue;
+                Location c = e.getLocation().add(0, e.getHeight() / 2, 0);
+                Vector d = c.toVector().subtract(eye.toVector());
+                double dist = d.length();
+                if (dist > 7 || dist < 0.01 || d.multiply(1 / dist).dot(look) < 0.93) continue;
+                le.playHurtAnimation(0);
+                w.spawnParticle(Particle.DAMAGE_INDICATOR, c, 4, 0.2, 0.3, 0.2, 0.1);
+                w.spawnParticle(Particle.CRIT, c, 10, 0.3, 0.4, 0.3, 0.3);
+                sound(c, Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
+                return;
+            }
         }
 
         void faceTowards(Location target) {
-            if (target == null || target.getWorld() != victim.getWorld()) return;
+            if (player != null || target == null || target.getWorld() != victim.getWorld()) return;
             Location l = victim.getLocation();
             Vector d = target.toVector().subtract(l.clone().add(0, 1.4, 0).toVector());
             if (d.lengthSquared() < 1e-4) return;
@@ -691,13 +811,8 @@ final class Finishers {
 
         void glitchWhip(float maxYaw, float maxPitch) {
             if (player == null || !player.isOnline()) return;
-            Location l = player.getLocation();
-            ThreadLocalRandom rng = ThreadLocalRandom.current();
-            float ny = l.getYaw() + rng.nextFloat(-maxYaw, maxYaw);
-            float np = Math.max(-75f, Math.min(75f, l.getPitch() + rng.nextFloat(-maxPitch, maxPitch)));
-            l.setYaw(ny);
-            l.setPitch(np);
-            player.teleport(l);
+            // tilts the screen like a hit does. Turning their head for them made it feel like a cutscene
+            player.sendHurtAnimation(ThreadLocalRandom.current().nextFloat(360f));
         }
 
         void psychoIntro(String cardTitle, String cardSub, TextColor accent, String verdict) {
@@ -832,6 +947,7 @@ final class Finishers {
         }
 
         void kill(String how) {
+            unseat();
             if (music != null) {
                 music.drop(victim.getLocation(), musicListeners());
                 music = null;
@@ -882,6 +998,7 @@ final class Finishers {
         void end() {
             if (ended) return;
             ended = true;
+            unseat();
             hideHype();
             holding = false;
             if (timeoutTask != null) {

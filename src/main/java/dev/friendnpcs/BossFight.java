@@ -106,7 +106,10 @@ abstract class BossFight {
     private double heartMeter;
     private boolean finaleDone;
     private boolean beaten;
-    private Location swoopTo;
+    private int cycle;                  // where in its routine the boss is
+    private final Map<UUID, Integer> highFor = new HashMap<>();
+    protected boolean exhausted;        // after its last stand: just standing there
+    protected boolean faceTravel;       // looks where it's going instead of at you
 
     private String move;
     private int moveAt, moveLen, rest = 40;
@@ -207,12 +210,8 @@ abstract class BossFight {
     protected void onBodySpawned() {
     }
 
-    /** Something to do with any extra parts while the boss is swooping. */
-    protected void duringSwoop() {
-    }
-
     /** What this boss throws when it's just throwing something. */
-    private String bullet() {
+    String bullet() {
         return switch (friend.id) {
             case "luke" -> "arrow";
             case "alex" -> "emerald";
@@ -256,6 +255,7 @@ abstract class BossFight {
         w.strikeLightningEffect(pos);
         w.spawnParticle(Particle.EXPLOSION_EMITTER, pos, 2);
         say(pick(openLines()));
+        for (Player p : players()) p.sendMessage(title().append(Component.text(" has awoken!", NamedTextColor.LIGHT_PURPLE).decoration(TextDecoration.BOLD, false)));
         onBodySpawned();
         double vol = plugin.getConfig().getDouble("bosses.music-volume", 0.6);
         if (vol > 0) music = ExecutionMusic.fight(plugin, this::players, style(), () -> phase, (float) Math.min(2, vol));
@@ -410,15 +410,14 @@ abstract class BossFight {
             idle();
             if (--rest <= 0) pickMove();
         } else {
-            if (move.equals("swoop")) swoop(moveAt);
-            else if (move.equals("finale")) finale(moveAt);
+            if (move.equals("finale")) finale(moveAt);
             else step(move, moveAt);
-            pressure();
+            antiCamp();
             moveAt++;
             if (moveAt >= moveLen) {
                 move = null;
                 dashing = false;
-                rest = phase == 1 ? 16 : phase == 2 ? 10 : 6;
+                rest = restTicks();
             }
         }
         if (!finaleDone && phase == 3 && invuln <= 0 && hp / maxHp <= 0.12) {
@@ -458,11 +457,14 @@ abstract class BossFight {
         }
         prevPos = pos.clone();
         LivingEntity tg = target();
-        float yaw = overrideYaw != null ? overrideYaw : (tg != null ? yawTo(pos, tg.getLocation()) : body.getLocation().getYaw());
+        float yaw = overrideYaw != null ? overrideYaw
+                : faceTravel && Math.hypot(vel.getX(), vel.getZ()) > 0.08 ? (float) Math.toDegrees(Math.atan2(-vel.getX(), vel.getZ()))
+                : (tg != null ? yawTo(pos, tg.getLocation()) : body.getLocation().getYaw());
         Location to = pos.clone();
         to.setYaw(yaw);
         to.setPitch(0);
         body.teleport(to);
+        pose(body, dashing);
         contact();
         if (shielded && t % 4 == 0) {
             w.spawnParticle(Particle.ENCHANT, pos.clone().add(0, scale, 0), 20, 0.7 * scale, scale, 0.7 * scale, 0.6);
@@ -544,90 +546,164 @@ abstract class BossFight {
         }
     }
 
+    /** Bosses go through their moves in order, so a fight can be learned. */
     private void pickMove() {
-        if (!"swoop".equals(lastMove) && lastMove != null && rng().nextDouble() < 0.5) {
-            startMove(new Move("swoop", (1 + phase) * swoopLength(), 1));
-            return;
-        }
-        List<Move> ms = moves();
-        int total = 0;
-        for (Move m : ms) if (!m.name().equals(lastMove) || ms.size() == 1) total += m.weight();
-        int r = ThreadLocalRandom.current().nextInt(Math.max(1, total));
-        for (Move m : ms) {
-            if (m.name().equals(lastMove) && ms.size() > 1) continue;
-            r -= m.weight();
-            if (r < 0) {
-                startMove(m);
-                return;
-            }
-        }
-        startMove(ms.get(0));
+        List<Move> ms = new ArrayList<>();
+        for (Move m : moves()) if (m.weight() > 0) ms.add(m);
+        startMove(ms.get(cycle++ % ms.size()));
     }
 
-    // ---------------------------------------------------------------- what every boss does
-
-    private int swoopLength() {
-        return phase == 1 ? 28 : phase == 2 ? 24 : 20;
+    /** Ticks between moves. */
+    int restTicks() {
+        return phase == 1 ? 16 : phase == 2 ? 10 : 6;
     }
 
-    /** Rears back, then dives straight through you, wherever you are, and again. */
-    private void swoop(int at) {
-        duringSwoop();
-        int len = swoopLength(), a = at % len, wind = len - 13;
-        LivingEntity tg = pickTarget(at / len);
-        if (tg == null) return;
-        if (a < wind) {
-            dashing = false;
-            Location c = bodyCenter(tg).subtract(0, scale, 0);
-            Vector away = pos.toVector().subtract(c.toVector());
-            if (away.lengthSquared() < 0.01) away = new Vector(1, 0, 0);
-            if (a < wind - 6) {
-                Location back = c.clone().add(away.clone().normalize().multiply(9));
-                back.setY(Math.max(floorY + 2, back.getY() + 1.5));
-                drift(back, 0.55);
-            }
-            // locked on a few ticks before the dive: that's the moment to dash
-            if (a <= wind - 5) {
-                Vector lead = kit.motion(tg).setY(0).multiply(5);
-                swoopTo = c.clone().add(lead).subtract(away.normalize().multiply(7));
-            }
-            if (swoopTo != null) lineWarn(chest(), swoopTo.clone().add(0, scale, 0), Color.fromRGB(0xFF3030));
-            if (a == wind - 5) sound(Sound.ENTITY_BREEZE_INHALE, 1.6f, 1.5f);
-        } else if (swoopTo != null) {
-            if (a == wind) sound(Sound.ENTITY_PHANTOM_SWOOP, 1.8f, 0.7f);
-            dashing = true;
-            glide(swoopTo, phase == 3 ? 1.6 : 1.35);
-            w.spawnParticle(Particle.DUST, chest(), 8, 0.4, 0.7, 0.4, 0,
-                    new Particle.DustOptions(Color.fromRGB(color().value()), 1.8f));
-            if (a == len - 1) {
-                dashing = false;
-                if (phase >= 2) ring(chest(), 8, 0.4, 5, bullet(), rng().nextDouble(45));
-            }
-        }
-    }
-
-    /** Something is always coming at you from phase 2 on (from the start in a brawl), whatever the move. */
-    private void pressure() {
-        if (invuln > 0 || move == null || move.equals("finale") || phase == 1 && brawl == null) return;
-        int every = phase == 1 ? 55 : phase == 2 ? 42 : 30;
-        if (t % every != 0) return;
-        LivingEntity tg = randomTarget();
-        if (tg == null) return;
-        Location from = chest();
-        if (tg.getLocation().getY() > floorY + 3) { // hiding up high gets you followed
+    /** Camping up high gets you followed, whoever you're fighting. */
+    private void antiCamp() {
+        if (invuln > 0 || t % 30 != 0) return;
+        for (LivingEntity tg : targets()) {
+            int n = tg.getLocation().getY() > floorY + 3 ? highFor.merge(tg.getUniqueId(), 1, Integer::sum) : 0;
+            if (n == 0) highFor.remove(tg.getUniqueId());
+            if (n < 3) continue;
+            Location from = chest();
             Shot s = shoot(from, aim(from, tg, 0.5, true), 5, bullet(), 0.8);
             s.homing = 0.05;
             s.homingTarget = tg.getUniqueId();
             s.life = 90;
-        } else {
-            fan(from, aim(from, tg, 0.7, true), phase == 3 ? 5 : 3, phase == 3 ? 50 : 30, 0.7, 5, bullet(), 0.6);
         }
-        sound(Sound.ENTITY_BREEZE_SHOOT, 0.8f, 1.2f);
     }
 
-    /** Nearly beaten: everything at once from the middle of the arena, and then out of breath. */
+    // ---------------------------------------------------------------- moving like you mean it
+
+    /** Normalized, and never NaN. */
+    static Vector unit(Vector v) {
+        return v.lengthSquared() < 0.0001 ? new Vector(1, 0, 0) : v.normalize();
+    }
+
+    static Location toward(Location from, Location to, double speed) {
+        Vector v = to.toVector().subtract(from.toVector());
+        double d = v.length();
+        return d <= speed ? to.clone() : from.clone().add(v.multiply(speed / d));
+    }
+
+    /**
+     * A dive: rear back, lock on (red line), then straight through where you're about to be. The line stops
+     * following you 5 ticks before it goes: that's the moment to dash.
+     */
+    final class Dive {
+        Location to;
+
+        Location step(Location p, LivingEntity tg, int a, int wind, double back, double speed) {
+            if (a >= wind) return to == null ? p : toward(p, to, speed);
+            Location c = bodyCenter(tg).subtract(0, scale, 0);
+            if (a < wind - 5 && back > 0) { // backs off level with you, not up over your head
+                Location b = c.clone().add(unit(p.toVector().subtract(c.toVector()).setY(0)).multiply(back));
+                b.setY(Math.max(floorY + 0.5, c.getY() + 1.5));
+                p = toward(p, b, 0.7);
+            }
+            if (a <= wind - 5) {
+                Location aim = c.clone().add(kit.motion(tg).setY(0).multiply(5));
+                to = aim.clone().add(unit(aim.toVector().subtract(p.toVector())).multiply(8));
+            }
+            if (to != null) lineWarn(p.clone().add(0, scale, 0), to.clone().add(0, scale, 0), Color.fromRGB(0xFF3030));
+            if (a == wind - 5) sound(Sound.ENTITY_BREEZE_INHALE, 1.4f, 1.6f);
+            return p;
+        }
+    }
+
+    /** A second body with a mind of its own: an accomplice, a decoy, a piece of a worm. */
+    final class Part {
+        Location p;
+        Vector v = new Vector();
+        final LivingEntity e;
+        final Dive dive = new Dive();
+
+        Part(LivingEntity e) {
+            this.e = e;
+            this.p = e.getLocation();
+            extraBodies.add(e);
+        }
+
+        void drift(Location dest, double top) {
+            Vector want = dest.toVector().subtract(p.toVector()).multiply(0.25);
+            double l = want.length();
+            if (l > top) want.multiply(top / l);
+            v.add(want.subtract(v).multiply(0.22));
+            p = p.clone().add(v);
+        }
+
+        void dive(LivingEntity tg, int a, int wind, double back, double speed) {
+            p = dive.step(p, tg, a, wind, back, speed);
+        }
+
+        Location chest() {
+            return p.clone().add(0, scale, 0);
+        }
+
+        void sync(LivingEntity face, double dmg, boolean fast) {
+            inside(p);
+            Location to = p.clone();
+            if (face != null) to.setYaw(yawTo(p, face.getLocation()));
+            to.setPitch(0);
+            e.teleport(to);
+            pose(e, fast);
+            if (dmg > 0) touch(p, 0.35 * scale + 0.55, 1.8 * scale, dmg, fast);
+        }
+
+        void gone() {
+            w.spawnParticle(Particle.POOF, chest(), 25, 0.5, 1, 0.5, 0.05);
+            extraBodies.remove(e);
+            e.remove();
+        }
+    }
+
+    /** Head first when diving, like they're being thrown at you. */
+    static void pose(LivingEntity e, boolean fast) {
+        if (!(e instanceof Mannequin m)) return;
+        org.bukkit.entity.Pose want = fast ? org.bukkit.entity.Pose.SWIMMING : org.bukkit.entity.Pose.STANDING;
+        if (m.getPose() != want) m.setPose(want);
+    }
+
+    void trail(Location at) {
+        w.spawnParticle(Particle.DUST, at, 8, 0.4, 0.6, 0.4, 0,
+                new Particle.DustOptions(Color.fromRGB(color().value()), 1.8f));
+    }
+
+    /** A line that shows itself, then a bullet that goes down it too fast to outrun. */
+    void lance(Location from, Vector dir, int warn, double dmg, String model) {
+        Vector d = dir.clone().normalize();
+        Color c = Color.fromRGB(color().value());
+        add(new Hazard() {
+            int age;
+
+            @Override
+            public boolean tick() {
+                if (age % 3 == 0) lineWarn(from, from.clone().add(d.clone().multiply(22)), c);
+                if (++age < warn) return true;
+                Shot s = shoot(from, d.clone().multiply(1.5), dmg, model, 1.0);
+                s.life = 20;
+                w.playSound(from, Sound.ITEM_TRIDENT_THROW, 0.7f, 1.8f);
+                return false;
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- the end of the fight
+
+    /** What it throws at you when it's nearly beaten ({@code at} from 25 to 129). Default: a spiral that turns back. */
+    void lastStand(int at) {
+        glide(center.clone().add(0, 2.2, 0), 0.6);
+        if (at % 3 == 0) {
+            double turn = at * 7 + (at > 78 ? -at * 14 : 0);
+            for (int i = 0; i < 3; i++) {
+                double a = Math.toRadians(turn + i * 120);
+                shoot(chest(), new Vector(Math.cos(a), 0, Math.sin(a)).multiply(0.4), 5, bullet(), 0.6);
+            }
+        }
+        if (at == 52 || at == 104) shockwave(center, 0.42, radius, 8, Color.fromRGB(color().value()));
+    }
+
     private void finale(int at) {
-        duringSwoop();
         if (at == 0) {
             damageTaken = Math.max(damageTaken, 1);
             for (Player p : players()) {
@@ -638,31 +714,26 @@ abstract class BossFight {
             titleHoldUntilMs = System.currentTimeMillis() + 1800L;
             sound(Sound.ENTITY_WITHER_AMBIENT, 2f, 0.6f);
         }
-        if (at < 130) {
-            glide(center.clone().add(0, 2.2, 0), 0.6);
-            if (at > 25 && at % 3 == 0) {
-                double turn = at * 7 + (at > 78 ? -at * 14 : 0); // the spiral reverses halfway
-                for (int i = 0; i < 3; i++) {
-                    double a = Math.toRadians(turn + i * 120);
-                    shoot(chest(), new Vector(Math.cos(a), 0, Math.sin(a)).multiply(0.4), 5, bullet(), 0.6);
-                }
-            }
-            if (at > 25 && at % 26 == 0) {
-                for (LivingEntity e : targets()) circle(e.getLocation(), 2.6, 20, 9, Color.fromRGB(color().value()), null);
-            }
-            if (at == 52 || at == 104) shockwave(center, 0.42, radius, 8, Color.fromRGB(color().value()));
-        } else {
+        if (at >= 25 && at < 130) {
+            lastStand(at);
+        } else if (at >= 130) {
             if (at == 130) say(pick("*out of breath*", "...hold on. one sec.", "okay I need a minute"));
+            dashing = false;
+            overrideYaw = null;
+            exhausted = true;
             damageTaken = Math.max(damageTaken, 1.6);
             glide(floorAt(pos), 0.25);
             if (at % 5 == 0) w.spawnParticle(Particle.FALLING_WATER, pos.clone().add(0, scale * 1.9, 0), 6, 0.4, 0.1, 0.4, 0);
-            if (at == 189) damageTaken = 1;
+            if (at == 189) {
+                damageTaken = 1;
+                exhausted = false;
+            }
         }
     }
 
     /** A damage number popping off the boss. */
-    private void number(double d, boolean strong) {
-        Location at = pos.clone().add(rng().nextDouble(-0.9, 0.9), scale * 1.5 + rng().nextDouble(-0.4, 0.6), rng().nextDouble(-0.9, 0.9));
+    private void number(Location where, double d, boolean strong) {
+        Location at = where.clone().add(rng().nextDouble(-0.9, 0.9), scale * 1.5 + rng().nextDouble(-0.4, 0.6), rng().nextDouble(-0.9, 0.9));
         org.bukkit.entity.TextDisplay e = text(at, Component.text((int) Math.round(d), strong ? NamedTextColor.GOLD : NamedTextColor.RED)
                 .decorate(TextDecoration.BOLD), strong ? 2.6f : 1.8f);
         add(new Hazard() {
@@ -755,6 +826,9 @@ abstract class BossFight {
 
     private void startPhase(int ph) {
         phase = ph;
+        cycle = 0;
+        dashing = false;
+        overrideYaw = null;
         invuln = 50;
         move = null;
         rest = 50;
@@ -1035,7 +1109,7 @@ abstract class BossFight {
         double power = kit.power(by);
         double d = Math.max(1, amount) * damageTaken * (phase == 3 ? 0.85 : 1) * power * gear(by);
         hp -= d;
-        number(d, power > 1);
+        number(hitWhat != null && hitWhat.isValid() ? hitWhat.getLocation() : pos, d, power > 1);
         heartMeter += d;
         double per = maxHp * 0.07;
         while (heartMeter >= per && hp > 0) {
@@ -1106,8 +1180,12 @@ abstract class BossFight {
     }
 
     private void contact() {
-        double reach = 0.35 * scale + 0.55;
-        double top = pos.getY() + 1.8 * scale;
+        touch(pos, 0.35 * scale + 0.55, 1.8 * scale, contactDamage, dashing);
+    }
+
+    /** Hurts whoever is touching something of the boss's at {@code pos}. */
+    void touch(Location pos, double reach, double height, double dmg, boolean dashing) {
+        double top = pos.getY() + height;
         for (LivingEntity e : targets()) {
             Location l = e.getLocation();
             double dx = l.getX() - pos.getX(), dz = l.getZ() - pos.getZ();
@@ -1116,7 +1194,7 @@ abstract class BossFight {
             Long cd = contactCd.get(e.getUniqueId());
             if (cd != null && t < cd) continue;
             contactCd.put(e.getUniqueId(), t + 15);
-            if (!hurt(e, contactDamage * (dashing ? 1.5 : 1))) continue;
+            if (!hurt(e, dmg * (dashing ? 1.5 : 1))) continue;
             Vector away = new Vector(dx, 0, dz);
             if (away.lengthSquared() < 0.01) away = new Vector(0, 0, 1);
             e.setVelocity(away.normalize().multiply(dashing ? 1.3 : 0.8).setY(0.45));
@@ -1126,6 +1204,11 @@ abstract class BossFight {
     // ================================================================ movement
 
     void clampPos() {
+        inside(pos);
+    }
+
+    /** Keeps a spot inside the arena. */
+    void inside(Location pos) {
         double dx = pos.getX() - center.getX(), dz = pos.getZ() - center.getZ();
         double d = Math.sqrt(dx * dx + dz * dz), max = radius - 1;
         if (d > max) {

@@ -488,6 +488,11 @@ public abstract class Friend {
         return true;
     }
 
+    /** Things this friend sells, as extra buttons on their first dialogue screen. */
+    public Map<String, java.util.function.Consumer<Player>> shopButtons(Player p) {
+        return Map.of();
+    }
+
     /** Values for {placeholders} in dialogue text. */
     public Map<String, String> placeholders(Player p) {
         Map<String, String> m = new HashMap<>();

@@ -49,20 +49,20 @@ final class BossLoot {
 
     static String blurb(String friend) {
         return switch (friend) {
-            case "luke" -> "Aimbot bursts, a controller that comes back, lag-spike teleports. Later: his duo, bullet spirals, "
-                    + "decoy clones (hit the wrong one and it bursts), and a nuke. Find the green circles.";
-            case "alex" -> "Zyn tins fall where the circles are, a nic-buzz cloud follows you, chips fan out. Later: a roulette wheel "
-                    + "on the floor (get off the colour he calls), and a deck of cards.";
-            case "derek" -> "Cologne sprays and Mustang charges across the whole arena. Later: hearts that come back, and "
-                    + "while two of his girlfriends are around, he can't be hurt. Plus spinning breakup beams.";
-            case "cooper" -> "Pitchforks, hay bales down lanes (one lane is always clear), and ground pounds. Jump over the "
-                    + "shockwave. Later: his dad (Cooper takes half damage while Dad's up), eggs, and a tornado.";
-            case "honeykeeper" -> "Comb fans, sticky honey-drip circles that slow you, and royal bee swarms. Later: a sweeping "
-                    + "serenade beam and rhythmic slow-jam shockwaves to jump. Phase 3: nectar storm and sticky charges.";
-            case "jackedpig" -> "Two independent floating fists guard his chest — smash them first to break his guard. "
-                    + "Sweeping slaps, barbell slams, plate tosses, and a spinning chase. Break the fists or reach Stage 2 for homing skulls and quakes.";
-            default -> "Walls of bullets with one gap (look for the sparkles), smoke rings to jump, homing hearts. Later: ??? "
-                    + "dashes at you (hit either, they share health), and a hotbox: stay in the clean air.";
+            case "luke" -> "Two of them, one health bar. One shoots from your side while the other dives at you, then they swap. "
+                    + "Later: a flamethrower, dives from both sides at once, and a nuke. Find the green circles.";
+            case "alex" -> "Never chases you, just blinks from seat to seat and throws. Watch which one he is when he shuffles himself "
+                    + "in with copies: hit the real one to stun him. Later: a roulette floor (get off the colour he calls) and a deck of cards.";
+            case "derek" -> "Never stops driving. Charges in chains, leaving fire behind, with laps and twisters in between. While two "
+                    + "of his girlfriends are around he can't be hurt. Phase 3: lights out.";
+            case "cooper" -> "A tractor pulling a long train of hay wagons that burrows under the field and comes up at you. Hit any "
+                    + "wagon. Watch the dirt. Later: his dad (Cooper takes half damage while Dad's up), then two trains.";
+            case "honeykeeper" -> "Lines up level with you and flies straight across, back and forth: change your height. Then parks "
+                    + "overhead and rains honey while the bees come. Later: a serenade beam, and a nectar storm.";
+            case "jackedpig" -> "Two floating fists guard his chest: smash them first. Slaps, barbell slams, plates and a spinning chase. "
+                    + "With no fists left he jumps on you instead. Jump the shockwave when he lands.";
+            default -> "Floats over you making patterns: hearts that drift and then chase, lines that turn into lances, petals that "
+                    + "open and close, sweeping rays. Later: ??? joins (they share health), then a hotbox: stay in the clean air.";
         };
     }
 }

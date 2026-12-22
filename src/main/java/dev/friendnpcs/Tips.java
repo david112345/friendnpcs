@@ -160,6 +160,7 @@ final class Tips implements Listener {
         tip("couch", 2, p -> livesInHouse("landon"), "Landon's couch: two stairs side by side. Move it, he follows.");
 
         tip("cooperbox", 2, p -> found("cooper"), "Dirt named \"Cooper Wheat\" in a chest: Cooper fills it with wheat.");
+        tip("replant", 2, p -> found("cooper"), "Cooper sells a Replanting Book: put it on a hoe and it does a whole plot.");
         tip("cooperall", 1, p -> found("cooper"), "Dirt named just \"Cooper\" takes every crop without its own box.");
         tip("cooperfarms", 1, p -> found("cooper"), "Cooper tends any farm with a Cooper box, if someone's nearby.");
 

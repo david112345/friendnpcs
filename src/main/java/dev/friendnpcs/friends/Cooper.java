@@ -583,6 +583,28 @@ public final class Cooper extends WalkingFriend {
         return m;
     }
 
+    private int bookCost() {
+        return Math.max(0, cfg().getInt("replant-book-emeralds", 24));
+    }
+
+    @Override
+    public Map<String, java.util.function.Consumer<Player>> shopButtons(Player p) {
+        return Map.of("[Shop] Replanting Book, for hoes (" + bookCost() + " emeralds)", this::sellBook);
+    }
+
+    private void sellBook(Player p) {
+        int cost = bookCost(), have = countPlain(p.getInventory(), Material.EMERALD);
+        if (have < cost) {
+            sayTo(p, "it's " + cost + " emeralds. you've got " + have + ". dad says no discounts. I asked.");
+            return;
+        }
+        removePlain(p.getInventory(), Material.EMERALD, cost);
+        give(p, Items.create(Items.Kind.REPLANT_BOOK));
+        sayTo(p, pick(List.of("it's got drawings. stick it on a hoe in an anvil and it'll do the whole field.",
+                "put that on a hoe with an anvil. then you never have to bend over again.",
+                "please don't tell dad there's a faster way.")));
+    }
+
     @Override
     public void dialogueAction(Player p, String action) {
         switch (action) {

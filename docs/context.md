@@ -191,13 +191,29 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
     `motion()` = position delta, because `Player.getVelocity()` is mostly zero; `aim(lead)` uses it.
     `note()` for action bars, otherwise the ability readout overwrites them.
   - `BossFight.hurt` returns false when dodged: only knock back when it's true. `drift()` = inertia
-    movement (hoverNear), `swoop` and `finale` are universal moves, `pressure()` is background fire,
+    movement (hoverNear), `finale` is the shared last stand,
     `number()`/`heart()` are TextDisplay hazards. Music: `ExecutionMusic.fight`.
+  - **Boss rework (2026-12-22, user: "all the bosses move basically in the same format... heavy inspiration from
+    terraria").** The shared swoop and background fire are gone; don't bring back moves every boss shares. `moves()` is a
+    fixed cycle per phase. Each boss overrides `hoverNear`/`idle` (how it moves) and `lastStand(at)` (25..129).
+    Helpers: `Part` (second body), `Dive` (rear back, lock 5 ticks early, go through), `lance`, `touch`, `inside`, `pose`.
+    Luke = a pair, Alex = blinks + shell game (`monte`), Derek = chain dashes, Cooper = burrowing worm (`Wagon`: BlockDisplay
+    + invisible Slime, `clampPos` lets him under the floor), Landon = bullet patterns, Honey Keeper = horizontal passes,
+    pig = fists then leaps. Take behaviour from that game, not names, art or music.
+  - **Finishers (same day, user: "when you cant even turn your head you feel like its just a movie").** Never teleport a
+    player every tick or set their yaw. Teleporting their vehicle does it too (`Entity.teleportSameDimension` re-teleports
+    riders with an absolute yaw), so `suspendAt` seats them on an invisible ArmorStand (GRAVITY attribute 0) moved by
+    `setVelocity`. `unseat()` before any teleport or kill. `glitchWhip` is a hurt tilt. `FinisherEncore` picks the ending (NONE/OWN/RANK, rank about 1 in 8, never
+    twice running), and `Scene.shifted` uses that ending's length. `/friends smitetest <id> <variant> <player> own|none|rank`.
   - `Brawl`: sky arena per friend you push past the warnings (`Retaliation.onHit` -> `Bosses.startBrawl`).
     End, x 500, y 140, z 100 per slot; overworld near the build limit without an End. `fight.brawl != null`
     marks one: own health, no grace period, 6 minute limit, no arena rewards. Lethal damage there is
     cancelled, the player is returned and the finisher runs. Return spots are `brawl.return.<uuid>` in data.
     Brawls end from `tick()`, never inside the hit event (it teleports).
+- **Replant** (user: "make cooper sell a book that lets hoes replant a whole plot at once, sort of like vein miner"):
+  `Items.REPLANT_BOOK`, PDC `replanting` on the hoe. Cooper's button is `Friend.shopButtons`, built in code because existing
+  servers keep their old dialogue.yml.
+- Zyn (user: "increase mining speed, but they shouldnt allow insta mining stone... small buffs"): Haste I at most.
 - **DeathVault** (user: "add something where i can restore peoples inventories after they die"): one yml per
   death in `plugins/FriendNPCs/deaths/<uuid>/`, `/friends restore`. Registered even when voted off.
 - Friends' knockout is `Friend.beaten(p, where)`; Honey Keeper and Jacked Pig override it in their identities.

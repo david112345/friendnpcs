@@ -24,10 +24,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Honey Keeper, the Sovereign of the Hive. A giant villager floating above the arena.
- * Phase 1: honeycomb fans, sticky honey-drip circles that slow you, and angry royal bees.
- * Phase 2: sweeping golden serenade beams (with a slow-jam R&B riff) and shockwave rings.
- * Phase 3: nectar storms and sticky royal charges.
+ * Honey Keeper, the Sovereign of the Hive. Lines up level with you and flies straight across, back and forth,
+ * then parks right over your head and rains honey while the bees come out. Every phase adds another pass.
+ * Phase 2 brings the sweeping serenade beams; phase 3 the nectar storm, and passes that leave honey behind.
  */
 final class BossHoney extends BossFight {
 
@@ -35,7 +34,8 @@ final class BossHoney extends BossFight {
     private static final Color AMBER = Color.fromRGB(0xF2B233), DARK_HONEY = Color.fromRGB(0xC97A00),
             CREAM = Color.fromRGB(0xFFE082);
 
-    private Location chargeTo;
+    private Location passTo;
+    private double axis, side = 1;
 
     BossHoney(FriendNPCsPlugin plugin, Bosses bosses, Friend friend, Location center, double radius, UUID starter) {
         super(plugin, bosses, friend, center, radius, starter);
@@ -89,19 +89,67 @@ final class BossHoney extends BossFight {
 
     @Override
     List<Move> moves() {
-        List<Move> m = new ArrayList<>(List.of(
-                new Move("comb_fan", 65, 3),
-                new Move("honey_drip", 80, 3),
-                new Move("swarm", 45, 2)));
-        if (phase >= 2) {
-            m.add(new Move("serenade", 110, 3));
-            m.add(new Move("slow_jam", 85, 2));
+        if (phase == 1) return List.of(new Move("passes", 34 * 3, 1), new Move("comb_fan", 75, 1), new Move("passes", 34 * 3, 1),
+                new Move("swarm", 35, 1), new Move("honey_drip", 80, 1));
+        if (phase == 2) return List.of(new Move("passes", 30 * 4, 1), new Move("serenade", 110, 1), new Move("passes", 30 * 4, 1),
+                new Move("comb_fan", 75, 1), new Move("swarm", 35, 1), new Move("slow_jam", 85, 1));
+        return List.of(new Move("passes", 26 * 5, 1), new Move("nectar_storm", 100, 1), new Move("passes", 26 * 5, 1),
+                new Move("swarm", 30, 1), new Move("honey_drip", 80, 1), new Move("serenade", 110, 1));
+    }
+
+    /** Parked right over your head. */
+    @Override
+    void hoverNear(LivingEntity tg, double dist, double height, double speed) {
+        Location l = tg.getLocation().add(Math.sin(t / 18.0) * 1.8, 0, Math.cos(t / 18.0) * 1.8);
+        l.setY(Math.max(floorY, l.getY()) + 6.5 + Math.sin(t / 8.0) * 0.4);
+        drift(l, 0.6);
+    }
+
+    /** Level with you, straight across, stop on the far side, straight back. */
+    private void passes(int at, int len) {
+        int a = at % len, wind = len - 16;
+        LivingEntity tg = pickTarget(at / len);
+        if (at == 0) {
+            say(pick("Coming through! Try not to stick!", "Back and forth, baby.", "Beeline."));
+            Vector d = pos.toVector().subtract(tg.getLocation().toVector());
+            axis = Math.atan2(d.getZ(), d.getX());
+            side = 1;
         }
-        if (phase >= 3) {
-            m.add(new Move("nectar_storm", 100, 3));
-            m.add(new Move("royal_charge", 75, 2));
+        dashing = a >= wind;
+        if (a < wind) {
+            Location l = tg.getLocation().add(Math.cos(axis) * 11 * side, 0, Math.sin(axis) * 11 * side);
+            l.setY(Math.max(floorY, l.getY() - 0.6));
+            inside(l);
+            // matches your height until the last moment: change it and she sails over
+            glide(l, 0.85);
+            passTo = tg.getLocation().add(-Math.cos(axis) * 11 * side, 0, -Math.sin(axis) * 11 * side);
+            passTo.setY(pos.getY());
+            if (a > wind - 9) lineWarn(chest(), passTo.clone().add(0, scale, 0), AMBER);
+            if (a == wind - 6) sound(Sound.ENTITY_BEE_LOOP_AGGRESSIVE, 2f, 1.6f);
+            return;
         }
-        return m;
+        if (a == wind) sound(Sound.ENTITY_PHANTOM_SWOOP, 1.8f, 0.8f);
+        glide(passTo, phase == 3 ? 1.75 : 1.5);
+        trail(chest());
+        if (phase == 3 && a % 4 == 0) {
+            Shot mine = shoot(chest(), new Vector(), 6, "honey_block", 0.65);
+            mine.life = 60;
+        }
+        if (a == len - 1) {
+            side = -side;
+            dashing = false;
+        }
+    }
+
+    @Override
+    void lastStand(int at) {
+        passes((at - 25) % 100, 20);
+        LivingEntity tg = randomTarget();
+        if (at % 8 == 0) {
+            Location sky = tg.getLocation().add(rng().nextDouble(-4, 4), 0, rng().nextDouble(-4, 4));
+            sky.setY(floorY + 12);
+            shoot(sky, new Vector(0, -0.6, 0), 6, "honey_bottle", 0.9);
+        }
     }
 
     @Override
@@ -111,8 +159,13 @@ final class BossHoney extends BossFight {
         switch (move) {
             case "comb_fan" -> {
                 hoverNear(tg, 6.5, 2.5, 0.17);
+                if (at > 10 && at % (phase == 1 ? 7 : 5) == 0) { // straight down on you
+                    Location from = pos.clone();
+                    shoot(from, aim(from, tg, 0.6, true), 5, "honeycomb", 0.6);
+                    sound(Sound.BLOCK_BEEHIVE_DRIP, 1.2f, 1.4f);
+                }
                 if (at == 0) say(pick("Fresh from the comb, baby.", "Catch these. Sticky on purpose.", "Wax on, dodge off."));
-                if (at % 18 == 5) {
+                if (at % 24 == 5) {
                     LivingEntity ct = pickTarget(at / 18);
                     if (ct == null) ct = tg;
                     Location from = chest();
@@ -209,30 +262,7 @@ final class BossHoney extends BossFight {
                     }
                 }
             }
-            case "royal_charge" -> {
-                int a = at % 37;
-                if (a == 0) {
-                    if (at == 0) say("Coming through! Try not to stick!");
-                    LivingEntity dt = pickTarget(at / 37);
-                    if (dt == null) dt = tg;
-                    Vector d = dt.getLocation().toVector().subtract(pos.toVector()).setY(0);
-                    if (d.lengthSquared() < 0.01) d = new Vector(1, 0, 0);
-                    chargeTo = dt.getLocation().clone().add(d.normalize().multiply(6));
-                    chargeTo.setY(floorY + 0.4);
-                }
-                if (chargeTo == null) return;
-                if (a < 14) {
-                    lineWarn(pos.clone().add(0, 1, 0), chargeTo.clone().add(0, 1, 0), AMBER);
-                } else {
-                    dashing = true;
-                    if (glide(chargeTo, 1.15)) dashing = false;
-                    if (at % 3 == 0) {
-                        Shot mine = shoot(chest(), new Vector(), 7, "honey_block", 0.65);
-                        mine.life = 70;
-                    }
-                    if (a == 14) sound(Sound.BLOCK_HONEY_BLOCK_FALL, 1.8f, 0.7f);
-                }
-            }
+            case "passes" -> passes(at, phase == 1 ? 34 : phase == 2 ? 30 : 26);
             default -> {
             }
         }

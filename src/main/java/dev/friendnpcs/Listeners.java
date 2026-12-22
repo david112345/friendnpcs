@@ -187,7 +187,8 @@ final class Listeners implements Listener {
         if (until != null && now < until) return;
         podCooldown.put(p.getUniqueId(), now + 20_000);
 
-        p.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 45 * 20, 1));
+        // Haste I and no higher: II is enough to break stone instantly with an Efficiency V diamond pick
+        p.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 45 * 20, 0));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 45 * 20, 0));
         p.getWorld().playSound(p.getLocation(), Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.4f, 2f); // tin lid
         p.sendActionBar(Component.text("*pops one in* the head rush hits", NamedTextColor.AQUA));
@@ -204,8 +205,7 @@ final class Listeners implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Player pl = Bukkit.getPlayer(id);
             if (pl == null) return;
-            pl.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 20 * 20, 0));
-            pl.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 20, 0));
+            pl.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 10 * 20, 0));
             pl.sendActionBar(Component.text("withdrawal...", NamedTextColor.GRAY));
         }, 45 * 20L);
     }

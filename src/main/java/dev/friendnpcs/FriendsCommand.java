@@ -430,7 +430,14 @@ final class FriendsCommand implements TabExecutor {
                             + String.join(", ", Finishers.variantsFor(f.id)) + ")", NamedTextColor.RED);
                     return true;
                 }
+                // last word own|none|rank picks the ending
+                try {
+                    plugin.retaliation().finishers().forcedEncore = FinisherEncore.Kind.valueOf(args[args.length - 1].toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException ignored) {
+                    // whatever comes up
+                }
                 String chosen = plugin.retaliation().execute(f, victim, variant);
+                plugin.retaliation().finishers().forcedEncore = null;
                 if (chosen == null) {
                     msg(sender, victim.getName() + " is already in a finisher.", NamedTextColor.YELLOW);
                 } else {

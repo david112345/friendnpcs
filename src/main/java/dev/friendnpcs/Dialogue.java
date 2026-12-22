@@ -116,6 +116,18 @@ public final class Dialogue {
                     ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build());
             buttons.add(ActionButton.create(Component.text(label), null, 260, action));
         }
+        // built-in buttons (shops), so they show up even with a dialogue.yml from before they existed
+        if (nodeId.equals(yaml.getString(friend.id + ".start", "root"))) {
+            friend.shopButtons(p).forEach((label, buy) -> {
+                UUID pid = p.getUniqueId();
+                buttons.add(Math.max(0, buttons.size() - 1), ActionButton.create(Component.text(label), null, 260, DialogAction.customClick(
+                        (view, audience) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                            Player pl = Bukkit.getPlayer(pid);
+                            if (pl != null && plugin.running() && friend.isSpawned()) Friend.privately(pl, () -> buy.accept(pl));
+                        }),
+                        ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build())));
+            });
+        }
         if (buttons.isEmpty()) {
             buttons.add(ActionButton.create(Component.text("..."), null, 260, null));
         }

@@ -253,6 +253,7 @@ final class FightKit {
 
     /** How far someone really moved last tick. The server's own idea of a player's velocity is mostly zero. */
     Vector motion(LivingEntity e) {
+        if (e instanceof org.bukkit.entity.Mob m && !m.hasAI()) return new Vector(); // the test dummy never really moves
         State s = states.get(e.getUniqueId());
         return s == null ? e.getVelocity() : s.motion.clone();
     }

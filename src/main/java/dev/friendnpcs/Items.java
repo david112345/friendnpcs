@@ -40,6 +40,8 @@ public final class Items {
         GOLDEN_NECTAR, ROYAL_JELLY, HONEY_DIPPER, HONEY_BOOTS, BEE_CROWN,
         // Jacked Pig boss drop, crafted permanent boost, steroid cycle, and gym gear.
         STRENGTH_RECIPE, BOARS_TONIC, STEROIDS, LIFTING_BELT,
+        // Sold by Cooper: goes on a hoe in an anvil, does a whole plot at once.
+        REPLANT_BOOK,
         // Legacy PDC tag kept for stripping old locked slot books; create(GUIDE) returns a normal unlocked book.
         GUIDE
     }
@@ -47,6 +49,7 @@ public final class Items {
     private static NamespacedKey ITEM_KEY;
     private static NamespacedKey POD_HITS_KEY;
     private static NamespacedKey DIPPER_KEY;
+    private static NamespacedKey REPLANT_KEY;
     public static final int DIPPER_MAX = 64;
 
     private Items() {}
@@ -54,6 +57,7 @@ public final class Items {
     static void init(FriendNPCsPlugin plugin) {
         ITEM_KEY = new NamespacedKey(plugin, "item");
         POD_HITS_KEY = new NamespacedKey(plugin, "pod_hits");
+        REPLANT_KEY = new NamespacedKey(plugin, "replanting");
         DIPPER_KEY = new NamespacedKey(plugin, "dipper_honey");
     }
 
@@ -103,6 +107,7 @@ public final class Items {
             case BOARS_TONIC -> boarsTonic();
             case STEROIDS -> steroids();
             case LIFTING_BELT -> liftingBelt();
+            case REPLANT_BOOK -> replantBook();
             case SPECIAL_BROWNIE -> brownie();
             case HOODIE_PINK -> hoodie(true);
             case HOODIE_BLUE -> hoodie(false);
@@ -280,7 +285,7 @@ public final class Items {
         meta.getPersistentDataContainer().set(POD_HITS_KEY, PersistentDataType.INTEGER, hits);
         List<Component> l = new ArrayList<>();
         l.add(lore("Cool mint. Right-click to pop one in."));
-        l.add(lore("Haste + Speed for a bit. Then you crash."));
+        l.add(lore("Mine and move a bit faster. Then a short crash."));
         l.add(lore("Alex would do anything for one."));
         l.add(plain(hits + " pouches left", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false));
         meta.lore(l);
@@ -326,6 +331,39 @@ public final class Items {
         tag(meta, Kind.DADS_HOE);
         stack.setItemMeta(meta);
         return stack;
+    }
+
+    // ---------------------------------------------------------------- Cooper's Replanting book
+
+    private static ItemStack replantBook() {
+        ItemStack stack = new ItemStack(Material.ENCHANTED_BOOK);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(plain("Cooper's Replanting Book", NamedTextColor.GOLD).decorate(TextDecoration.BOLD));
+        meta.lore(List.of(plain("Replanting", NamedTextColor.GRAY), lore("\"I wrote down how I do it. it took all night.\""),
+                use("Put it on any hoe in an anvil."),
+                use("Right-click a ripe crop: picks and replants the plot."),
+                use("Right-click bare farmland: plants all of it."),
+                use("Sneak to do just one.")));
+        tag(meta, Kind.REPLANT_BOOK);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    /** Does this hoe have Cooper's Replanting on it? */
+    static boolean replants(ItemStack stack) {
+        return stack != null && stack.hasItemMeta() && stack.getItemMeta().getPersistentDataContainer().has(REPLANT_KEY);
+    }
+
+    static ItemStack addReplant(ItemStack hoe) {
+        ItemStack out = hoe.clone();
+        ItemMeta meta = out.getItemMeta();
+        List<Component> lore = new ArrayList<>(List.of(plain("Replanting", NamedTextColor.GRAY)));
+        if (meta.hasLore()) lore.addAll(meta.lore());
+        meta.lore(lore);
+        meta.setEnchantmentGlintOverride(true);
+        meta.getPersistentDataContainer().set(REPLANT_KEY, PersistentDataType.BYTE, (byte) 1);
+        out.setItemMeta(meta);
+        return out;
     }
 
     // ---------------------------------------------------------------- the Honey Keeper's stock

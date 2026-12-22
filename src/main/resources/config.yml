@@ -309,6 +309,10 @@ friends:
     storage-radius: 16
     farm-minutes: 2
     store-at: 24
+    # His Replanting Book (talk to him to buy it): goes on any hoe in an anvil, and that hoe picks,
+    # replants or plants a whole connected plot at once, up to replant-max-blocks.
+    replant-book-emeralds: 24
+    replant-max-blocks: 512
     chore-every-seconds: 8
     dad-call-chance: 0.04
     eat-crop-chance: 0.10
@@ -539,7 +543,7 @@ retaliation:
   keep-inventory: true       # dying while fighting a friend (or to their finisher) keeps your items and levels
   armor-wears: false         # false: armor and shields take no durability damage during friend fights, finishers, or Bet Your Life
   finisher-volume: 1.7       # how hard finisher music is pushed (1 = as written, up to 3). Follows your Master Volume slider
-  finisher-fever: true       # the 13-second rank-up chorus before the kill (false = short finishers, about 15 seconds)
+  finisher-fever: true       # endings before the kill: that friend's own bit, now and then the rank screen (false = always straight to the kill, about 15 seconds)
   finisher-music: true       # play each friend's psycho-pop execution track during their finisher
   brawl: true                # past the warnings, they drag you to their sky arena for a real fight (false = they just hit back)
   warnings: 2
