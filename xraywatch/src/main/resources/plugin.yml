@@ -6,7 +6,7 @@ description: Buries fake ore only an x-rayer could see, and bans whoever keeps d
 commands:
   xray:
     description: Who looks suspicious, and why.
-    usage: /xray [player] | /xray clear <player>
+    usage: /xray [player] | /xray clear <player> | /xray sure <number>
     permission: xraywatch.admin
 permissions:
   xraywatch.admin:

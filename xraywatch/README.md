@@ -23,6 +23,7 @@ get a warning at 1 in 10^2, which honest miners set off now and then too.
 | `/xray` | everybody online and how suspicious they are |
 | `/xray <player>` | one player, and what they were caught for |
 | `/xray clear <player>` | start them over |
+| `/xray sure <number>` | move the ban line without a restart, e.g. `/xray sure 4`. Lower bans quicker and is wrong more often |
 | `/pardon <player>` | Minecraft's own unban. They come back with a clean slate |
 
 `plugins/XrayWatch/config.yml`: `action` (`ban`, `kick`, or `alert` to only tell ops), `certainty`, `alert-certainty`, `least-finds`, `ignore-worlds`.

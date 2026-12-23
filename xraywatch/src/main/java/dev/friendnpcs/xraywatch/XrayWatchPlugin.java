@@ -439,6 +439,7 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
             to.sendMessage(Component.text(a[1] + " starts over. (If they're banned: /pardon " + a[1] + ")", NamedTextColor.GREEN));
             return true;
         }
+        if (a.length > 0 && a[0].equalsIgnoreCase("sure")) return sure(to, a);
         if (a.length == 1) {
             OfflinePlayer p = Bukkit.getOfflinePlayer(a[0]);
             show(to, a[0], record(p));
@@ -449,6 +450,26 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
         if (a.length > 1) return false;
         to.sendMessage(Component.text("X-ray watch (sure at 10^" + getConfig().getDouble("certainty", 3.5) + ", then: " + getConfig().getString("action", "ban") + ")", NamedTextColor.GOLD));
         for (Player p : Bukkit.getOnlinePlayers()) show(to, p.getName(), record(p));
+        return true;
+    }
+
+    /** Moves the ban line while the server runs, and keeps it. */
+    private boolean sure(CommandSender to, String[] a) {
+        if (a.length != 2) return false;
+        double n;
+        try {
+            n = Double.parseDouble(a[1]);
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        if (!(n >= 1 && n <= 20)) {
+            to.sendMessage(Component.text("Between 1 and 20. Lower bans quicker and is wrong more often.", NamedTextColor.RED));
+            return true;
+        }
+        reloadConfig(); // or saving would undo edits made to the file since the start
+        getConfig().set("certainty", n);
+        saveConfig();
+        to.sendMessage(Component.text("Sure at 10^" + n + " from now on (about 1 in " + String.format(Locale.ROOT, "%,.0f", Math.pow(10, n)) + "), no restart needed.", NamedTextColor.GREEN));
         return true;
     }
 
@@ -463,8 +484,9 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) {
         List<String> all = new ArrayList<>();
-        if (a.length == 1) all.add("clear");
-        if (a.length <= 2) for (Player p : Bukkit.getOnlinePlayers()) all.add(p.getName());
+        if (a.length == 1) all.addAll(List.of("clear", "sure"));
+        if (a.length == 2 && a[0].equalsIgnoreCase("sure")) all.addAll(List.of("3", "3.5", "4", "5"));
+        else if (a.length <= 2) for (Player p : Bukkit.getOnlinePlayers()) all.add(p.getName());
         all.removeIf(x -> !x.toLowerCase(Locale.ROOT).startsWith(a[a.length - 1].toLowerCase(Locale.ROOT)));
         return all;
     }
