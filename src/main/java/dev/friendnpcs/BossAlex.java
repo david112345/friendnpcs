@@ -25,7 +25,7 @@ import java.util.UUID;
  * Alex, the House. He never chases you and never runs: he blinks from seat to seat round the table and deals.
  * His trick is three-card monte: he shuffles himself in among copies, and you have to have kept your eye on
  * the real one. Find him and he's stunned; pick wrong, or take too long, and the house collects.
- * Phase 2 puts a roulette wheel on the floor. Phase 3 is a whole deck of cards, and more copies.
+ * Phase 2 puts a roulette wheel on the floor. The last third is {@link LastAlex}.
  */
 final class BossAlex extends BossFight {
 
@@ -34,7 +34,6 @@ final class BossAlex extends BossFight {
 
     private boolean redHits;
     private double wheelOffset;
-    private final List<Shot> deck = new ArrayList<>();
     private final List<Part> copies = new ArrayList<>();
     private int seat = -1, realSlot, stun;
     private int[] slots = new int[0];
@@ -67,10 +66,13 @@ final class BossAlex extends BossFight {
     @Override
     List<Move> moves() {
         if (phase == 1) return List.of(new Move("chips", 80, 1), new Move("zynrain", 80, 1), new Move("monte", 170, 1), new Move("buzz", 70, 1));
-        if (phase == 2) return List.of(new Move("roulette", 110, 1), new Move("chips", 80, 1), new Move("monte", 170, 1),
+        return List.of(new Move("roulette", 110, 1), new Move("chips", 80, 1), new Move("monte", 170, 1),
                 new Move("jackpot", 75, 1), new Move("zynrain", 80, 1));
-        return List.of(new Move("deck", 100, 1), new Move("monte", 160, 1), new Move("roulette", 110, 1),
-                new Move("jackpot", 75, 1), new Move("buzz", 70, 1));
+    }
+
+    @Override
+    LastPhase lastPhase() {
+        return new LastAlex(this);
     }
 
     /** Eight seats round the table. */
@@ -93,7 +95,7 @@ final class BossAlex extends BossFight {
 
     private long dealAt = -1;
 
-    /** Three cards (five later on), spread around where you're going to be. */
+    /** Three cards (five in phase 2), spread around where you're going to be. */
     private void deal() {
         LivingEntity tg = randomTarget();
         if (tg == null) return;
@@ -135,7 +137,7 @@ final class BossAlex extends BossFight {
     private static final int SHOW = 35, SWAP = 11;
 
     private void monte(int at) {
-        int n = phase == 3 ? 6 : phase == 2 ? 5 : 4;
+        int n = phase == 2 ? 5 : 4;
         if (at == 0) {
             say(pick("find the real one. easy.", "keep your eye on the ace", "watch closely. actually don't."));
             clearCopies();
@@ -182,8 +184,7 @@ final class BossAlex extends BossFight {
     private void clearCopies() {
         for (Part c : copies) c.gone();
         copies.clear();
-        if (phase < 3) body.setGlowing(false);
-        else body.setGlowing(true);
+        body.setGlowing(phase == 3);
     }
 
     @Override
@@ -210,30 +211,15 @@ final class BossAlex extends BossFight {
 
     @Override
     void always() {
-        if (t == dealAt && stun <= 0 && !exhausted && copies.isEmpty() && invuln <= 0) deal();
+        if (t == dealAt && stun <= 0 && copies.isEmpty() && invuln <= 0) deal();
         for (Part c : copies) c.sync(target(), 0, false);
-        if (stun <= 0 && !exhausted) damageTaken = 1;
+        if (stun <= 0) damageTaken = 1;
     }
 
     @Override
     void onPhase(int ph) {
         clearCopies();
         stun = 0;
-    }
-
-    @Override
-    void lastStand(int at) {
-        clearIfAny();
-        hoverNear(null, 0, 0, 0);
-        if (at % 11 == 0) {
-            blink();
-            ring(chest(), 9, 0.42, 5, at % 22 == 0 ? "emerald" : "paper", at * 13);
-        }
-        if (at % 26 == 0) for (LivingEntity e : targets()) circle(e.getLocation(), 2.4, 20, 8, ORANGE, null);
-    }
-
-    private void clearIfAny() {
-        if (!copies.isEmpty()) clearCopies();
     }
 
     @Override
@@ -245,8 +231,7 @@ final class BossAlex extends BossFight {
                 hoverNear(tg, 7, 4, 0.15);
                 if (at == 35) blink();
                 if (at == 0) say(pick("it's raining Zyn", "free pouches! (they're not free)", "cool mint or nothing"));
-                int every = phase == 3 ? 3 : 5;
-                if (at % every == 0 && at < 70) {
+                if (at % 5 == 0 && at < 70) {
                     LivingEntity rt = randomTarget();
                     Location spot = rng().nextDouble() < 0.45 && rt != null ? floorAt(rt.getLocation()) : randomSpot(1);
                     int warn = 22;
@@ -260,7 +245,7 @@ final class BossAlex extends BossFight {
             case "buzz" -> {
                 hoverNear(tg, 6, 2.5, 0.15);
                 if (at == 0) say(pick("*pops a fat snus* the buzz is coming for you", "you ever had a 50mg? you're about to", "head rush. for YOU."));
-                if (at == 10 || at == 30 || (phase >= 2 && at == 50)) {
+                if (at == 10 || at == 30) {
                     LivingEntity bt = pickTarget(at / 20);
                     buzzCloud(bt != null ? bt : tg);
                 }
@@ -312,43 +297,6 @@ final class BossAlex extends BossFight {
                 if (at % 15 == 5) {
                     ring(chest(), 16, 0.38, 6, "emerald", at * 7.0);
                     sound(Sound.BLOCK_NOTE_BLOCK_PLING, 2f, 1.5f);
-                }
-            }
-            case "deck" -> {
-                if (at == 0) {
-                    say(pick("pick a card. any card.", "52 card pickup", "read 'em and weep"));
-                    deck.clear();
-                    for (int i = 0; i < 20; i++) {
-                        Shot s = shoot(chest(), new Vector(), 0, "paper", 0.7);
-                        s.life = 200;
-                        s.pierce = true;
-                        deck.add(s);
-                    }
-                }
-                hoverNear(tg, 7, 3, 0);
-                if (at > 40 && at % 20 == 0) blink();
-                // cards orbit him until thrown
-                for (int i = 0; i < deck.size(); i++) {
-                    Shot s = deck.get(i);
-                    if (s.dmg > 0) continue;
-                    double a = Math.toRadians(t * 9 + 360.0 * i / deck.size());
-                    Vector want = chest().toVector().add(new Vector(Math.cos(a) * 3, Math.sin(a * 2) * 0.5, Math.sin(a) * 3));
-                    s.v = want.subtract(s.p);
-                    s.life = 200;
-                }
-                if (at >= 40 && at % 3 == 0) {
-                    for (int i = 0; i < deck.size(); i++) {
-                        Shot s = deck.get(i);
-                        if (s.dmg > 0) continue;
-                        LivingEntity ct = pickTarget(i);
-                        if (ct == null) ct = tg;
-                        s.dmg = 6;
-                        s.pierce = false;
-                        s.life = 80;
-                        s.v = aim(s.loc(), ct, 0.85, true);
-                        sound(Sound.ITEM_BOOK_PAGE_TURN, 1.5f, 1.5f);
-                        break;
-                    }
                 }
             }
             case "monte" -> monte(at);
@@ -406,7 +354,7 @@ final class BossAlex extends BossFight {
 
     @Override
     String phaseLine(int ph) {
-        return ph == 2 ? "okay. table games." : "I'm putting the whole Civic on this.";
+        return "okay. table games.";
     }
 
     @Override
