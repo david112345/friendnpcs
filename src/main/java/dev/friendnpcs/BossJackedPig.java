@@ -32,7 +32,7 @@ import java.util.UUID;
  * Jacked Pig, the Unstoppable Bulk.
  * A Skeletron-style multi-stage boss (2.4x player height) guarded by two independent floating fists.
  * Smash the fists to shatter his guard; Stage 2 (or both fists broken) unleashes homing skulls and
- * deadlift quakes; Stage 3 adds enraged phantom barrages and relentless spinning chases.
+ * deadlift quakes. His last third is {@link LastPig}: whatever's left of the fists goes, he needs his hands to spot you.
  */
 final class BossJackedPig extends BossFight {
 
@@ -163,8 +163,35 @@ final class BossJackedPig extends BossFight {
     @Override
     protected void onWaitingTick() {
         spinning = false;
+        if (last instanceof LastPig pig) {
+            pig.waiting();
+            return;
+        }
         overrideYaw = null;
         restFists();
+    }
+
+    @Override
+    LastPhase lastPhase() {
+        return new LastPig(this);
+    }
+
+    /** Both hands are on a bar from here on, broken or not. */
+    void retireFists() {
+        for (Fist f : new Fist[]{left, right}) {
+            if (f == null || !f.alive) continue;
+            w.spawnParticle(Particle.POOF, f.pos, 20, 0.5, 0.5, 0.5, 0.05);
+            f.remove();
+        }
+        left = null;
+        right = null;
+        spinning = false;
+        damageTaken = 1;
+    }
+
+    @Override
+    boolean hurt(LivingEntity e, double dmg) {
+        return !(last instanceof LastPig pig && pig.covered(e)) && super.hurt(e, dmg);
     }
 
     @Override
@@ -244,16 +271,12 @@ final class BossJackedPig extends BossFight {
     @Override
     List<Move> moves() {
         if (fistsAlive() == 0) { // nothing left to throw but himself
-            List<Move> m = new ArrayList<>(List.of(new Move("leap", 38 * 3, 1), new Move("cursed_skulls", 70, 1),
-                    new Move("leap", 38 * 3, 1), new Move("deadlift_quake", 85, 1)));
-            if (phase >= 3) m.add(new Move("phantom_barrage", 100, 1));
-            else m.add(new Move("spin_chase", 80, 1));
-            return m;
+            return List.of(new Move("leap", 38 * 3, 1), new Move("cursed_skulls", 70, 1),
+                    new Move("leap", 38 * 3, 1), new Move("deadlift_quake", 85, 1), new Move("spin_chase", 80, 1));
         }
         List<Move> m = new ArrayList<>(List.of(new Move("slap_combo", 85, 1), new Move("barbell_slam", 75, 1),
                 new Move("plate_toss", 60, 1), new Move("spin_chase", 80, 1)));
         if (phase >= 2) m.add(1, new Move("cursed_skulls", 80, 1));
-        if (phase >= 3) m.add(new Move("phantom_barrage", 100, 1));
         return m;
     }
 
@@ -284,7 +307,6 @@ final class BossJackedPig extends BossFight {
         }
         if (a == 29) {
             shockwave(leapTo, 0.45, 11, 8, GOLD_DUST);
-            if (phase >= 3) ring(leapTo.clone().add(0, 1, 0), 10, 0.4, 6, "iron_block", rng().nextDouble(36));
             sound(Sound.BLOCK_ANVIL_LAND, 1.8f, 0.5f);
         }
     }
@@ -302,18 +324,6 @@ final class BossJackedPig extends BossFight {
         Location l = tg.getLocation().add(Math.sin(t / 20.0) * 4.5, 0, Math.cos(t / 20.0) * 4.5);
         l.setY(l.getY() + 4.2 + Math.sin(t / 7.0) * 0.5);
         drift(l, 0.5);
-    }
-
-    @Override
-    void lastStand(int at) {
-        spinning = false;
-        overrideYaw = null;
-        restFists();
-        leap((at - 25) % 114);
-        if (at % 20 == 0) {
-            LivingEntity tg = randomTarget();
-            if (tg != null) fireSkullBurst(tg, 2);
-        }
     }
 
     @Override
@@ -438,7 +448,7 @@ final class BossJackedPig extends BossFight {
                     overrideYaw = spinYaw;
                     Location dest = tg.getLocation().clone();
                     dest.setY(Math.max(floorY + 0.5, tg.getLocation().getY() + 0.2));
-                    glide(dest, phase >= 3 ? 0.46 : 0.40);
+                    glide(dest, 0.40);
                     if (at % 4 == 0) {
                         w.spawnParticle(Particle.SWEEP_ATTACK, chest(), 2, 1.5, 0.8, 1.5, 0);
                         w.spawnParticle(Particle.FLAME, pos.clone().add(0, 1.6, 0), 10, 1.4, 0.9, 1.4, 0.04);
@@ -464,19 +474,18 @@ final class BossJackedPig extends BossFight {
                 if (at == 0) say(pick("Catch these 45s!", "Re-rack THIS!"));
                 restFists();
                 if (at == 14 || at == 32 || (phase >= 2 && at == 48)) {
-                    int n = phase >= 3 ? 7 : 5;
                     LivingEntity tg2 = secondaryTarget();
                     if (tg2 == null) tg2 = tg;
                     if (left != null && left.alive) {
-                        fan(left.pos, aim(left.pos, tg, 0.56, true), n, 58, 0.56, 7, "iron_block", 0.7);
+                        fan(left.pos, aim(left.pos, tg, 0.56, true), 5, 58, 0.56, 7, "iron_block", 0.7);
                         sound(Sound.BLOCK_ANVIL_PLACE, 1.1f, 0.9f);
                     }
                     if (right != null && right.alive) {
-                        fan(right.pos, aim(right.pos, tg2, 0.56, true), n, 58, 0.56, 7, "anvil", 0.7);
+                        fan(right.pos, aim(right.pos, tg2, 0.56, true), 5, 58, 0.56, 7, "anvil", 0.7);
                         sound(Sound.BLOCK_ANVIL_PLACE, 1.1f, 0.8f);
                     }
                     if (fistsAlive() == 0) {
-                        fan(chest(), aim(chest(), tg, 0.58, true), n + 2, 70, 0.58, 7, "iron_block", 0.75);
+                        fan(chest(), aim(chest(), tg, 0.58, true), 7, 70, 0.58, 7, "iron_block", 0.75);
                         sound(Sound.BLOCK_ANVIL_PLACE, 1.2f, 0.75f);
                     }
                 }
@@ -489,14 +498,14 @@ final class BossJackedPig extends BossFight {
                 hoverNear(tg, 8.5, 3.6, 0.15);
                 restFists();
                 if (at == 0) say(pick("No arms? No problem. Meet my spirit!", "Feel the wrath of a thousand deadlifts!"));
-                if (at % 22 == 6 && at < 80) fireSkullBurst(tg, phase >= 3 ? 4 : 3);
+                if (at % 22 == 6 && at < 80) fireSkullBurst(tg, 3);
             }
             case "deadlift_quake" -> {
                 glide(center.clone().add(0, 3.2, 0), 0.28);
                 restFists();
                 if (at == 0) say(pick("THREE-PLATE DEADLIFT!!", "Watch the floor crack!"));
                 if (at == 10 || at == 35 || at == 60) {
-                    shockwave(floorAt(pos), phase >= 3 ? 0.48 : 0.40, radius + 1.0, 9, GOLD_DUST);
+                    shockwave(floorAt(pos), 0.40, radius + 1.0, 9, GOLD_DUST);
                     sound(Sound.BLOCK_ANVIL_LAND, 1.7f, 0.5f);
                 }
                 if (at == 20 || at == 50) {
@@ -507,35 +516,6 @@ final class BossJackedPig extends BossFight {
                         LivingEntity target = ts.get(Math.floorMod(startIdx + i, ts.size()));
                         circle(floorAt(target.getLocation()), 2.8, 22, 9, PINK_DUST, null);
                     }
-                }
-            }
-            case "phantom_barrage" -> {
-                if (at == 0) {
-                    say("MAX EFFORT!! NO SPOTTER!!");
-                    double start = rng().nextDouble(90);
-                    long t0 = t;
-                    double dir = rng().nextBoolean() ? 1.0 : -1.0;
-                    for (int i = 0; i < 4; i++) {
-                        double base = start + i * 90.0;
-                        beam(chest(), () -> base + dir * (t - t0) * 1.7, radius + 1.0, 26, 60, 7, CRIMSON);
-                    }
-                }
-                if (at < 45) {
-                    glide(center.clone().add(0, 2.8, 0), 0.25);
-                    if (at % 15 == 10) fireSkullBurst(tg, 3);
-                    restFists();
-                } else {
-                    spinning = true;
-                    dashing = true;
-                    spinYaw = (spinYaw + 42f) % 360f;
-                    overrideYaw = spinYaw;
-                    glide(tg.getLocation().clone().add(0, 0.4, 0), 0.45);
-                    if (at % 5 == 0) {
-                        w.spawnParticle(Particle.SWEEP_ATTACK, chest(), 2, 1.5, 0.8, 1.5, 0);
-                        sound(Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.2f, 0.85f);
-                    }
-                    if (left != null && left.alive) fistContact(left, 9);
-                    if (right != null && right.alive) fistContact(right, 9);
                 }
             }
             default -> {
@@ -591,6 +571,7 @@ final class BossJackedPig extends BossFight {
 
     @Override
     void hitBody(Player by, Entity what, double amount) {
+        if (last instanceof LastPig pig && pig.lifting(by)) return; // both hands on the bar
         if (left != null && left.alive && what.equals(left.hitbox)) {
             hitFist(by, left, amount);
             return;
@@ -645,9 +626,7 @@ final class BossJackedPig extends BossFight {
 
     @Override
     String phaseLine(int ph) {
-        return ph == 2
-                ? "Okay. Gloves off. Time for the heavy sets."
-                : "NO MORE WARM-UPS. FULL PR MODE!!";
+        return "Okay. Gloves off. Time for the heavy sets.";
     }
 
     @Override
