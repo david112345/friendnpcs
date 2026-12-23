@@ -34,6 +34,10 @@ A separate plugin for teleporting to each other (`/tpa`), for any Paper 26.4 ser
 
 The line at the top doesn't install either of these, but keeps them up to date once they're in.
 
+## ChestSearch
+
+A separate plugin that finds an item in every chest on the server, and clears it if you want, for any Paper 26.4 server. See [chestsearch](chestsearch/README.md).
+
 ## Web console
 
 A website for the server: the live log, who's online (world, ping, health, game mode), and a box
