@@ -74,6 +74,7 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        moveOldDefaults();
         file = new File(getDataFolder(), "data.yml");
         store = YamlConfiguration.loadConfiguration(file);
         secret = store.getLong("secret", 0);
@@ -85,6 +86,17 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::write, 6000L, 6000L);
         getLogger().info("Bait's out. Sure means: " + getConfig().getString("action", "ban") + ".");
+    }
+
+    /** The first version came with limits that took far too long. Files that still have exactly those get the new ones; changed ones stay. */
+    private void moveOldDefaults() {
+        var c = getConfig();
+        if (c.getDouble("certainty") != 10 || c.getDouble("alert-certainty") != 4 || c.getInt("least-finds") != 8) return;
+        c.set("certainty", 5);
+        c.set("alert-certainty", 3);
+        c.set("least-finds", 5);
+        saveConfig();
+        getLogger().info("Moved the old default limits to the new ones: certainty 5, alert at 3, at least 5 finds.");
     }
 
     @Override
@@ -211,9 +223,9 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
 
     private void judge(Player p, Odds.Record r, Location at) {
         String where = at.getWorld().getName() + " " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ();
-        if (r.score >= Odds.score(getConfig().getDouble("certainty", 10)) && r.run >= getConfig().getInt("least-finds", 8)) {
+        if (r.score >= Odds.score(getConfig().getDouble("certainty", 5)) && r.run >= getConfig().getInt("least-finds", 5)) {
             sure(p, r, where);
-        } else if (r.score >= Odds.score(getConfig().getDouble("alert-certainty", 4)) && warned.add(p.getUniqueId())) {
+        } else if (r.score >= Odds.score(getConfig().getDouble("alert-certainty", 3)) && warned.add(p.getUniqueId())) {
             tell(p.getName() + " might be x-raying: " + describe(r) + ". Last one at " + where + ". Not sure yet, so nothing's been done.");
         }
     }
@@ -348,7 +360,7 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
             return true;
         }
         if (a.length > 1) return false;
-        to.sendMessage(Component.text("X-ray watch (sure at 10^" + getConfig().getInt("certainty", 10) + ", then: " + getConfig().getString("action", "ban") + ")", NamedTextColor.GOLD));
+        to.sendMessage(Component.text("X-ray watch (sure at 10^" + getConfig().getInt("certainty", 5) + ", then: " + getConfig().getString("action", "ban") + ")", NamedTextColor.GOLD));
         for (Player p : Bukkit.getOnlinePlayers()) show(to, p.getName(), record(p));
         return true;
     }
@@ -356,8 +368,8 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     private void show(CommandSender to, String name, Odds.Record r) {
         double c = r.score / Math.log(10);
         to.sendMessage(Component.text("  " + name + ": ", NamedTextColor.WHITE).append(Component.text(
-                c < 1 ? "nothing odd" : c < getConfig().getDouble("alert-certainty", 4) ? "probably luck" : "suspicious",
-                c < 1 ? NamedTextColor.GREEN : c < getConfig().getDouble("alert-certainty", 4) ? NamedTextColor.YELLOW : NamedTextColor.RED))
+                c < 1 ? "nothing odd" : c < getConfig().getDouble("alert-certainty", 3) ? "probably luck" : "suspicious",
+                c < 1 ? NamedTextColor.GREEN : c < getConfig().getDouble("alert-certainty", 3) ? NamedTextColor.YELLOW : NamedTextColor.RED))
                 .append(Component.text(String.format(Locale.ROOT, "  (1 in 10^%.1f, %d fake ores ever, %,d blocks dug past)", c, r.finds, r.passed), NamedTextColor.GRAY)));
     }
 

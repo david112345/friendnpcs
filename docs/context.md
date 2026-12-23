@@ -476,6 +476,9 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
   any world". Own Maven project, jar (`dist/XrayWatch.jar`) and installer (`xraywatch/install.sh`); the main install.sh leaves it alone.
 - Per-player fake ores from a secret, sent with `sendBlockChange` on `PlayerChunkLoadEvent`, only where two steps all round are solid. A find is
   digging within two steps of one. Score = CUSUM likelihood ratio (`Odds`), so certainty n means honest digging takes 10^n blocks or more on average.
+- User, 2026-12-23: "you dont need to be completly sure to ban. Whatever exceeds normally expected amounts should be banned". Limits went from
+  10^10/8 finds (alert 10^4) to 10^5/5 finds (alert 10^3): simulated false ban about once per 16M mined blocks. Not lower: at 10^4 it's once per
+  1.6M. `moveOldDefaults` moves configs that still hold exactly the old numbers.
 - Each fake counts once per player ever (`found`), or refilling a tunnel would fake evidence.
 
 ### /home (`HomeCommand.java`, 2026-12-22)

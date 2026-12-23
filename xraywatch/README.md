@@ -12,9 +12,8 @@ Or put `dist/XrayWatch.jar` in `plugins/` and restart.
 nether). A fake is taken back before a pickaxe can uncover it, so honest players never see one. Digging near one by accident happens at a
 known, tiny rate. Digging to one after another doesn't. Being good or lucky at finding real ore counts for nothing either way.
 
-**How sure.** It bans at 1 in 10^10 with at least 8 fakes found. In a simulation of 23 million honestly mined blocks (strip mines, wandering
-tunnels, quarries) the closest anybody got was 1 in 10^5. Simulated x-rayers were all caught, usually after 12-17 fakes. Ops get a warning much
-earlier, at 1 in 10^4, which honest miners do now and then set off.
+**How sure.** It bans at 1 in 10^5 with at least 5 fakes found. In a simulation, honest mining set that off about once per 16 million blocks
+mined. Ops get a warning at 1 in 10^3, which honest miners do now and then set off. A higher `certainty` takes longer and is wrong less often.
 
 | Command (ops) | |
 |---|---|

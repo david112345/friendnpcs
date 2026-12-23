@@ -6,12 +6,12 @@ action: ban
 ban-message: "X-ray. Think it's wrong? Ask whoever runs the server."
 
 # How sure is sure: an honest player would have to dig past about this many blocks (10 to this power) to get banned by luck.
-certainty: 10
+certainty: 5
 # Ops hear about it at this one, long before anybody's banned.
-alert-certainty: 4
+alert-certainty: 3
 
 # Never bans before this many fake ores, whatever the odds say.
-least-finds: 8
+least-finds: 5
 
 # It watches every world on the server except The End. Names in here are left alone too, e.g. [creative, minigames]
 ignore-worlds: []
