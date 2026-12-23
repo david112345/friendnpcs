@@ -204,10 +204,7 @@ final class Songs {
             play(V.HORN, root + 12, .5f, -2);
             play(V.HORN, root + 18, .4f, 2);
         }
-        if (song == 2 && t % 96 == 90) { // the Civic
-            play(V.BRASS, 26, .9f, -1);
-            play(V.BRASS, 30, .9f, 1);
-        }
+        if (song == 2 && t % 96 >= 84 && t % 3 == 0) hit("item.book.page_turn", 1.2f + t % 96 * .006f, .8f, t % 6 == 0 ? -2 : 2); // a riffle shuffle
         if (e >= 2 && !chorus && t % 96 == 70) hit("entity.witch.celebrate", 1.5f, .6f, 2.5);
     }
 
