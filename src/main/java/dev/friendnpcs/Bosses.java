@@ -269,7 +269,7 @@ public final class Bosses implements Listener {
 
     @EventHandler
     public void onBrawlQuit(org.bukkit.event.player.PlayerQuitEvent e) {
-        for (BossFight f : fights.values()) f.kit.remove(e.getPlayer().getUniqueId());
+        for (BossFight f : fights.values()) f.loggedOff(e.getPlayer());
         BossFight f = brawlOf(e.getPlayer());
         if (f != null) f.brawl.returns.remove(e.getPlayer().getUniqueId()); // the saved spot brings them back on join
     }

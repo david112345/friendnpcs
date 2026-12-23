@@ -923,6 +923,12 @@ abstract class BossFight {
         }
     }
 
+    /** Called while they can still be reached: whatever isn't undone now gets saved with them. */
+    void loggedOff(Player p) {
+        kit.remove(p.getUniqueId());
+        if (last != null && fighters.contains(p.getUniqueId())) last.release(p);
+    }
+
     void leave(Player p, String why) {
         bosses.markRecentFighter(p);
         if (fighters.remove(p.getUniqueId())) {
