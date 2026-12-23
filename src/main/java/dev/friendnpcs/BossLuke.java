@@ -6,7 +6,6 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
-import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -15,27 +14,22 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Skeleton;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.Material;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * Luke, the Tryhard, and his alt account: two of him from the first second, sharing one health bar. One hangs
  * back on your flank and shoots while the other throws himself at you, then they swap. Phase 2 the alt gets a
- * flamethrower and the shooter goes full auto. Phase 3 they dive at you from both sides at once.
+ * flamethrower and the shooter goes full auto. For the last third he kicks the alt and your connection dies: {@link LastLuke}.
  */
 final class BossLuke extends BossFight {
 
-    private static final Color GREEN = Color.fromRGB(0x40FF60);
     private static final TextColor RED_TEXT = TextColor.color(0xFF5555);
 
     private Part alt;
     private final Dive dive = new Dive();
-    private final List<Location> safe = new ArrayList<>();
 
     BossLuke(FriendNPCsPlugin plugin, Bosses bosses, Friend friend, Location center, double radius, UUID starter) {
         super(plugin, bosses, friend, center, radius, starter);
@@ -71,10 +65,15 @@ final class BossLuke extends BossFight {
     List<Move> moves() {
         if (phase == 1) return List.of(new Move("snipe", 100, 1), new Move("altdives", 90, 1),
                 new Move("controller", 60, 1), new Move("dives", 90, 1));
-        if (phase == 2) return List.of(new Move("fullauto", 110, 1), new Move("altdives", 100, 1),
+        return List.of(new Move("fullauto", 110, 1), new Move("altdives", 100, 1),
                 new Move("controller", 60, 1), new Move("dives", 100, 1), new Move("orbit", 90, 1));
-        return List.of(new Move("cross", 132, 1), new Move("fullauto", 90, 1), new Move("cross", 132, 1),
-                new Move("orbit", 90, 1), new Move("nuke", 110, 1));
+    }
+
+    @Override
+    LastPhase lastPhase() {
+        Part kicked = alt;
+        alt = null;
+        return new LastLuke(this, kicked);
     }
 
     /** Hangs level with you, off to one side, matching you step for step. */
@@ -151,23 +150,6 @@ final class BossLuke extends BossFight {
                 if (dashing) trail(chest());
                 if (at % 12 == 3) breathe(tg);
             }
-            case "cross" -> { // one from each side, half a beat apart
-                int len = 33, a = at % len, b = (at + len - 9) % len;
-                if (at == 0) say(pick("1v2. good luck", "we're BOTH me", "watch your six"));
-                if (a == 0) { // blinks to a fresh angle
-                    w.spawnParticle(Particle.REVERSE_PORTAL, chest(), 30, 0.4, 0.8, 0.4, 0.1);
-                    pos = tg.getLocation().add(unit(alt.p.toVector().subtract(tg.getLocation().toVector()).setY(0)).rotateAroundY(Math.PI / 2).multiply(-8)).add(0, 2, 0);
-                    sound(Sound.ENTITY_ENDERMAN_TELEPORT, 1.2f, 0.8f);
-                }
-                dashing = a >= 20;
-                pos = dive.step(pos, tg, a, 20, 9, 1.45);
-                if (at >= 9) {
-                    altFast = b >= 20;
-                    alt.dive(tg, b, 20, 9, 1.45);
-                }
-                if (dashing) trail(chest());
-                if (altFast) trail(alt.chest());
-            }
             case "orbit" -> { // both of them circling, everything pointed at you
                 if (at == 0) say(pick("strafe. strafe. strafe.", "you can't track this"));
                 circleUp(tg, at, 0.08);
@@ -183,31 +165,6 @@ final class BossLuke extends BossFight {
                     for (int i = 0; i < n; i++) boomerang(tg, (i - (n - 1) / 2.0) * 25);
                 }
                 idle();
-            }
-            case "nuke" -> {
-                glide(center.clone().add(0, 7, 0), 0.5);
-                alt.drift(center.clone().add(0, 4, 0), 0.5);
-                if (at == 0) {
-                    say("TACTICAL NUKE INCOMING");
-                    for (var p : players()) p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 110, 0, false, false));
-                    sound(Sound.BLOCK_BEACON_ACTIVATE, 3f, 0.5f);
-                    safe.clear();
-                    for (int i = 0; i < 3; i++) safe.add(randomSpot(3));
-                }
-                if (at % 3 == 0) for (Location s : safe) ringParticles(s, 2.5, GREEN, 1.4f);
-                if (at % 20 == 0 && at < 90) sound(Sound.BLOCK_NOTE_BLOCK_PLING, 2f, 0.5f + at / 100f);
-                if (at == 95) {
-                    w.spawnParticle(Particle.EXPLOSION_EMITTER, center.clone().add(0, 1, 0), 8, radius / 2, 1, radius / 2);
-                    sound(Sound.ENTITY_GENERIC_EXPLODE, 4f, 0.5f);
-                    for (LivingEntity e : targets()) {
-                        boolean ok = false;
-                        for (Location s : safe) {
-                            if (Math.hypot(e.getLocation().getX() - s.getX(), e.getLocation().getZ() - s.getZ()) <= 2.6) ok = true;
-                        }
-                        if (!ok) hurt(e, 22);
-                    }
-                    safe.clear();
-                }
             }
             default -> {
             }
@@ -247,17 +204,6 @@ final class BossLuke extends BossFight {
     }
 
     @Override
-    void lastStand(int at) {
-        LivingEntity tg = target();
-        if (tg == null) return;
-        circleUp(tg, at, 0.12);
-        altFast = false;
-        if (at % 5 == 0) bullet(eye(), tg, 3);
-        if (at % 5 == 2) bullet(alt.chest(), tg, 3);
-        if (at % 35 == 0) ring(chest(), 14, 0.45, 5, "arrow", at);
-    }
-
-    @Override
     void always() {
         if (alt == null || !alt.e.isValid()) return;
         if (invuln > 0) { // they spin up into the next phase
@@ -267,8 +213,7 @@ final class BossLuke extends BossFight {
             if (invuln == 1) overrideYaw = null;
             altFast = false;
         }
-        if (exhausted) alt.p = toward(alt.p, floorAt(pos).add(2.5, 0, 0), 0.3);
-        alt.sync(exhausted ? null : target(), exhausted ? 0 : contactDamage, altFast);
+        alt.sync(target(), contactDamage, altFast);
     }
 
     @Override
@@ -279,7 +224,7 @@ final class BossLuke extends BossFight {
 
     @Override
     String phaseLine(int ph) {
-        return ph == 2 ? "okay. ranked mode. alt, get the flamethrower" : "I'm not even trying. ...I'm trying now.";
+        return "okay. ranked mode. alt, get the flamethrower";
     }
 
     @Override
