@@ -546,6 +546,10 @@ final class LastDerek extends LastPhase {
             List<Integer> turns = new ArrayList<>(List.of(0, 1, 2, 3));
             Collections.shuffle(turns);
             List<Location> out = new ArrayList<>();
+            // measured from a step inside the wall: with your back to it there'd only be room for one, and nobody to lie
+            Location mid = f.floorAt(who.getLocation());
+            Vector off = mid.toVector().subtract(f.center.toVector()).setY(0);
+            if (off.length() > f.radius - 4) mid = f.floorAt(f.center).add(off.normalize().multiply(f.radius - 4));
             for (int pass = 0; pass < 2 && out.size() < 2; pass++) {
                 out.clear();
                 for (int k : turns) {
@@ -553,8 +557,9 @@ final class LastDerek extends LastPhase {
                     double a = Math.toRadians(who.getLocation().getYaw() + k * 90 + BossFight.rng().nextDouble(-14, 14));
                     Vector dir = new Vector(-Math.sin(a), 0, Math.cos(a));
                     for (double d = 7.5 - stage * 0.8; d >= 3; d -= 0.5) {
-                        Location l = f.floorAt(who.getLocation()).add(dir.clone().multiply(d));
-                        if (Math.hypot(l.getX() - f.center.getX(), l.getZ() - f.center.getZ()) > f.radius - 1.2) continue;
+                        Location l = mid.clone().add(dir.clone().multiply(d));
+                        if (Math.hypot(l.getX() - f.center.getX(), l.getZ() - f.center.getZ()) > f.radius - 1.2
+                                || Math.hypot(l.getX() - who.getLocation().getX(), l.getZ() - who.getLocation().getZ()) < 3) continue;
                         if (pass == 0 && !l.clone().add(0, 0.6, 0).getBlock().isPassable()) continue;
                         out.add(l);
                         break;
