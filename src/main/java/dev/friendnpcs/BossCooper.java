@@ -21,7 +21,7 @@ import java.util.UUID;
  * Cooper, the Farmhand, on a tractor pulling a very long line of hay wagons. The whole train burrows under the
  * field and comes back up through it at you; every wagon hurts to touch, every wagon can be hit, and the
  * chickens riding on them throw eggs. Phase 2 his dad shows up and the train starts circling the arena with you
- * inside. Phase 3 the hitch snaps and there are two trains.
+ * inside. After that he doesn't want to fight any more: {@link LastCooper}.
  */
 final class BossCooper extends BossFight {
 
@@ -69,18 +69,23 @@ final class BossCooper extends BossFight {
             hay.teleport(to);
             to.setPitch(0);
             box.teleport(to);
-            if (!exhausted) touch(p, 1.15, 1.4, 6, false);
+            touch(p, 1.15, 1.4, 6, false);
+        }
+
+        void gone() {
+            w.spawnParticle(Particle.BLOCK, p.clone().add(0, 0.7, 0), 15, 0.5, 0.5, 0.5, 0, hay.getBlock());
+            extraBodies.remove(box);
+            extraBodies.remove(hay);
+            box.remove();
+            hay.remove();
         }
     }
 
     private final List<Wagon> train = new ArrayList<>();
-    private final List<Wagon> loose = new ArrayList<>(); // phase 3: the back half, on its own
-    private Vector go = new Vector(0.3, 0, 0), looseGo = new Vector(0, 0.3, 0);
-    private Location looseHead;
+    private Vector go = new Vector(0.3, 0, 0);
     private double lap;
     private Location burst;
     private IronGolem dad;
-    private boolean dadDied;
 
     BossCooper(FriendNPCsPlugin plugin, Bosses bosses, Friend friend, Location center, double radius, UUID starter) {
         super(plugin, bosses, friend, center, radius, starter);
@@ -121,7 +126,7 @@ final class BossCooper extends BossFight {
     void clampPos() {
         double y = pos.getY();
         inside(pos);
-        if (!exhausted && y < floorY) pos.setY(Math.max(floorY - 7, y));
+        if (last == null && y < floorY) pos.setY(Math.max(floorY - 7, y));
     }
 
     @Override
@@ -131,7 +136,7 @@ final class BossCooper extends BossFight {
     }
 
     private void hunt(LivingEntity tg) {
-        pos = steer(pos, go, tg, phase == 1 ? 0.62 : phase == 2 ? 0.72 : 0.8);
+        pos = steer(pos, go, tg, phase == 1 ? 0.62 : 0.72);
     }
 
     /** Turns hard underground and barely at all in the air, so it always overshoots and has to come round again. */
@@ -162,7 +167,6 @@ final class BossCooper extends BossFight {
     private void eggs(int every) {
         if (t % every != 0) return;
         List<Wagon> all = new ArrayList<>(train);
-        all.addAll(loose);
         all.removeIf(x -> x.p.getY() < floorY + 0.3);
         LivingEntity tg = randomTarget();
         if (all.isEmpty() || tg == null) return;
@@ -211,11 +215,8 @@ final class BossCooper extends BossFight {
     }
 
     @Override
-    void lastStand(int at) {
-        if (at == 25) lap = Math.atan2(pos.getZ() - center.getZ(), pos.getX() - center.getX());
-        circle(Math.min(at, 90) + 1);
-        lap += 0.03;
-        eggs(5);
+    LastPhase lastPhase() {
+        return new LastCooper(this);
     }
 
     @Override
@@ -226,10 +227,8 @@ final class BossCooper extends BossFight {
     @Override
     List<Move> moves() {
         if (phase == 1) return List.of(new Move("hunt", 130, 1), new Move("breach", 135, 1), new Move("hunt", 110, 1), new Move("hay", 90, 1));
-        if (phase == 2) return List.of(new Move("circle", 110, 1), new Move("hunt", 130, 1), new Move("breach", 135, 1),
+        return List.of(new Move("circle", 110, 1), new Move("hunt", 130, 1), new Move("breach", 135, 1),
                 new Move("pitchfork", 50, 1), new Move("hunt", 110, 1));
-        return List.of(new Move("hunt", 150, 1), new Move("stampede", 100, 1), new Move("breach", 135, 1),
-                new Move("hunt", 130, 1), new Move("circle", 100, 1));
     }
 
     @Override
@@ -240,23 +239,22 @@ final class BossCooper extends BossFight {
             case "hunt" -> {
                 if (at == 0) say(pick("CHOO CHOO", "dad lets me drive the big one", "HYAH"));
                 hunt(tg);
-                eggs(phase == 1 ? 13 : phase == 2 ? 9 : 6);
+                eggs(phase == 1 ? 13 : 9);
             }
             case "circle" -> circle(at);
             case "breach" -> breach(at);
             case "pitchfork" -> {
                 idle();
                 if (at == 0) say(pick("HYAH", "pitchfork time", "dad lets me use the big one now"));
-                if (at == 10 || at == 30 || (phase == 3 && at == 45)) {
+                if (at == 10 || at == 30) {
                     LivingEntity pt = pickTarget(at / 15);
                     if (pt == null) pt = tg;
                     Location from = eye();
-                    fan(from, aim(from, pt, 0.8, at != 10), phase == 1 ? 3 : 5, 40, 0.8, 8, "trident", 1.0);
+                    fan(from, aim(from, pt, 0.8, at != 10), 5, 40, 0.8, 8, "trident", 1.0);
                     sound(org.bukkit.Sound.ITEM_TRIDENT_THROW, 2f, 0.8f);
                 }
             }
-            case "hay" -> hayLanes(at, phase == 1 ? 3 : 5, 0.55);
-            case "stampede" -> hayLanes(at, 7, 0.7);
+            case "hay" -> hayLanes(at, 3, 0.55);
             default -> {
             }
         }
@@ -274,17 +272,14 @@ final class BossCooper extends BossFight {
             for (int i = 0; i < lanes; i++) {
                 if (i == skip) continue;
                 double off = -radius + 1 + gap * (i + 0.5);
-                boolean flip = lanes >= 7 && i % 2 == 1;
-                Vector d = flip ? dir.clone().multiply(-1) : dir.clone();
-                Location start = center.clone().add(side.clone().multiply(off)).subtract(d.clone().multiply(radius)).add(0, 0.9, 0);
-                Location end = start.clone().add(d.clone().multiply(radius * 2));
-                int delay = 25 + (lanes >= 7 ? (i % 3) * 8 : 0);
-                for (int k = 0; k < delay; k += 4) bosses.later(k, () -> {
-                    if (!ended) lineWarn(start, end, HAY);
+                Location start = center.clone().add(side.clone().multiply(off)).subtract(dir.clone().multiply(radius)).add(0, 0.9, 0);
+                Location end = start.clone().add(dir.clone().multiply(radius * 2));
+                for (int k = 0; k < 25; k += 4) bosses.later(k, () -> {
+                    if (!ended && last == null) lineWarn(start, end, HAY);
                 });
-                bosses.later(delay, () -> {
-                    if (ended) return;
-                    Shot s = shoot(start, d.clone().multiply(speed), 10, "hay_block", 1.8);
+                bosses.later(25, () -> {
+                    if (ended || last != null) return;
+                    Shot s = shoot(start, dir.clone().multiply(speed), 10, "hay_block", 1.8);
                     s.r = 1.1;
                     s.life = (int) (radius * 2 / speed) + 5;
                     s.each = sh -> {
@@ -301,29 +296,17 @@ final class BossCooper extends BossFight {
 
     @Override
     void always() {
+        if (last != null) return;
         Location front = pos;
         for (Wagon x : train) {
             x.follow(front);
             front = x.p;
         }
-        if (looseHead != null) {
-            LivingEntity tg = secondaryTarget();
-            if (exhausted) looseHead = toward(looseHead, floorAt(looseHead), 0.4);
-            else if (tg != null) looseHead = steer(looseHead, looseGo, tg, 0.7);
-            front = looseHead;
-            for (Wagon x : loose) {
-                x.follow(front);
-                front = x.p;
-            }
-        }
         if (t % 4 == 0 && pos.getY() > floorY) w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, pos.clone().add(0, scale * 2, 0), 1, 0.1, 0.1, 0.1, 0.01);
         if (dad != null && !dad.isValid()) {
             dad = null;
             damageTaken = 1.0;
-            if (!dadDied) {
-                dadDied = true;
-                say("DAD NO. ...okay he's fine he just went home. BUT STILL.");
-            }
+            say("DAD NO. ...okay he's fine he just went home. BUT STILL.");
         }
         if (dad != null && t % 5 == 0) {
             w.spawnParticle(Particle.HAPPY_VILLAGER, pos.clone().add(0, scale * 2, 0), 2, 0.4, 0.2, 0.4);
@@ -351,25 +334,29 @@ final class BossCooper extends BossFight {
             });
             damageTaken = 0.5;
         }
-        if (ph == 3) { // the hitch snaps
-            for (int i = train.size() / 2; i < train.size(); ) loose.add(train.remove(i));
-            looseHead = loose.get(0).p.clone();
-            say("the hitch! ...no wait that's better");
+        if (ph == 3) { // he parks it, and dad goes in
+            for (Wagon x : train) x.gone();
+            train.clear();
+            if (dad != null) dad.remove();
+            dad = null;
+            damageTaken = 1.0;
         }
     }
 
     @Override
     String phaseLine(int ph) {
-        return ph == 2 ? "DAAAAAD" : "okay I'm actually mad now";
+        return "DAAAAAD";
     }
 
     @Override
     String winLine() {
+        if (last != null) return pick("aw. you rest. I'll finish up", "that's okay! you helped a lot", "dad says you can stay here");
         return pick("I'm not that dumb!!", "dad's gonna be so proud");
     }
 
     @Override
     String loseLine() {
+        if (last != null) return "all done! dad'll be so happy";
         return "ow. okay. you win. don't tell dad. actually tell dad, he'll think it's funny.";
     }
 }
