@@ -51,7 +51,7 @@ final class LastHoney extends LastPhase {
     /** Up to here on someone, out of 1. */
     private static final double FEET = 0.05, WAIST = 0.4, CHEST = 0.7;
     private static final double A_HIT = 0.25; // how much honey one hit knocks off
-    private static final int KEPT = 84;       // ticks from the honey closing to the end
+    private static final int KEPT = 44, DARK = 28; // ticks from the honey closing to the end
     private static final Color AMBER = Color.fromRGB(0xF2B233), ANGRY = Color.fromRGB(0xFF3030);
     private static final TextColor GOLD = TextColor.color(0xF2B233);
     private static final String[] NAMES = {"Barb", "Denise", "Bea", "Linda", "Queenie", "Sharon", "Maya", "Dolores", "Trish", "Pam"};
@@ -397,19 +397,18 @@ final class LastHoney extends LastPhase {
         if (k == 1) {
             whisper(p, "There. All tucked in.");
             g.bar.name(Component.text("You're staying", GOLD));
-            wax(g, 0, 2.15f, 46);
+            wax(g, 0, 2.15f, 20);
             for (Player o : players()) {
-                if (o != p) f.kit.note(o, Component.text(p.getName() + " is being kept! Hit him 3 times!", NamedTextColor.RED));
+                if (o != p) f.kit.note(o, Component.text(p.getName() + " is being kept! Hit him twice!", NamedTextColor.RED));
             }
         }
-        if (k % 26 == 4) p.playSound(p.getLocation(), Sound.ENTITY_WARDEN_HEARTBEAT, 0.9f, 0.5f);
+        if (k % 24 == 4) p.playSound(p.getLocation(), Sound.ENTITY_WARDEN_HEARTBEAT, 0.9f, 0.5f);
         if (k % 20 == 10) p.playSound(p.getLocation(), Sound.ENTITY_BEE_POLLINATE, 0.6f, 0.6f);
-        if (k == 40) whisper(p, "You never have to leave again.");
-        if (k == 46) {
+        if (k == 20) {
             shape(g.wax.get(4), g.front, new Vector3f(-0.82f, 2.1f, -0.82f), new Vector3f(1.64f, 0.1f, 1.64f), 10);
             p.playSound(p.getLocation(), Sound.ITEM_HONEYCOMB_WAX_ON, 1.2f, 0.5f);
         }
-        if (k == 54) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 60, 0, false, false, false));
+        if (k == DARK) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0, false, false, false));
         if (k == KEPT) {
             // not one of his hits: there's no dashing out of this
             f.bosses.markRecentFighter(p);
@@ -486,7 +485,7 @@ final class LastHoney extends LastPhase {
             Guest o = guests.get(p.getUniqueId());
             if (o == null || o.kept == 0 || o.kept > KEPT || p == by) continue;
             crack(p, 0.5);
-            if (++o.pulls >= 3) free(p, o, by.getName() + " got you out");
+            if (++o.pulls >= 2) free(p, o, by.getName() + " got you out");
         }
         return worth(deep);
     }
@@ -716,7 +715,7 @@ final class LastHoney extends LastPhase {
         Guest g = guests.remove(p.getUniqueId());
         if (g == null) return;
         p.hideBossBar(g.bar);
-        if (g.kept > 54) p.removePotionEffect(PotionEffectType.BLINDNESS);
+        if (g.kept > DARK) p.removePotionEffect(PotionEffectType.BLINDNESS);
         clear(g.jar);
         clear(g.wax);
     }
