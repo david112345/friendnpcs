@@ -27,8 +27,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -54,7 +56,7 @@ final class LastAlex extends LastPhase {
             new Back("GREEN", Material.LIME_CONCRETE), new Back("YELLOW", Material.YELLOW_CONCRETE), new Back("PINK", Material.PINK_CONCRETE));
 
     // by step: just sat down, behind, way behind, all in
-    private static final int[] CARDS = {3, 3, 4, 5}, CLOCK = {200, 160, 130, 150}, ATTACK = {58, 50, 44, 38};
+    private static final int[] CARDS = {3, 3, 4, 4}, CLOCK = {200, 160, 140, 170}, ATTACK = {58, 50, 44, 50};
     private static final double[] WIN = {0.06, 0.07, 0.08, 0}, LOSE = {13, 14, 16, 20};
     private static final Material[] FELT = {Material.GREEN_CONCRETE, Material.CYAN_CONCRETE, Material.PURPLE_CONCRETE, Material.RED_CONCRETE};
     private static final float[] RAIL = {0.4f, 0.8f, 1.3f, 2.0f};
@@ -292,7 +294,7 @@ final class LastAlex extends LastPhase {
             open = true;
             boolean win = this == good;
             plate.setBlock((win ? Material.GOLD_BLOCK : Material.BLACK_CONCRETE).createBlockData());
-            print(win ? "A\u2660" : "\u2620", win ? NamedTextColor.WHITE : NamedTextColor.RED, win ? 3.6f : 6f);
+            print(win ? "A\u2660" : "HA", win ? NamedTextColor.WHITE : NamedTextColor.RED, win ? 3.6f : 4f);
             edge.setGlowing(true);
             edge.setGlowColorOverride(win ? Color.LIME : RED);
         }
@@ -629,7 +631,7 @@ final class LastAlex extends LastPhase {
         if (stageAt == 1) {
             f.contactDamage = SEATED;
             call();
-            close(big * 0.78, 30);
+            close(big * 0.85, 30);
             pile(30);
             for (Player p : players()) {
                 Screen.title(p, Title.title(Component.text("ALL IN", NamedTextColor.RED).decorate(TextDecoration.BOLD),
@@ -732,7 +734,7 @@ final class LastAlex extends LastPhase {
             return;
         }
         LivingEntity tg = f.pickTarget(k);
-        if (tg != null) discs.add(new Disc(tg, step >= 2 ? 36 : 44));
+        if (tg != null) discs.add(new Disc(tg, step == 2 ? 38 : 42));
         if (step == 3 && targets().size() > 1) discs.add(new Disc(f.pickTarget(k + 1), 44));
     }
 
@@ -812,6 +814,7 @@ final class LastAlex extends LastPhase {
         final List<BlockDisplay> parts = new ArrayList<>();
         final int arms = step == 3 ? 2 : 1, dir = BossFight.rng().nextBoolean() ? 1 : -1;
         final double speed = step == 3 ? 5.5 : step == 2 ? 5.2 : 4.6;
+        final Set<UUID> hit = new HashSet<>(); // once each: the shove can put you back in front of it
         double deg;
         int age;
 
@@ -853,12 +856,13 @@ final class LastAlex extends LastPhase {
                 for (LivingEntity t : targets()) {
                     Location l = t.getLocation();
                     double d = Math.hypot(l.getX() - f.center.getX(), l.getZ() - f.center.getZ());
-                    if (d < 0.9 || d > table + 0.4 || l.getY() > f.floorY + 0.55) continue;
+                    if (d < 0.9 || d > table + 0.4 || l.getY() > f.floorY + 0.55 || hit.contains(t.getUniqueId())) continue;
                     for (int k = 0; k < arms; k++) {
                         double ahead = norm((angle(l) - was - k * 180) * dir);
                         if (ahead < 0 || ahead > speed + 1.5) continue;
                         if (!f.hurt(t, 6 + step * 0.8)) continue;
-                        double a = Math.toRadians(angle(l) + dir * 90);
+                        hit.add(t.getUniqueId());
+                        double a = Math.toRadians(angle(l) + dir * 125); // along with it and inwards: it's for raking in, not off the table
                         t.setVelocity(new Vector(Math.cos(a) * 0.7, 0.42, Math.sin(a) * 0.7));
                     }
                 }
