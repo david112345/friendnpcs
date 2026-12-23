@@ -28,6 +28,7 @@ import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.AxisAngle4f;
@@ -566,6 +567,7 @@ final class LastCooper extends LastPhase {
         if (p.isDead() || hidden(p) || out(feet) > edge + 0.6 && feet.getY() < f.floorY + 2) return false;
         Location eye = p.getEyeLocation();
         Vector look = eye.getDirection();
+        BoundingBox cooper = f.body.getBoundingBox().shift(f.pos.toVector().subtract(f.body.getLocation().toVector())); // where he'll be this tick
         double far = off > 0 ? BLIND_SIGHT : p.hasPotionEffect(PotionEffectType.DARKNESS) ? DARK_SIGHT : 64;
         for (double up : low ? new double[]{0.4} : new double[]{1.65 * TALL, 0.8 * TALL}) {
             Vector to = feet.toVector().add(new Vector(0, up, 0)).subtract(eye.toVector());
@@ -574,7 +576,7 @@ final class LastCooper extends LastPhase {
             if (d > far) continue;
             to.multiply(1 / d);
             if (Math.acos(Math.max(-1, Math.min(1, look.dot(to)))) > SIGHT + Math.atan(0.4 / d)) continue;
-            if (f.body.getBoundingBox().rayTrace(eye.toVector(), to, d) != null) continue; // Cooper's a big lad
+            if (cooper.rayTrace(eye.toVector(), to, d) != null) continue; // Cooper's a big lad
             if (f.w.rayTraceBlocks(eye, to, d, FluidCollisionMode.NEVER, true) == null) return true;
         }
         return false;
