@@ -23,18 +23,15 @@ import java.util.UUID;
  * Landon, the Algorithm. Floats over your head and makes patterns: hearts that drift out and then remember
  * where you are, glowing lines that turn into lances, petals that open and close, rays that sweep the room, and
  * a long dash from one side with your feed trailing behind. Phase 2 ??? joins in (shared health, hit either).
- * Phase 3 is a hotbox: stay in the patch of clean air while all of that goes on.
+ * For the last third ??? stops being a body in the room and goes to stand behind you: {@link LastLandon}.
  */
 final class BossLandon extends BossFight {
 
-    private static final Color PINK = Color.fromRGB(0xFF7AD9), CLEAN = Color.fromRGB(0xB0F0FF),
-            RED = Color.fromRGB(0xFF3030);
+    private static final Color PINK = Color.fromRGB(0xFF7AD9), RED = Color.fromRGB(0xFF3030);
 
     private Mannequin bf;
     private Location bfPos, bfDash;
     private int bfAt;
-    private Location clean;
-    private Vector cleanDrift;
 
     BossLandon(FriendNPCsPlugin plugin, Bosses bosses, Friend friend, Location center, double radius, UUID starter) {
         super(plugin, bosses, friend, center, radius, starter);
@@ -67,10 +64,13 @@ final class BossLandon extends BossFight {
     List<Move> moves() {
         if (phase == 1) return List.of(new Move("ratio", 60, 1), new Move("glideby", 40, 1), new Move("petals", 85, 1),
                 new Move("lances", 90, 1), new Move("glideby", 40, 1), new Move("rays", 105, 1));
-        if (phase == 2) return List.of(new Move("scroll", 100, 1), new Move("glideby", 80, 1), new Move("lances", 90, 1),
+        return List.of(new Move("scroll", 100, 1), new Move("glideby", 80, 1), new Move("lances", 90, 1),
                 new Move("petals", 85, 1), new Move("ratio", 55, 1), new Move("rays", 105, 1));
-        return List.of(new Move("glideby", 80, 1), new Move("lances", 100, 1), new Move("rays", 105, 1),
-                new Move("ratio", 55, 1), new Move("petals", 85, 1));
+    }
+
+    @Override
+    LastPhase lastPhase() {
+        return new LastLandon(this);
     }
 
     /** Always above you, always swaying. */
@@ -111,7 +111,7 @@ final class BossLandon extends BossFight {
             case "lances" -> {
                 hoverNear(tg, 0, 0, 0);
                 if (at == 0) say(pick("targeted ads", "I know exactly where you are", "location: on"));
-                int every = phase == 1 ? 8 : phase == 2 ? 6 : 5;
+                int every = phase == 1 ? 8 : 6;
                 if (at % every == 0 && at < 80) {
                     double a = at * 0.22 + (at / every % 2) * Math.PI;
                     Location c = bodyCenter(tg);
@@ -124,7 +124,7 @@ final class BossLandon extends BossFight {
             case "petals" -> { // a flower that opens past you and then closes again
                 glide(center.clone().add(0, 1.2, 0), 0.6);
                 if (at == 0) say(pick("*refreshes*", "for you page", "it's so aesthetic though"));
-                if (at == 18 || at == 34 || (phase == 3 && at == 50)) {
+                if (at == 18 || at == 34) {
                     Vector c = center.toVector().add(new Vector(0, 1.3, 0));
                     int n = phase == 1 ? 12 : 16;
                     double dir = at == 34 ? -1 : 1;
@@ -155,8 +155,7 @@ final class BossLandon extends BossFight {
                 if (at == 0) {
                     say(pick("*doomscrolls*", "the algorithm knows you", "keep scrolling"));
                 }
-                int every = phase == 3 ? 22 : 30;
-                if (at % every == 0 && at < 90) wall();
+                if (at % 30 == 0 && at < 90) wall();
             }
             case "ratio" -> {
                 hoverNear(tg, 0, 0, 0);
@@ -196,27 +195,13 @@ final class BossLandon extends BossFight {
         }
     }
 
-    @Override
-    void lastStand(int at) {
-        LivingEntity tg = target();
-        if (tg == null) return;
-        glide(center.clone().add(0, 4, 0), 0.5);
-        if (at == 26) rays(4, 24, 78, 1.4);
-        if (at % 9 == 0) heart(randomTarget());
-        if (at % 14 == 0) {
-            double a = at;
-            Location c = bodyCenter(tg);
-            lance(c.clone().add(Math.cos(a) * 10, 0.4, Math.sin(a) * 10), new Vector(-Math.cos(a), -0.04, -Math.sin(a)), 20, 7, "end_rod");
-        }
-    }
-
     /** A wall of bullets sweeping across the arena, two rows high, with one gap. */
     private void wall() {
         double dirA = Math.toRadians(rng().nextInt(4) * 90 + rng().nextDouble(-20, 20));
         Vector dir = new Vector(Math.cos(dirA), 0, Math.sin(dirA));
         Vector side = new Vector(-dir.getZ(), 0, dir.getX());
         double gapAt = rng().nextDouble(-radius + 3, radius - 3);
-        double speed = phase == 3 ? 0.4 : 0.32;
+        double speed = 0.32;
         for (double s = -radius; s <= radius; s += 1.4) {
             if (Math.abs(s - gapAt) < 1.8) continue;
             for (double h : new double[]{0.9, 2.3}) {
@@ -234,7 +219,6 @@ final class BossLandon extends BossFight {
     @Override
     void always() {
         if (bf != null) tickBf();
-        if (phase == 3 && !exhausted) hotbox();
     }
 
     /** ??? hovers on the far side of you, then dashes straight through. */
@@ -246,7 +230,7 @@ final class BossLandon extends BossFight {
         LivingEntity tg = secondaryTarget();
         if (tg == null) return;
         bfAt++;
-        int cycle = phase == 3 ? 55 : 75;
+        int cycle = 75;
         int a = bfAt % cycle;
         Location tl = tg.getLocation();
         if (a < cycle - 30) {
@@ -293,35 +277,6 @@ final class BossLandon extends BossFight {
         if (l.getY() < floorY) l.setY(floorY);
     }
 
-    /** Smoke everywhere except one drifting patch of clean air. */
-    private void hotbox() {
-        if (clean == null) {
-            clean = center.clone();
-            cleanDrift = new Vector(0.07, 0, 0.05);
-        }
-        clean.add(cleanDrift);
-        double dx = clean.getX() - center.getX(), dz = clean.getZ() - center.getZ();
-        if (Math.hypot(dx, dz) > radius - 5) {
-            cleanDrift = new Vector(-dx, 0, -dz).normalize().multiply(0.08).rotateAroundY(Math.toRadians(rng().nextDouble(-50, 50)));
-        }
-        if (t % 3 == 0) ringParticles(clean, 5.5, CLEAN, 1.4f);
-        if (t % 4 == 0) {
-            for (int i = 0; i < 6; i++) {
-                Location l = randomSpot(0.5).add(0, rng().nextDouble(0.2, 3), 0);
-                if (l.distanceSquared(clean) > 36) w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, l, 1, 0.2, 0.2, 0.2, 0.005);
-            }
-        }
-        if (t % 20 == 0) {
-            for (LivingEntity e : targets()) {
-                Location l = e.getLocation();
-                if (Math.hypot(l.getX() - clean.getX(), l.getZ() - clean.getZ()) > 5.5) {
-                    hurt(e, 3);
-                    if (e instanceof Player p) kit.note(p, Component.text("Get to the clean air!", NamedTextColor.GREEN));
-                }
-            }
-        }
-    }
-
     @Override
     void onPhase(int ph) {
         if (ph == 2 && bf == null) {
@@ -330,13 +285,16 @@ final class BossLandon extends BossFight {
             extraBodies.add(bf);
             say("babe. handle this.");
         }
-        if (ph == 3) {
-            say("*lights up*");
-            clean = null;
+        if (ph == 3 && bf != null) { // he's needed behind you
+            w.spawnParticle(Particle.LARGE_SMOKE, bf.getLocation().add(0, 1.2, 0), 40, 0.4, 0.8, 0.4, 0.03);
+            extraBodies.remove(bf);
+            bf.remove();
+            bf = null;
+            say("babe. get behind them.");
         }
     }
 
-    private NpcBody.Skin bfLook() {
+    NpcBody.Skin bfLook() {
         var sec = plugin.getConfig().getConfigurationSection("friends.landon");
         String user = sec == null ? null : sec.getString("boyfriend-skin", null);
         return NpcBody.Skin.of(user == null ? "" : user, "landon_bf");
@@ -344,13 +302,14 @@ final class BossLandon extends BossFight {
 
     @Override
     void hitBody(Player by, Entity what, double amount) {
+        if (last instanceof LastLandon l) amount = l.swing(by, amount);
         super.hitBody(by, what, amount); // shared health: hitting ??? counts
         if (bf != null && what.equals(bf)) bf.playHurtAnimation(0);
     }
 
     @Override
     String phaseLine(int ph) {
-        return ph == 2 ? "he doesn't talk. but he WILL fight you." : "hotbox. nobody leaves.";
+        return "he doesn't talk. but he WILL fight you.";
     }
 
     @Override
