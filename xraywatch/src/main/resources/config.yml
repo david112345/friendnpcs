@@ -10,7 +10,7 @@ certainty: 5
 # Ops hear about it at this one, long before anybody's banned.
 alert-certainty: 3
 
-# Never bans before this many fake ores, whatever the odds say.
+# Never bans before this many buried ores (fake or real), whatever the odds say.
 least-finds: 5
 
 # It watches every world on the server except The End. Names in here are left alone too, e.g. [creative, minigames]

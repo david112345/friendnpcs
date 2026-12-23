@@ -479,6 +479,10 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 - User, 2026-12-23: "you dont need to be completly sure to ban. Whatever exceeds normally expected amounts should be banned". Limits went from
   10^10/8 finds (alert 10^4) to 10^5/5 finds (alert 10^3): simulated false ban about once per 16M mined blocks. Not lower: at 10^4 it's once per
   1.6M. `moveOldDefaults` moves configs that still hold exactly the old numbers.
+- 2026-12-23: the user had a friend x-ray as a test and he never got past "probably luck". The earlier test bots only went for fakes; a real x-rayer
+  digs up real diamonds about as often as fakes, with ordinary digging between. Now 2+1 fakes a chunk (most at y -60..-38), buried real veins count
+  too (`Ores`: rate counted from the world's own chunks), and three `Track`s (bait / +diamonds / +all valuables) each run three `RATIOS`; the worst
+  one counts. Simulated: 4x chance = ban after ~550 mined, 2x = ~3,500, honest false ban once per ~600k mined. The user prefers quick bans to certainty.
 - Each fake counts once per player ever (`found`), or refilling a tunnel would fake evidence.
 
 ### /home (`HomeCommand.java`, 2026-12-22)

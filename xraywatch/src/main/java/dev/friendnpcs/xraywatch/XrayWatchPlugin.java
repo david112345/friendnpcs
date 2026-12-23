@@ -34,6 +34,7 @@ import java.io.File;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -52,7 +53,7 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     private static final Set<Material> ROCK = Set.of(Material.STONE, Material.ANDESITE, Material.DIORITE, Material.GRANITE, Material.TUFF, Material.DEEPSLATE);
     private static final Set<Material> NETHER = Set.of(Material.NETHERRACK, Material.BLACKSTONE, Material.BASALT);
     /** Everything within two steps: by the time the next block goes, what's behind it could be seen. */
-    private static final int[][] NEAR = near();
+    static final int[][] NEAR = near();
 
     private long secret;
     private File file;
@@ -60,6 +61,8 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     private final Map<UUID, Odds.Record> records = new HashMap<>();
     /** The bait each player has been sent and not reached, by chunk. */
     private final Map<UUID, Map<Long, List<Block>>> out = new HashMap<>();
+    private final Map<UUID, Survey> ores = new HashMap<>();
+    private int surveyed;
     private final Set<UUID> warned = new HashSet<>();
     private final Set<UUID> done = new HashSet<>();
 
@@ -135,6 +138,7 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
         World w = c.getWorld();
         Odds.Zone z = zone(w);
         if (z == null || !mines(p) || done.contains(p.getUniqueId())) return;
+        survey(c, z);
         Set<Material> host = z == Odds.NETHER ? NETHER : ROCK;
         Odds.Record rec = record(p);
         List<Block> sent = new ArrayList<>();
@@ -150,9 +154,55 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
         else mine.put(c.getChunkKey(), sent);
     }
 
+    /** What's known about one world's real ore. */
+    private record Survey(Ores best, Ores any, Set<Long> asked) {
+    }
+
+    private Survey ores(World w, Odds.Zone z) {
+        return ores.computeIfAbsent(w.getUID(), k -> {
+            Ores best = new Ores(z, z == Odds.NETHER ? Ores.DEBRIS : Ores.DIAMOND);
+            return new Survey(best, z == Odds.NETHER ? best : new Ores(z, Ores.VALUABLE), new HashSet<>());
+        });
+    }
+
+    /** Counts a chunk's real ore, at most one chunk a tick. */
+    private void survey(Chunk c, Odds.Zone z) {
+        Survey o = ores(c.getWorld(), z);
+        if (surveyed == Bukkit.getCurrentTick() || o.asked.size() >= Ores.PLENTY || !o.asked.add(c.getChunkKey())) return;
+        surveyed = Bukkit.getCurrentTick();
+        var shot = c.getChunkSnapshot(false, false, false);
+        getServer().getScheduler().runTaskAsynchronously(this, () -> {
+            double[] n = o.best.count(shot), m = o.any == o.best ? null : o.any.count(shot);
+            if (isEnabled()) getServer().getScheduler().runTask(this, () -> {
+                o.best.add(n);
+                if (m != null) o.any.add(m);
+            });
+        });
+    }
+
+    /** How many veins nobody could see are within reach of a block that's about to go. */
+    private static int hiddenVeins(Block at, Ores ores, Odds.Zone z) {
+        if (!ores.ready()) return 0;
+        Set<Block> seen = new HashSet<>();
+        int n = 0;
+        for (int[] d : NEAR) {
+            if (!at.getWorld().isChunkLoaded(at.getX() + d[0] >> 4, at.getZ() + d[2] >> 4)) continue;
+            Block b = at.getRelative(d[0], d[1], d[2]);
+            if (!ores.what.contains(b.getType()) || seen.contains(b)) continue;
+            List<Block> vein = ores.vein(b);
+            seen.addAll(vein);
+            int low = vein.stream().mapToInt(Block::getY).min().orElse(b.getY());
+            if (low >= z.minY() && low <= z.maxY() && Ores.hidden(vein)) n++;
+        }
+        return n;
+    }
+
     /** In solid rock with solid rock two deep all round, so nobody can see it from a cave or an old tunnel. */
     private static boolean buried(Block b, Set<Material> host) {
-        if (!host.contains(b.getType())) return false;
+        return host.contains(b.getType()) && enclosed(b);
+    }
+
+    static boolean enclosed(Block b) {
         for (int[] d : NEAR) {
             int x = b.getX() + d[0], z = b.getZ() + d[2];
             // never load a neighbour to look; if it isn't there, don't risk it
@@ -212,20 +262,36 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
         List<Block> found = hideNear(p, at);
         if (!mines(p) || done.contains(p.getUniqueId())) return;
         Odds.Record r = record(p);
+        Survey real = ores(at.getWorld(), z);
         for (int[] d : NEAR) {
             int y = at.getY() + d[1];
-            if (z.has(y) && r.fresh(key(at.getWorld(), at.getX() + d[0], y, at.getZ() + d[2]))) r.pass(z.density());
+            if (y < z.minY() || y > z.maxY() || !r.fresh(key(at.getWorld(), at.getX() + d[0], y, at.getZ() + d[2]))) continue;
+            r.passed++;
+            r.bait.pass(z.density(y));
+            r.best.pass(z.density(y) + real.best.chance(y));
+            r.any.pass(z.density(y) + real.any.chance(y));
         }
+        int best = hiddenVeins(at, real.best, z), any = real.any == real.best ? best : hiddenVeins(at, real.any, z);
+        r.reals += any;
         // each one counts once, ever: filling a tunnel in and digging it out again isn't evidence
-        for (Block b : found) if (r.found.add(key(b.getWorld(), b.getX(), b.getY(), b.getZ()))) r.find();
-        if (!found.isEmpty()) judge(p, r, at.getLocation());
+        for (Block b : found) {
+            if (!r.found.add(key(b.getWorld(), b.getX(), b.getY(), b.getZ()))) continue;
+            r.finds++;
+            r.bait.find();
+            best++;
+            any++;
+        }
+        for (int i = 0; i < best; i++) r.best.find();
+        for (int i = 0; i < any; i++) r.any.find();
+        if (any > 0) judge(p, r, at.getLocation());
     }
 
     private void judge(Player p, Odds.Record r, Location at) {
         String where = at.getWorld().getName() + " " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ();
-        if (r.score >= Odds.score(getConfig().getDouble("certainty", 5)) && r.run >= getConfig().getInt("least-finds", 5)) {
+        Odds.Track t = r.worst();
+        if (t.score() >= Odds.score(getConfig().getDouble("certainty", 5)) && t.run >= getConfig().getInt("least-finds", 5)) {
             sure(p, r, where);
-        } else if (r.score >= Odds.score(getConfig().getDouble("alert-certainty", 3)) && warned.add(p.getUniqueId())) {
+        } else if (t.score() >= Odds.score(getConfig().getDouble("alert-certainty", 3)) && warned.add(p.getUniqueId())) {
             tell(p.getName() + " might be x-raying: " + describe(r) + ". Last one at " + where + ". Not sure yet, so nothing's been done.");
         }
     }
@@ -255,7 +321,8 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     }
 
     private static String describe(Odds.Record r) {
-        return r.run + " fake ores dug up in a row that can't be seen without x-ray, odds of luck about 1 in 10^" + (int) (r.score / Math.log(10));
+        Odds.Track t = r.worst();
+        return t.run + " buried ores in a row that can't be seen without x-ray, odds of luck about 1 in 10^" + (int) (t.score() / Math.log(10));
     }
 
     private void tell(String s) {
@@ -296,21 +363,39 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     private Odds.Record record(OfflinePlayer p) {
         return records.computeIfAbsent(p.getUniqueId(), id -> {
             Odds.Record r = new Odds.Record();
-            r.score = store.getDouble("players." + id + ".score", 0);
+            read(r.bait, "players." + id + ".bait");
+            read(r.best, "players." + id + ".best");
+            read(r.any, "players." + id + ".any");
             r.passed = store.getLong("players." + id + ".passed", 0);
             r.finds = store.getInt("players." + id + ".finds", 0);
-            r.run = store.getInt("players." + id + ".run", 0);
+            r.reals = store.getInt("players." + id + ".reals", 0);
             r.found.addAll(store.getLongList("players." + id + ".found"));
             return r;
         });
     }
 
+    private void read(Odds.Track t, String at) {
+        List<Double> was = store.getDoubleList(at + ".scores");
+        if (was.size() != t.scores.length) return;
+        for (int i = 0; i < t.scores.length; i++) t.scores[i] = was.get(i);
+        t.run = store.getInt(at + ".run", 0);
+    }
+
+    private void write(Odds.Track t, String at) {
+        store.set(at + ".scores", Arrays.stream(t.scores).boxed().toList());
+        store.set(at + ".run", t.run);
+    }
+
     private void write() {
         records.forEach((id, r) -> {
-            store.set("players." + id + ".score", r.score);
+            store.set("players." + id + ".score", null); // the first version had one score and one run
+            store.set("players." + id + ".run", null);
+            write(r.bait, "players." + id + ".bait");
+            write(r.best, "players." + id + ".best");
+            write(r.any, "players." + id + ".any");
             store.set("players." + id + ".passed", r.passed);
             store.set("players." + id + ".finds", r.finds);
-            store.set("players." + id + ".run", r.run);
+            store.set("players." + id + ".reals", r.reals);
             store.set("players." + id + ".found", List.copyOf(r.found));
         });
         try {
@@ -366,11 +451,11 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     }
 
     private void show(CommandSender to, String name, Odds.Record r) {
-        double c = r.score / Math.log(10);
+        double c = r.worst().score() / Math.log(10);
         to.sendMessage(Component.text("  " + name + ": ", NamedTextColor.WHITE).append(Component.text(
                 c < 1 ? "nothing odd" : c < getConfig().getDouble("alert-certainty", 3) ? "probably luck" : "suspicious",
                 c < 1 ? NamedTextColor.GREEN : c < getConfig().getDouble("alert-certainty", 3) ? NamedTextColor.YELLOW : NamedTextColor.RED))
-                .append(Component.text(String.format(Locale.ROOT, "  (1 in 10^%.1f, %d fake ores ever, %,d blocks dug past)", c, r.finds, r.passed), NamedTextColor.GRAY)));
+                .append(Component.text(String.format(Locale.ROOT, "  (1 in 10^%.1f, dug to %d fake and %d real buried ores ever, %,d blocks dug past)", c, r.finds, r.reals, r.passed), NamedTextColor.GRAY)));
     }
 
     @Override

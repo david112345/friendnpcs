@@ -10,10 +10,11 @@ Or put `dist/XrayWatch.jar` in `plugins/` and restart.
 
 **How it knows.** Each player is sent their own fake ores, buried in solid rock where only x-ray shows them (diamond, or ancient debris in a
 nether). A fake is taken back before a pickaxe can uncover it, so honest players never see one. Digging near one by accident happens at a
-known, tiny rate. Digging to one after another doesn't. Being good or lucky at finding real ore counts for nothing either way.
+known, tiny rate. Digging to one after another doesn't. Real ore counts too, but only veins nobody could have seen (solid two blocks deep all round), against how much ore
+the plugin has counted in that world. It needs 60 chunks for that first.
 
-**How sure.** It bans at 1 in 10^5 with at least 5 fakes found. In a simulation, honest mining set that off about once per 16 million blocks
-mined. Ops get a warning at 1 in 10^3, which honest miners do now and then set off. A higher `certainty` takes longer and is wrong less often.
+**How sure.** It bans at 1 in 10^5 with at least 5 fakes found. In a simulation, honest mining set that off about once per 600,000 blocks
+mined. Someone meeting ore 4 times as often as chance was caught after about 550 blocks, twice as often after about 3,500. Ops get a warning at 1 in 10^3, which honest miners do now and then set off. A higher `certainty` takes longer and is wrong less often.
 
 | Command (ops) | |
 |---|---|
