@@ -91,15 +91,17 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
         getLogger().info("Bait's out. Sure means: " + getConfig().getString("action", "ban") + ".");
     }
 
-    /** The first version came with limits that took far too long. Files that still have exactly those get the new ones; changed ones stay. */
+    /** Earlier versions came with limits that took too long. Files that still have exactly those get the new ones; changed ones stay. */
     private void moveOldDefaults() {
         var c = getConfig();
-        if (c.getDouble("certainty") != 10 || c.getDouble("alert-certainty") != 4 || c.getInt("least-finds") != 8) return;
-        c.set("certainty", 5);
-        c.set("alert-certainty", 3);
-        c.set("least-finds", 5);
+        double sure = c.getDouble("certainty"), alert = c.getDouble("alert-certainty");
+        int least = c.getInt("least-finds");
+        if (!(sure == 10 && alert == 4 && least == 8) && !(sure == 5 && alert == 3 && least == 5)) return;
+        c.set("certainty", 3.5);
+        c.set("alert-certainty", 2);
+        c.set("least-finds", 4);
         saveConfig();
-        getLogger().info("Moved the old default limits to the new ones: certainty 5, alert at 3, at least 5 finds.");
+        getLogger().info("Moved the old default limits to the new ones: certainty 3.5, alert at 2, at least 4 finds.");
     }
 
     @Override
@@ -289,9 +291,9 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     private void judge(Player p, Odds.Record r, Location at) {
         String where = at.getWorld().getName() + " " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ();
         Odds.Track t = r.worst();
-        if (t.score() >= Odds.score(getConfig().getDouble("certainty", 5)) && t.run >= getConfig().getInt("least-finds", 5)) {
+        if (t.score() >= Odds.score(getConfig().getDouble("certainty", 3.5)) && t.run >= getConfig().getInt("least-finds", 4)) {
             sure(p, r, where);
-        } else if (t.score() >= Odds.score(getConfig().getDouble("alert-certainty", 3)) && warned.add(p.getUniqueId())) {
+        } else if (t.score() >= Odds.score(getConfig().getDouble("alert-certainty", 2)) && warned.add(p.getUniqueId())) {
             tell(p.getName() + " might be x-raying: " + describe(r) + ". Last one at " + where + ". Not sure yet, so nothing's been done.");
         }
     }
@@ -445,7 +447,7 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
             return true;
         }
         if (a.length > 1) return false;
-        to.sendMessage(Component.text("X-ray watch (sure at 10^" + getConfig().getInt("certainty", 5) + ", then: " + getConfig().getString("action", "ban") + ")", NamedTextColor.GOLD));
+        to.sendMessage(Component.text("X-ray watch (sure at 10^" + getConfig().getDouble("certainty", 3.5) + ", then: " + getConfig().getString("action", "ban") + ")", NamedTextColor.GOLD));
         for (Player p : Bukkit.getOnlinePlayers()) show(to, p.getName(), record(p));
         return true;
     }
@@ -453,8 +455,8 @@ public final class XrayWatchPlugin extends JavaPlugin implements Listener {
     private void show(CommandSender to, String name, Odds.Record r) {
         double c = r.worst().score() / Math.log(10);
         to.sendMessage(Component.text("  " + name + ": ", NamedTextColor.WHITE).append(Component.text(
-                c < 1 ? "nothing odd" : c < getConfig().getDouble("alert-certainty", 3) ? "probably luck" : "suspicious",
-                c < 1 ? NamedTextColor.GREEN : c < getConfig().getDouble("alert-certainty", 3) ? NamedTextColor.YELLOW : NamedTextColor.RED))
+                c < 1 ? "nothing odd" : c < getConfig().getDouble("alert-certainty", 2) ? "probably luck" : "suspicious",
+                c < 1 ? NamedTextColor.GREEN : c < getConfig().getDouble("alert-certainty", 2) ? NamedTextColor.YELLOW : NamedTextColor.RED))
                 .append(Component.text(String.format(Locale.ROOT, "  (1 in 10^%.1f, dug to %d fake and %d real buried ores ever, %,d blocks dug past)", c, r.finds, r.reals, r.passed), NamedTextColor.GRAY)));
     }
 
