@@ -63,19 +63,19 @@ final class BossLoot {
     static String blurb(String friend) {
         return switch (friend) {
             case "luke" -> "Two of them, one health bar. One shoots from your side while the other dives at you, then they swap. "
-                    + "Later: a flamethrower, dives from both sides at once, and a nuke. Find the green circles.";
+                    + "Later: a flamethrower, dives from both sides at once, and a nuke: find the green circles. At the end: he lags.";
             case "alex" -> "Never chases you, just blinks from seat to seat and throws. Watch which one he is when he shuffles himself "
-                    + "in with copies: hit the real one to stun him. Later: a roulette floor (get off the colour he calls) and a deck of cards.";
+                    + "in with copies: hit the real one to stun him. Later: a roulette floor (get off the colour he calls) and a deck of cards. At the end: read him.";
             case "derek" -> "Never stops driving. Charges in chains, leaving fire behind, with laps and twisters in between. While two "
-                    + "of his girlfriends are around he can't be hurt. Phase 3: lights out.";
+                    + "of his girlfriends are around he can't be hurt. At the end: lights out, and he brings friends.";
             case "cooper" -> "A tractor pulling a long train of hay wagons that burrows under the field and comes up at you. Hit any "
-                    + "wagon. Watch the dirt. Later: his dad (Cooper takes half damage while Dad's up), then two trains.";
+                    + "wagon. Watch the dirt. Later: his dad (Cooper takes half damage while Dad's up), then two trains. At the end: just chores.";
             case "honeykeeper" -> "Lines up level with you and flies straight across, back and forth: change your height. Then parks "
-                    + "overhead and rains honey while the bees come. Later: a serenade beam, and a nectar storm.";
+                    + "overhead and rains honey while the bees come. Later: a serenade beam. At the end he's nice to you. Don't let him.";
             case "jackedpig" -> "Two floating fists guard his chest: smash them first. Slaps, barbell slams, plates and a spinning chase. "
-                    + "With no fists left he jumps on you instead. Jump the shockwave when he lands.";
+                    + "With no fists left he jumps on you instead. At the end: he spots you.";
             default -> "Floats over you making patterns: hearts that drift and then chase, lines that turn into lances, petals that "
-                    + "open and close, sweeping rays. Later: ??? joins (they share health), then a hotbox: stay in the clean air.";
+                    + "open and close, sweeping rays. Later: ??? joins (they share health). At the end: don't look behind you.";
         };
     }
 }

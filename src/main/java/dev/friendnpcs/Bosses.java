@@ -311,6 +311,7 @@ public final class Bosses implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onHook(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
         FightKit k = kitOf(e.getPlayer());
+        if (e.getPlayer().getVehicle() instanceof org.bukkit.entity.ItemDisplay) e.setCancelled(true); // a scene has hold of them, like Jacked Pig's bar
         if (k == null) return;
         e.setCancelled(true);
         k.hook(e.getPlayer());

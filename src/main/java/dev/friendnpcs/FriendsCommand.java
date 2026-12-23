@@ -30,12 +30,9 @@ import java.util.stream.Collectors;
  */
 final class FriendsCommand implements TabExecutor {
 
-    /** /friends finisher [who] [script] [ending] [when the ride comes] [die], in any order. Leave anything out and it's random. */
+    /** /friends finisher [player] [who] [script] [ending] [when the ride comes] [die], in any order. Leave anything out and it's random. */
     private void finisher(CommandSender sender, String[] args) {
-        if (!(sender instanceof Player p)) {
-            msg(sender, "Only a player can watch their own finisher. For someone else, /friends smitetest.", NamedTextColor.RED);
-            return;
-        }
+        java.util.Set<Player> victims = new java.util.LinkedHashSet<>();
         List<Friend> all = new ArrayList<>(plugin.friends().all());
         for (String id : List.of(HoneyKeeper.ID, JackedPig.ID)) {
             Friend f = friendOrHoneyArg(sender, new String[]{"finisher", id});
@@ -64,7 +61,14 @@ final class FriendsCommand implements TabExecutor {
                 case "ridemiddle" -> when = Finishers.When.MIDDLE;
                 case "noride" -> when = Finishers.When.NEVER;
                 case "die" -> die = true;
+                case "@a" -> victims.addAll(Bukkit.getOnlinePlayers());
                 default -> {
+                    // @name is for players called the same as a friend or one of the words above
+                    Player v = Bukkit.getPlayerExact(a.startsWith("@") ? a.substring(1) : a);
+                    if (v != null) {
+                        victims.add(v);
+                        break;
+                    }
                     msg(sender, "Don't know \"" + args[i] + "\". Try /friends finisher derek mustang_launch minigame ridefirst (press tab, any order)", NamedTextColor.RED);
                     return;
                 }
@@ -72,19 +76,34 @@ final class FriendsCommand implements TabExecutor {
         }
         if (who == null) who = all.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(all.size()));
         Finishers fin = plugin.retaliation().finishers();
-        String chosen;
-        fin.forcedEncore = ending;
-        fin.forcedWhen = when;
-        fin.rehearsal = !die;
-        try {
-            chosen = plugin.retaliation().execute(who, p, script);
-        } finally {
-            fin.forcedEncore = null;
-            fin.forcedWhen = null;
-            fin.rehearsal = false;
+        if (victims.isEmpty()) {
+            if (!(sender instanceof Player self)) {
+                msg(sender, "Say who: /friends finisher <player> [friend] [script]", NamedTextColor.RED);
+                return;
+            }
+            victims.add(self);
         }
-        if (chosen == null) msg(sender, "You're already in one.", NamedTextColor.YELLOW);
-        else msg(sender, who.name() + ": " + chosen + (die ? ". You asked for it." : ". You won't die."), NamedTextColor.YELLOW);
+        for (Player p : victims) {
+            boolean self = p == sender;
+            String name = self ? "You" : p.getName(), are = self ? "You're" : name + " is";
+            if (p.isDead() || !self && plugin.isBusy(p)) {
+                msg(sender, are + (p.isDead() ? " dead right now." : " in a fight, a game or a finisher already."), NamedTextColor.YELLOW);
+                continue;
+            }
+            String chosen;
+            fin.forcedEncore = ending;
+            fin.forcedWhen = when;
+            fin.rehearsal = !die;
+            try {
+                chosen = plugin.retaliation().execute(who, p, script);
+            } finally {
+                fin.forcedEncore = null;
+                fin.forcedWhen = null;
+                fin.rehearsal = false;
+            }
+            if (chosen == null) msg(sender, are + " already in one.", NamedTextColor.YELLOW);
+            else msg(sender, who.name() + ": " + chosen + (self ? "" : " on " + name) + (die ? self ? ". You asked for it." : ". This one's real." : ". " + name + " won't die."), NamedTextColor.YELLOW);
+        }
     }
 
     private List<String> finisherWords(String[] args) {
@@ -98,7 +117,9 @@ final class FriendsCommand implements TabExecutor {
             out.addAll(ids);
             for (String x : ids) out.addAll(Finishers.variantsFor(x));
             out.add("random");
+            for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         } else {
+            for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
             if (args.length == 3 && ids.contains(id)) out.addAll(Finishers.variantsFor(id));
             out.addAll(List.of("minigame", "rank", "noending", "ridefirst", "ridemiddle", "noride", "die"));
             out.removeAll(List.of(args).subList(1, args.length - 1));
@@ -146,7 +167,7 @@ final class FriendsCommand implements TabExecutor {
             plugin.vote().status(sender);
             return true;
         }
-        if (args.length == 0 || List.of("hint", "hints", "status", "progress").contains(sub)) {
+        if (args.length == 0 || List.of("hint", "hints", "status").contains(sub)) {
             status(sender);
             return true;
         }
@@ -505,9 +526,10 @@ final class FriendsCommand implements TabExecutor {
                     });
                 } else if (args.length >= idx + 1 && Bukkit.getPlayerExact(args[idx]) != null) {
                     victim = Bukkit.getPlayerExact(args[idx]);
-                } else if (sender instanceof Player self) {
+                } else if (sender instanceof Player self && (args.length <= idx || List.of("own", "none", "rank").contains(args[idx].toLowerCase(Locale.ROOT)))) {
                     victim = self;
                 } else {
+                    if (args.length > idx) msg(sender, "No player, world or variant called \"" + args[idx] + "\".", NamedTextColor.RED);
                     msg(sender, "/friends smitetest <id> [variant] [player | world x y z]  (variants: "
                             + String.join(", ", Finishers.variantsFor(f.id)) + ")", NamedTextColor.RED);
                     return true;
@@ -766,7 +788,7 @@ final class FriendsCommand implements TabExecutor {
         msg(s, "/friends ghost <player> [seconds|off] - apply or cure the ghost curse", NamedTextColor.GRAY);
         msg(s, "/friends honey [here | world x y z [yaw] | remove] - where the Honey Keeper lives, or move him", NamedTextColor.GRAY);
         msg(s, "/friends pig [here | world x y z | spawn [player] | fight [world x y z] | pct <player> | clear <player> | remove | reset]", NamedTextColor.GRAY);
-        msg(s, "/friends finisher [friend] [script] [minigame|rank|noending] [ridefirst|ridemiddle|noride] [die] - watch any finisher yourself. You live unless you add die", NamedTextColor.GRAY);
+        msg(s, "/friends finisher [player] [friend] [script] [minigame|rank|noending] [ridefirst|ridemiddle|noride] [die] - put yourself or anyone in any finisher. Nobody dies unless you add die", NamedTextColor.GRAY);
         msg(s, "/friends smitetest <id> [variant] [player | world x y z] - preview one of an NPC's 3 finishers (it kills!) or run it on a dummy", NamedTextColor.GRAY);
         msg(s, "/friends give <player> <item> [amount]  items: " + Arrays.stream(Items.Kind.values())
                 .map(k -> k.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", ")), NamedTextColor.GRAY);

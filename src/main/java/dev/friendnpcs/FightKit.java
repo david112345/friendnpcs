@@ -83,6 +83,8 @@ final class FightKit {
         return new NamespacedKey(plugin, "fight_kit");
     }
 
+    private final java.util.Set<UUID> told = new java.util.HashSet<>();
+
     void add(Player p) {
         if (!enabled() || states.containsKey(p.getUniqueId())) return;
         states.put(p.getUniqueId(), new State());
@@ -92,6 +94,7 @@ final class FightKit {
             a.removeModifier(key());
             a.addTransientModifier(new AttributeModifier(key(), b.amount(), b.op()));
         }
+        if (!told.add(p.getUniqueId())) return; // a last phase can take the moves away and give them back
         p.sendMessage(Component.text("Fight moves: ", NamedTextColor.GOLD)
                 .append(Component.text("SNEAK", NamedTextColor.YELLOW)).append(Component.text(" dash (nothing hits you mid-dash)  ", NamedTextColor.GRAY))
                 .append(Component.text("JUMP in the air", NamedTextColor.YELLOW)).append(Component.text(" double jump, hold to fly  ", NamedTextColor.GRAY))

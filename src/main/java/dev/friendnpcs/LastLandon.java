@@ -72,6 +72,7 @@ final class LastLandon extends LastPhase {
         double rush;
         boolean edge, toldTurn, toldClose, toldHard, off, blind, glare;
         int red;
+        int rim;              // how long they've had their back to the edge
         WorldBorder border;
         Location was;
         Location sent;
@@ -264,6 +265,9 @@ final class LastLandon extends LastPhase {
         }
         if (s.grace > 0) s.grace--;
 
+        rim(p, s);
+        if (shades.get(p.getUniqueId()) != s) return; // that killed them
+
         double angle = angle(p, s);
         boolean sees = angle < SEEN && s.grace == 0;
         if (sees) {
@@ -421,6 +425,27 @@ final class LastLandon extends LastPhase {
     }
 
     /** He reached you from behind. A dash as he does it is an ordinary perfect dodge. */
+    /** At the edge everything comes from the front and there's never a reason to turn. But that's also where he's standing. */
+    private void rim(Player p, Shade s) {
+        Vector in = f.center.toVector().subtract(p.getLocation().toVector()).setY(0);
+        if (in.length() < Math.max(f.radius - 5, f.radius * 0.6)) {
+            s.rim = Math.max(0, s.rim - 3);
+            return;
+        }
+        if (++s.rim == 35) {
+            f.kit.note(p, Component.text("he's leaning over the edge behind you. get to the middle", NamedTextColor.RED));
+            p.playSound(spot(p, s).add(0, 1.5, 0), Sound.ENTITY_PLAYER_BREATH, SoundCategory.HOSTILE, 2f, 0.5f);
+            heartbeat(p, s, 1.5f);
+        }
+        if (s.rim < 75) return;
+        s.rim = 0;
+        if (!f.hurt(p, 7)) return;
+        s.grace = Math.max(s.grace, 15);
+        p.setVelocity(BossFight.unit(in).multiply(1.5).setY(0.4));
+        p.playSound(p.getEyeLocation(), Sound.ENTITY_WARDEN_ATTACK_IMPACT, SoundCategory.HOSTILE, 1.5f, 1.1f);
+        words(p, Component.text("SHOVED", Finishers.Scene.HOT_PINK), line(BossFight.pick("he wants you out there", "he hates corners", "back in you go")), 900);
+    }
+
     private void grab(Player p, Shade s) {
         boolean hit = f.hurt(p, 12);
         s.want = 6;

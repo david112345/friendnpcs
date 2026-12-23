@@ -245,7 +245,7 @@ Code: `src/main/java/dev/friendnpcs/` (~14k lines). Data: `plugins/FriendNPCs/da
 - Boss fight `BossHoney` (giant `Villager` `scale=2.0`; `BossFight.body` generalized to
   `LivingEntity` with overridable `createBody`): apiary arena theme (4+ beehives/nests + 4+ honey
   blocks), entry cost `bosses.honey-blocks-to-fight` (default 16), moves `comb_fan`, `honey_drip`,
-  `swarm`, `serenade`, `slow_jam`, `nectar_storm`, `royal_charge`. First win drops `BEE_CROWN`
+  `swarm`, `serenade`, `slow_jam`, `royal_charge`. First win drops `BEE_CROWN`
   (golden leather helmet, diamond armor stats, Prot IV, spawns 2 allied bees on hit with 12s cd).
 
 ### Hell Bet Your Life, GTO Solver, Ghost Curse & Execution Music
@@ -467,7 +467,6 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
   from defaults + tier + roll. Boss scaling by tier is in `dealing`/`taking`, called from `BossFight.damage`/`hurt`.
 - In a damage event the attack cooldown is already reset: tell a full swing from the damage, not `getAttackCooldown`.
 - Art: `python3 tools/gear.py`. New item looks go in `SkinPack.LOOKS`.
-- Bosses' final phases as playable finishers: proposed, user said "lets do that later".
 - Honey Keeper wandered off and got teleported back every few seconds (vanilla villager AI heading for beds, job blocks and bells). He's `setAware(false)`
   now and `HoneyKeeper.step`/`potter` walk him. `lookAt` and the pathfinder's `moveTo` do nothing on an unaware mob; use `face` and `walkTo`.
 
@@ -506,3 +505,15 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
   plus "Items"); the rest, and all loaded chunks, are loaded 12 at a time and read live. It never writes to region files.
 - A clear is written to `plugins/ChestSearch/removed/` before items go, and undo moves that file away first, so neither can lose or double items.
 - Containers with a loot table left are skipped: reading them would roll the loot. Players' inventories and ender chests aren't searched.
+
+### Final phases (`LastPhase.java` + `Last*.java`, 2026-12-23)
+- User: "Just make the final phase similar to how the finisher functions", then "do all the proposed terraria changes". The last third of every boss is a
+  playable finisher with an idea nobody else has: Luke lags (hit him right after the snap), Alex's tells (go quiet = real), Derek in the dark with liars'
+  phones, Cooper's chores with a scarecrow that moves unseen, Landon's ??? behind you, the Honey Keeper healing you under, Jacked Pig's spotter.
+- Contract: `tick`, `dealt` (turns hits into what counts), `release` (undo everything done to a player: also on logout, death, end), `stop`.
+- Finishers changed with it: only Luke keeps the flying tunnel, only Derek the car. Alex's `civic_airstrike` became `winning_streak`. Landon's stayed.
+- `FightKit.add` prints the moves once per fight; Jacked Pig's bar takes the moves away and gives them back.
+- Only bots have played these. Nobody has checked how they look or feel in a real client.
+- Landon: with your back to the edge everything came from the front and standing still won without a scratch. `rim` shoves you back out after ~4 seconds.
+- Luke expects Chromite and Landon Lagstone. A good bot in plain netherite loses to Luke; in Chromite it wins in under 30 seconds. Test with the tier.
+- `/friends progress` was swallowed by the status page until 2026-12-23 (the early `List.of("hint", ...)` check). `/friends finisher` takes players and `@a`.

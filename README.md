@@ -316,6 +316,16 @@ No two move alike:
 - **The Honey Keeper** flies straight across at your height, back and forth, then rains honey from above.
 - **Jacked Pig** has fists to break first. Without them he jumps on you.
 
+The last third of each fight is something else entirely, and hitting him harder isn't the way through:
+
+- **Luke** starts lagging. Hit him right after he snaps back.
+- **Alex** deals. Stand by the right card, he'll give it away.
+- **Derek** turns the lights off. One of the phones in the dark is really his.
+- **Cooper** wants his chores done. Keep an eye on the scarecrow.
+- **Landon** has somebody behind you. Don't turn around fast.
+- **The Honey Keeper** heals you. Don't let him.
+- **Jacked Pig** spots you. Don't trust his counting.
+
 Everyone standing in the arena joins, and each extra player adds 70% boss health. Every boss has two thirds of
 the health in the config (`bosses.health-scale`). Bosses fly,
 dash, fire bullet patterns, telegraph circles on the floor, send shockwaves you have to jump,
@@ -468,7 +478,7 @@ are all still there when it comes back.
 | `/friends bosstest <id\|honeykeeper\|jackedpig> [phase] [move]` | op | run a boss fight in its arena against a test dummy |
 | `/sethome`, `/home` | anyone | one home each; `/home` goes to your bed until you set one. Stand still for 3 seconds. Not during fights, finishers or card games |
 | `/friends progress` | anyone | the ladder: who's beaten, who's next, what the ores need. Ops: `beat <friend>`, `forget <friend>`, `gear <1-4>` |
-| `/friends finisher [friend] [script] [minigame\|rank\|noending] [ridefirst\|ridemiddle\|noride] [die]` | op | put yourself in any finisher. Words in any order, tab lists them, anything left out is random. You live unless you add `die` |
+| `/friends finisher [player] [friend] [script] [minigame\|rank\|noending] [ridefirst\|ridemiddle\|noride] [die]` | op | put yourself or another player (`@a` for everybody) in any finisher. Words in any order, tab lists them, anything left out is random. You live unless you add `die` |
 | `/friends smitetest <id\|honeykeeper\|jackedpig> [variant] [player \| world x y z]` | op | preview one of an NPC's 3 finishers (it kills!) or run it on a dummy |
 | `/friends brawl <id> [player]` | op | start a fight in that friend's sky arena right now |
 | `/friends flee` | everyone | leave a fight in a friend's sky arena |
