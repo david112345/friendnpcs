@@ -474,7 +474,8 @@ final class LastLandon extends LastPhase {
     /** The closer he is, the harder you hit. */
     private double part(Player by) {
         Shade s = shades.get(by.getUniqueId());
-        return s == null ? 1 : s.seen > 0 ? 0.3 : mix(0.6, 1.4, closeness(s));
+        // a signed arena fight has far more health: a longer phase there, but not three times as long
+        return Math.sqrt(Math.max(1, f.health() / 600)) * (s == null ? 1 : s.seen > 0 ? 0.3 : mix(0.6, 1.4, closeness(s)));
     }
 
     @Override
@@ -598,7 +599,7 @@ final class LastLandon extends LastPhase {
         Location c = mark.getLocation(), from = f.pos.clone(), to = null;
         double max = f.radius - 4;
         for (int i = 0; i < 2 && to == null; i++, spin = -spin) {
-            double yaw = c.getYaw() + spin * (blinks == 0 ? 105 : mix(125, 160, rage()) + BossFight.rng().nextDouble(-10, 10));
+            double yaw = c.getYaw() + spin * (blinks == 0 ? 105 : mix(138, 162, rage()) + BossFight.rng().nextDouble(-10, 10));
             Location l = c.clone().add(dir(yaw).multiply(ORBIT));
             if (Math.hypot(l.getX() - f.center.getX(), l.getZ() - f.center.getZ()) <= max) to = l;
         }
