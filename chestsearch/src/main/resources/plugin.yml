@@ -1,0 +1,13 @@
+name: ChestSearch
+version: ${project.version}
+main: dev.friendnpcs.chestsearch.ChestSearchPlugin
+api-version: '26.4'
+description: Finds an item in every chest of every world, and clears it if you want.
+commands:
+  chests:
+    description: Search every chest on the server for an item, or clear it
+    usage: /chests find <item> | /chests clear <item> | /chests page <n> | /chests undo | /chests stop
+    permission: chestsearch.admin
+permissions:
+  chestsearch.admin:
+    default: op

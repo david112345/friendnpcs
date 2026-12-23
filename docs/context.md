@@ -498,4 +498,11 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 ### FairTP (`fairtp/`, 2026-12-22)
 - User: "Add a fair tp plugin", after "I tp;ed to my friend when he was in bet your life, could break the fuck outta the place". Own project, jar and
   installer like XrayWatch. Finds out about fights and games by calling `FriendNPCsPlugin.isBusy(Player)` by reflection, so neither needs the other.
-- The main install.sh updates XrayWatch and FairTP only where they're already installed.
+- The main install.sh updates XrayWatch, FairTP and ChestSearch only where they're already installed.
+
+### ChestSearch (`chestsearch/`, 2026-12-23)
+- User: "i wanna be able to globally find and clear items from chests, like a search. Theres probably a preexisting plugin". None found that does both.
+- `/chests find|clear|confirm|page|undo|stop`, ops only. `RegionFiles` reads saved chunks off-thread only to rule them out (byte search for the item id
+  plus "Items"); the rest, and all loaded chunks, are loaded 12 at a time and read live. It never writes to region files.
+- A clear is written to `plugins/ChestSearch/removed/` before items go, and undo moves that file away first, so neither can lose or double items.
+- Containers with a loot table left are skipped: reading them would roll the loot. Players' inventories and ender chests aren't searched.
