@@ -228,8 +228,8 @@ Landon's phone, the Honey Keeper's hive and Jacked Pig's cage. Each one gets wor
 (`retaliation.finisher-stages: false` keeps you where you stood). Luke's always ends in a quick draw you can win: best of three, beat
 350 ms (your ping is taken off) and you walk away with a second life (`retaliation.second-life-ms`).
 Finishers also throw you somewhere (at the start or halfway), and each of them has their own: Luke's cable (one long smooth pipe) at 60 blocks a second,
-which lags; Alex's bottomless shaft; Derek's motorway, the wrong way, at night, up to 110 blocks a second (WASD dodges the cars, nothing dodges the truck); Cooper's corn maze, where the
-scarecrow is closer every time the lightning goes (**loud jumpscare**); Landon's feed; the Honey Keeper's throat, slowly; and five
+which lags; Alex's roulette wheel, where you're the ball (click to switch between red and black until the bets close, for all the good it does); Derek's motorway, the wrong way, at night, up to 110 blocks a second (WASD dodges the cars, nothing dodges the truck); Cooper's corn maze, where the
+scarecrow is closer every time the lightning goes (**loud jumpscare**); Landon's feed; a cell in the Honey Keeper's comb, which he seals up while the days race by outside; and five
 walls with Jacked Pig. `retaliation.finisher-rides: false` turns them off.
 Your head gets turned to the big moments (whoever's doing it, the truck, the scarecrow, the final blow) and is yours the rest of the
 time (`retaliation.finisher-look: false` leaves it alone): look around, push yourself about with WASD and jump, and hit whoever's doing it (they
@@ -248,7 +248,8 @@ Only full netherite armour plus a netherite sword or axe in hand does real damag
 does 3%. A Sharpness V netherite sword knocks one out in 9 hits, just before they'd finish you on
 the 10th. They're back to full health after 15 seconds without a hit. Luke lag-switches, bounces you
 through End/Nether server shards, or clips an aerial trickshot. Alex surrounds you with his 9,
-repossesses you across Hell and the End, or launches you with his Civic. Derek swarms you with exes,
+repossesses you across Hell and the End, or puts you on a winning streak: you can't
+lose a hand, and every win costs you a heart. Derek swarms you with exes,
 juggles you with his Mustang, or shatters you inside a Cologne Mirror Dimension. Cooper lifts you in
 a chicken tornado, calls Cooper's Dad for an orbital launch, or drops you into a haunted Nether
 pumpkin field. Landon creeps up with ???, swipes you into the algorithm void, or traps you on Cloud

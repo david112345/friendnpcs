@@ -312,6 +312,8 @@ final class Finishers implements org.bukkit.event.Listener {
     @org.bukkit.event.EventHandler
     public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
         bury(e.getPlayer().getUniqueId());
+        Scene s = active.get(e.getPlayer().getUniqueId());
+        if (s != null) Bukkit.getScheduler().runTask(plugin, s::end); // nobody's in the hall any more
         Screen.forget(e.getPlayer().getUniqueId());
     }
 
@@ -1311,6 +1313,7 @@ final class Finishers implements org.bukkit.event.Listener {
             for (BukkitTask t2 : tasks) t2.cancel();
             tasks.clear();
             clearOwned();
+            if (player != null && player.isOnline()) player.sendHealthUpdate(); // Alex's table shows them fewer hearts than they have
             victim.removePotionEffect(PotionEffectType.SLOWNESS);
             victim.removePotionEffect(PotionEffectType.DARKNESS);
             victim.removePotionEffect(PotionEffectType.BLINDNESS);
@@ -1337,7 +1340,7 @@ final class Finishers implements org.bukkit.event.Listener {
                     victim.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 20 * 6, 0, false, false));
                 }
             }
-            if (player != null) clearReturn(plugin, player.getUniqueId());
+            if (player != null && player.isOnline()) clearReturn(plugin, player.getUniqueId()); // if they quit, they still need it
 
             if (stage != null) {
                 FinisherStage old = stage;

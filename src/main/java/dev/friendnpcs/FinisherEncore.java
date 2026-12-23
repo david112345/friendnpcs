@@ -72,7 +72,7 @@ final class FinisherEncore {
     }
 
     /** One friend's bit, with the stage it's played on. */
-    private static final class Bit {
+    static final class Bit {
         final Finishers.Scene s;
         final Location home;
         final Vector front, right;
@@ -81,14 +81,19 @@ final class FinisherEncore {
         boolean jumping;
 
         Bit(Finishers.Scene s) {
+            this(s, s.victim.getLocation());
+            s.swings = 0;
+            makeRoom();
+        }
+
+        /** Just the directions and the prop shop, for a scene that runs itself. */
+        Bit(Finishers.Scene s, Location home) {
             this.s = s;
-            this.home = s.victim.getLocation();
+            this.home = home;
             double yaw = Math.toRadians(home.getYaw());
             front = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
             right = new Vector(-Math.cos(yaw), 0, -Math.sin(yaw));
             lift = s.clearHeadroom(home, 3) >= 3 ? 0.6 : 0;
-            s.swings = 0;
-            makeRoom();
         }
 
         /** The act before may have left someone standing on their head. They watch from the side instead. */
