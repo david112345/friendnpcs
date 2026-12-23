@@ -477,12 +477,13 @@ hoedown / stomp / waltz, Honey Keeper reggaeton, Jacked Pig hardstyle, Landon Me
 - Per-player fake ores from a secret, sent with `sendBlockChange` on `PlayerChunkLoadEvent`, only where two steps all round are solid. A find is
   digging within two steps of one. Score = CUSUM likelihood ratio (`Odds`), so certainty n means honest digging takes 10^n blocks or more on average.
 - User, 2026-12-23: "you dont need to be completly sure to ban. Whatever exceeds normally expected amounts should be banned". Limits went from
-  10^10/8 finds (alert 10^4) to 10^5/5 finds (alert 10^3): simulated false ban about once per 16M mined blocks. Not lower: at 10^4 it's once per
-  1.6M. `moveOldDefaults` moves configs that still hold exactly the old numbers.
+  10^10/8 finds (alert 10^4) to 10^5/5 finds (alert 10^3): simulated false ban about once per 16M mined blocks. (Lowered further below.)
 - 2026-12-23: the user had a friend x-ray as a test and he never got past "probably luck". The earlier test bots only went for fakes; a real x-rayer
   digs up real diamonds about as often as fakes, with ordinary digging between. Now 2+1 fakes a chunk (most at y -60..-38), buried real veins count
   too (`Ores`: rate counted from the world's own chunks), and three `Track`s (bait / +diamonds / +all valuables) each run three `RATIOS`; the worst
-  one counts. Simulated: 4x chance = ban after ~550 mined, 2x = ~3,500, honest false ban once per ~600k mined. The user prefers quick bans to certainty.
+  one counts. Simulated: 4x chance = ban after ~550 mined, 2x = ~3,500, honest false ban once per ~600k mined. That was at certainty 5.
+- 2026-12-23: "i can pardon at the ready so id rather ban em quick": certainty 3.5, alert 2, least 4. Simulated: 4x = ~330 mined, 2x = ~1,850, honest
+  false ban once per ~20k mined (4 would be ~65k, 3 only ~7k). Don't raise it unasked.
 - Each fake counts once per player ever (`found`), or refilling a tunnel would fake evidence.
 
 ### /home (`HomeCommand.java`, 2026-12-22)

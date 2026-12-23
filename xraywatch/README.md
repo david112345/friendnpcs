@@ -13,8 +13,10 @@ nether). A fake is taken back before a pickaxe can uncover it, so honest players
 known, tiny rate. Digging to one after another doesn't. Real ore counts too, but only veins nobody could have seen (solid two blocks deep all round), against how much ore
 the plugin has counted in that world. It needs 60 chunks for that first.
 
-**How sure.** It bans at 1 in 10^5 with at least 5 fakes found. In a simulation, honest mining set that off about once per 600,000 blocks
-mined. Someone meeting ore 4 times as often as chance was caught after about 550 blocks, twice as often after about 3,500. Ops get a warning at 1 in 10^3, which honest miners do now and then set off. A higher `certainty` takes longer and is wrong less often.
+**How sure.** It would rather ban quickly than be certain: 1 in 10^3.5, with at least 4 buried ores found. In a simulation, honest mining set that
+off about once per 20,000 blocks mined, and `/pardon` undoes it. Someone meeting ore 4 times as often as chance was caught after about 330 blocks,
+twice as often after about 1,850. With `certainty: 5`, honest bans drop to about one per 500,000 blocks and catching takes nearly twice as long. Ops
+get a warning at 1 in 10^2, which honest miners set off now and then too.
 
 | Command (ops) | |
 |---|---|
