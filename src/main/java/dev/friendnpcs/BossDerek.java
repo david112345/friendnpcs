@@ -9,7 +9,9 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Vex;
 import org.bukkit.util.Vector;
 
@@ -20,12 +22,11 @@ import java.util.UUID;
 /**
  * Derek, the Player. He never stops driving. Chains of charges, each one leaving a strip of fire behind, broken
  * up by hot laps round the arena trailing cologne that hunts you, and burnouts that spin off into twisters.
- * Phase 2 charges five times in a row. Phase 3 the lights go out: he's gone, then he's right next to you.
- * While two or more girlfriends are around he hides behind them.
+ * Phase 2 charges five times in a row. The last third is {@link LastDerek}: the lights go out and your phone goes off.
  */
 final class BossDerek extends BossFight {
 
-    private static final Color PURPLE = Color.fromRGB(0x7A4BD0), RED = Color.fromRGB(0xFF2040), PINK = Color.fromRGB(0xFF80C0);
+    private static final Color PURPLE = Color.fromRGB(0x7A4BD0);
 
     private final Dive dive = new Dive();
     private double lap;
@@ -61,10 +62,19 @@ final class BossDerek extends BossFight {
     List<Move> moves() {
         if (phase == 1) return List.of(new Move("charge", 31 * 3, 1), new Move("laps", 80, 1), new Move("charge", 31 * 3, 1),
                 new Move("burnout", 55, 1), new Move("call", 25, 1));
-        if (phase == 2) return List.of(new Move("charge", 25 * 5, 1), new Move("heartbreak", 80, 1), new Move("charge", 25 * 5, 1),
+        return List.of(new Move("charge", 25 * 5, 1), new Move("heartbreak", 80, 1), new Move("charge", 25 * 5, 1),
                 new Move("burnout", 55, 1), new Move("laps", 90, 1), new Move("call", 25, 1));
-        return List.of(new Move("lights", 20 * 7, 1), new Move("breakup", 130, 1), new Move("lights", 20 * 7, 1),
-                new Move("burnout", 50, 1), new Move("call", 25, 1));
+    }
+
+    @Override
+    LastPhase lastPhase() {
+        return new LastDerek(this);
+    }
+
+    @Override
+    void hitBody(Player by, Entity what, double amount) {
+        if (last instanceof LastDerek l) l.struck(by, what, amount);
+        else super.hitBody(by, what, amount);
     }
 
     /** He doesn't hover. He drives round you. */
@@ -78,7 +88,7 @@ final class BossDerek extends BossFight {
 
     @Override
     int restTicks() {
-        return phase == 1 ? 22 : phase == 2 ? 14 : 8;
+        return phase == 1 ? 22 : 14;
     }
 
     @Override
@@ -87,14 +97,12 @@ final class BossDerek extends BossFight {
         if (tg == null) return;
         switch (move) {
             case "charge" -> charge(at, phase == 1 ? 31 : 25);
-            case "lights" -> lightsOut(at);
             case "laps" -> laps(at);
             case "burnout" -> burnout(at);
             case "call" -> {
                 hoverNear(tg, 9, 2, 0);
                 if (at == 0) {
-                    int cap = phase == 3 ? 5 : 3;
-                    int n = Math.min(phase == 3 ? 3 : 2, cap - addsAlive(Vex.class));
+                    int n = Math.min(2, 3 - addsAlive(Vex.class));
                     if (n <= 0) return;
                     say(pick("BABE. help.", "girls. get him.", "I'm calling all of them"));
                     List<String> names = plugin.getConfig().getStringList("friends.derek.girlfriend-names");
@@ -113,7 +121,7 @@ final class BossDerek extends BossFight {
             case "heartbreak" -> {
                 glide(floorAt(tg.getLocation()).add(0, 2.5, 0), 0.08);
                 if (at == 0) say(pick("you're breaking my heart", "it's not you. it's me. (it's you)"));
-                if (at == 10 || (phase == 3 && at == 45)) {
+                if (at == 10) {
                     Location c = chest();
                     double off = rng().nextDouble(30);
                     for (int i = 0; i < 14; i++) {
@@ -130,20 +138,6 @@ final class BossDerek extends BossFight {
                     }
                     sound(Sound.BLOCK_AMETHYST_BLOCK_CHIME, 2f, 0.6f);
                 }
-            }
-            case "breakup" -> {
-                glide(center.clone().add(0, 1.5, 0), 0.4);
-                if (at == 0) {
-                    say(pick("we need to talk.", "*sends four breakup texts at once*", "it's over. all of them."));
-                    double start = rng().nextDouble(90);
-                    long t0 = t;
-                    double dir = rng().nextBoolean() ? 1 : -1;
-                    for (int i = 0; i < 4; i++) {
-                        double base = start + i * 90;
-                        beam(center.clone().add(0, 1.2, 0), () -> base + dir * (t - t0) * 1.6, radius + 1, 30, 95, 6, PINK);
-                    }
-                }
-                if (at > 40 && at % 25 == 0) ring(chest(), 10, 0.3, 5, "red_dye", at);
             }
             default -> {
             }
@@ -172,25 +166,6 @@ final class BossDerek extends BossFight {
         fire.each = sh -> {
             if (sh.age % 4 == 0) w.spawnParticle(Particle.FLAME, sh.loc(), 2, 0.25, 0.2, 0.25, 0.01);
         };
-    }
-
-    /** Dark. Gone. Next to you. */
-    private void lightsOut(int at) {
-        int a = at % 20;
-        LivingEntity tg = pickTarget(at / 20);
-        if (at == 0) {
-            say(pick("*turns the headlights off*", "you up?", "can't text back what you can't see"));
-            for (var p : players()) p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.DARKNESS, 160, 0, false, false));
-        }
-        if (a == 0) {
-            w.spawnParticle(Particle.LARGE_SMOKE, chest(), 20, 0.5, 0.9, 0.5, 0.02);
-            double ang = rng().nextDouble(Math.PI * 2);
-            pos = tg.getLocation().add(Math.cos(ang) * 8, 0.8, Math.sin(ang) * 8);
-            clampPos();
-            w.spawnParticle(Particle.FLASH, chest(), 1, 0, 0, 0, 0, Color.WHITE);
-            sound(Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 2f, 1.6f); // the horn
-        }
-        drive(tg, a, 9, 0, 1.7);
     }
 
     /** Hot laps round the edge, a cloud of cologne peeling off behind him. */
@@ -256,33 +231,8 @@ final class BossDerek extends BossFight {
     }
 
     @Override
-    void lastStand(int at) {
-        if (at == 25) for (var p : players()) p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.DARKNESS, 120, 0, false, false));
-        lightsOut(at - 24);
-    }
-
-    @Override
-    void always() {
-        if (phase < 3) return;
-        boolean wasShielded = shielded;
-        shielded = addsAlive(Vex.class) >= 2;
-        if (shielded && !wasShielded) say(pick("girls. protect me.", "you'll have to go through them"));
-        if (!shielded && wasShielded) say(pick("wait come back", "...they left me."));
-    }
-
-    @Override
-    String shieldHint() {
-        return "Derek's hiding behind his girlfriends. Get rid of them first.";
-    }
-
-    @Override
-    void onPhase(int ph) {
-        if (ph == 3) startMove(new Move("call", 30, 1));
-    }
-
-    @Override
     String phaseLine(int ph) {
-        return ph == 2 ? "okay now I'm actually trying. don't tell anyone" : "EVERYONE'S MAD AT DEREK";
+        return "okay now I'm actually trying. don't tell anyone";
     }
 
     @Override
