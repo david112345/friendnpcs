@@ -180,7 +180,7 @@ final class LastPig extends LastPhase implements Listener {
         if (paying) return 1;
         return switch (now) {
             case UNDER -> 0.42;
-            case SPOT, THROWN -> 0.3; // his hands are full
+            case SPOT, THROWN -> 0.15; // his hands are full
             case PICKUP -> 0.22;
             default -> 0;
         };
@@ -456,7 +456,9 @@ final class LastPig extends LastPhase implements Listener {
         double y = at.getY();
         f.inside(at);
         at.setY(y);
-        Vector fwd = BossFight.unit(flat(f.pos, at));
+        // in front of them, whichever way they were running
+        Vector fwd = BossFight.unit(flat(f.pos, at)), look = p.getLocation().getDirection().setY(0);
+        if (look.lengthSquared() > 0.01 && look.normalize().dot(fwd) < 0.6) fwd = look;
         Location his = at.clone().add(fwd.clone().multiply(2.4));
         if (flat(his, f.center).length() > f.radius - 1) fwd = BossFight.unit(flat(f.center, at));
         victim = p;
@@ -520,7 +522,7 @@ final class LastPig extends LastPhase implements Listener {
             bar.board("8/10");
             bar.hands(-0.42f);
             for (Player o : players()) {
-                if (!o.equals(p)) f.kit.note(o, Component.text("Stand by the bar. JUMP as it drops: it helps them.", NamedTextColor.GOLD));
+                if (!o.equals(p)) f.kit.note(o, Component.text("Stand by the bar. JUMP when it hits bottom: it helps them.", NamedTextColor.GOLD));
             }
         }
 
@@ -539,7 +541,6 @@ final class LastPig extends LastPhase implements Listener {
             f.glide(at.clone().add(fwd.clone().multiply(2.5 - 0.15 * Math.min(4, reps))), 0.6);
             face(fwd.clone().multiply(-1));
             if (stage == Stage.GRAB) {
-                // someone caught in mid-air has to have landed first, or their client goes on thinking it can fly
                 if (st == 0 && !onGround(p)) {
                     Location l = at.clone();
                     l.setYaw(p.getYaw());
@@ -580,6 +581,7 @@ final class LastPig extends LastPhase implements Listener {
         }
 
         private void sit() {
+            f.kit.remove(p.getUniqueId()); // JUMP and SNEAK mean something else under here. They're back once BossJackedPig.join lets them
             seat = f.w.spawn(seatAt(), ItemDisplay.class, d -> {
                 own(d);
                 d.setTeleportDuration(2);
@@ -669,7 +671,17 @@ final class LastPig extends LastPhase implements Listener {
             if (stage == Stage.HOLE) return;
             f.w.playSound(bar.at, Sound.BLOCK_ANVIL_LAND, 0.5f, 0.6f);
             f.w.spawnParticle(Particle.DUST_PLUME, at, 14, 1, 0.1, 1, 0.03);
-            if (targets().size() > 1) f.shockwave(at, 0.38, f.radius, 6, PINK);
+            if (targets().size() < 2) return;
+            f.add(new BossFight.Hazard() { // fast and a beat late, so jumping on the thud clears it from right beside the bar
+                int age;
+
+                @Override
+                public boolean tick() {
+                    if (++age < 6) return true;
+                    f.shockwave(at, 0.6, f.radius, 6, PINK);
+                    return false;
+                }
+            });
         }
 
         private void move() {

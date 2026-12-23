@@ -189,6 +189,13 @@ final class BossJackedPig extends BossFight {
         damageTaken = 1;
     }
 
+    /** Asked twice a second for everyone standing here. It hands out the fight moves, which a lifter has to do without. */
+    @Override
+    void join(Player p) {
+        if (last instanceof LastPig pig && pig.lifting(p)) bosses.markRecentFighter(p);
+        else super.join(p);
+    }
+
     @Override
     boolean hurt(LivingEntity e, double dmg) {
         return !(last instanceof LastPig pig && pig.covered(e)) && super.hurt(e, dmg);
